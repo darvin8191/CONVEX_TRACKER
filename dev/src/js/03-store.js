@@ -206,6 +206,11 @@ function recs(t) {
   for (const r of S.rec.values()) if (r.t === t && !r.x) out.push(r);
   return out;
 }
+/** Another live record in `list` with the same name (spaces and case ignored), or undefined. */
+function sameName(list, n, id) {
+  const k = String(n || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return list.find((x) => x.id !== id && String(x.n || '').replace(/\s+/g, ' ').trim().toLowerCase() === k);
+}
 function byName(a, b) {
   return String(a.n || '').localeCompare(String(b.n || ''));
 }

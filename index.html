@@ -256,6 +256,7 @@ const esc = (s) =>
   String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+const NF3 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }); // tons: 1,980 kg is 1.98 ton, not "2"
 function money(n, sign) {
   const v = Math.round(n || 0);
   return (v < 0 ? '−' : sign && v > 0 ? '+' : '') + '₹' + NF.format(Math.abs(v));
@@ -783,6 +784,11 @@ function recs(t) {
   const out = [];
   for (const r of S.rec.values()) if (r.t === t && !r.x) out.push(r);
   return out;
+}
+/** Another live record in `list` with the same name (spaces and case ignored), or undefined. */
+function sameName(list, n, id) {
+  const k = String(n || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return list.find((x) => x.id !== id && String(x.n || '').replace(/\s+/g, ' ').trim().toLowerCase() === k);
 }
 function byName(a, b) {
   return String(a.n || '').localeCompare(String(b.n || ''));
@@ -1524,7 +1530,31 @@ function render() {
   renderBadge();
   afterRender();
 }
+/** A KPI value never hides digits behind "…": a long one gets a smaller font; two amounts ("₹8,325 / ₹1,800") that
+ *  still do not fit go on two lines (the break is only at the spaces, never inside a number). */
+function fitKpis(root) {
+  for (const el of $$('.kpi .v', root || document)) {
+    el.style.fontSize = '';
+    el.style.whiteSpace = '';
+    const big = parseFloat(getComputedStyle(el).fontSize) || 22;
+    const over = () => el.scrollWidth > el.clientWidth; // even 1 px more shows "…"
+    let fs = big;
+    while (over() && fs > 16) el.style.fontSize = --fs + 'px';
+    if (over() && /\s/.test(el.textContent.trim())) {
+      el.style.whiteSpace = 'normal';
+      fs = Math.min(fs, big - 4);
+      el.style.fontSize = fs + 'px';
+    }
+    while (over() && fs > 12) el.style.fontSize = --fs + 'px';
+  }
+}
+let fitT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(fitT);
+  fitT = setTimeout(() => fitKpis(), 150);
+});
 function afterRender() {
+  fitKpis($('#vc'));
   const q = $('#q');
   if (q && UI.fq) {
     q.value = UI.f.q;
@@ -1944,12 +1974,18 @@ function viewKharch() {
   if (!sites().length) return needSite();
   const rows = txRows();
   const mem = isMember();
+  // Same meaning as the report: income is only "આવક"; money borrowed or repaid is not income or expense, so it gets
+  // its own tile (a ₹50,000 loan once showed as ₹50,000 more "આવક" here than in the report).
   let inc = 0,
-    out = 0;
+    out = 0,
+    lIn = 0,
+    lOut = 0;
   for (const r of rows) {
     const T = TYPES[r.t];
     if (mem && memberBlock(r) === 'not_yours') continue; // "my entries" figures count his own entries only
-    if (T.sign > 0 && r.t !== 'open') inc += r.a;
+    if (r.t === 'inc') inc += r.a;
+    else if (r.t === 'lin' || r.t === 'lrec') lIn += r.a;
+    else if (r.t === 'lrep' || r.t === 'lout') lOut += r.a;
     else if (T.sign < 0) out += r.a;
   }
   let unv = 0;
@@ -2027,7 +2063,15 @@ function viewKharch() {
         (inc - out >= 0 ? 'inc' : 'exp') +
         '">' +
         money(inc - out, true) +
-        '</div></div></div>') +
+        '</div></div>' +
+        (lIn || lOut
+          ? '<div class="kpi"><div class="l">ઉછીના આવ્યા / ગયા</div><div class="v num"><span class="lin">' +
+            money(lIn) +
+            '</span> / <span class="lout">' +
+            money(lOut) +
+            '</span></div></div>'
+          : '') +
+        '</div>') +
     (rows.length
       ? list + (rows.length > 400 ? '<div class="note">પહેલી 400 entries બતાવી છે — filter કરો.</div>' : '')
       : '<div class="card"><div class="empty"><b>અહીં કોઈ entry નથી</b><div>' +
@@ -2382,6 +2426,7 @@ function openSheet(title, body, foot, opts) {
   root.appendChild(ov);
   UI.sheets.push({ id, el: ov, opts });
   if (opts.onMount) opts.onMount(ov);
+  fitKpis(ov);
   const f = $('[autofocus]', ov);
   if (f)
     setTimeout(() => {
@@ -2657,6 +2702,12 @@ function saveLab(id) {
   const n = $('#l-n', ov).value.trim();
   if (!n) {
     $('#l-err', ov).textContent = 'નામ લખો';
+    return;
+  }
+  const dup = sameName(labsAll(), n, id);
+  if (dup && ov.dataset.dupOk !== n) {
+    ov.dataset.dupOk = n; // a second tap on Save with the same name goes through
+    $('#l-err', ov).textContent = '"' + dup.n + '" નામનો મજૂર પહેલેથી છે (' + ((siteOf(dup.s) || {}).n || '—') + '). એ જ હોય તો આ બંધ કરો; અલગ હોય તો નામમાં ગામ / અટક ઉમેરો. છતાં નોંધવો હોય તો ફરી Save દબાવો.';
     return;
   }
   const mem = isMember();
@@ -3448,7 +3499,7 @@ function matCalcHtml(D) {
     if (wg <= wt) out.push('<span class="exp">ભરેલું વજન ખાલી કરતાં વધારે હોવું જોઈએ</span>');
     else {
       net = wg - wt;
-      out.push('ચોખ્ખું વજન <b class="num">' + num(net) + ' kg</b> (' + num(net / 1000) + ' ton)');
+      out.push('ચોખ્ખું વજન <b class="num">' + num(net) + ' kg</b> (' + NF3.format(net / 1000) + ' ton)');
     }
   }
   if (it && it.steel) {
@@ -3958,6 +4009,7 @@ function histVal(k, v) {
   if (['s', 'p', 'p2', 'pt', 'l'].includes(k)) return esc(nameOf(v) || v);
   if (k === 't') return esc((TYPES[v] || {}).l || v);
   if (k === 'c') return esc(catLabel(v));
+  if (k === 'm' || k === 'm2') return esc((MODES.find((x) => x[0] === v) || [v, v])[1]);
   if (k === 'it') return esc(matLabel({ it: v }));
   if (k === 'br') return esc(Object.keys(v).map((d) => d + 'mm×' + v[d]).join(' '));
   if (k === 'rates') return esc((v || []).map((x) => x.f + ': ' + x.r).join(', '));
@@ -4282,6 +4334,12 @@ function saveParty(id) {
   const n = $('#p-n', ov).value.trim();
   if (!n) {
     $('#p-err', ov).textContent = 'નામ લખો';
+    return;
+  }
+  const dup = sameName(parties(), n, id);
+  if (dup && ov.dataset.dupOk !== n) {
+    ov.dataset.dupOk = n; // a second tap on Save with the same name goes through
+    $('#p-err', ov).textContent = '"' + dup.n + '" નામની પાર્ટી પહેલેથી છે — બીજી બનાવશો તો હિસાબ બે ખાતામાં વહેંચાશે. એ જ પાર્ટી હોય તો આ બંધ કરી જૂની વાપરો; અલગ હોય તો નામમાં ગામ / નંબર ઉમેરો. છતાં નોંધવી હોય તો ફરી Save દબાવો.';
     return;
   }
   const k = ($('#p-k .on', ov) || { dataset: { k: 'vendor' } }).dataset.k;

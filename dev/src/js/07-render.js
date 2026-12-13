@@ -20,7 +20,31 @@ function render() {
   renderBadge();
   afterRender();
 }
+/** A KPI value never hides digits behind "…": a long one gets a smaller font; two amounts ("₹8,325 / ₹1,800") that
+ *  still do not fit go on two lines (the break is only at the spaces, never inside a number). */
+function fitKpis(root) {
+  for (const el of $$('.kpi .v', root || document)) {
+    el.style.fontSize = '';
+    el.style.whiteSpace = '';
+    const big = parseFloat(getComputedStyle(el).fontSize) || 22;
+    const over = () => el.scrollWidth > el.clientWidth; // even 1 px more shows "…"
+    let fs = big;
+    while (over() && fs > 16) el.style.fontSize = --fs + 'px';
+    if (over() && /\s/.test(el.textContent.trim())) {
+      el.style.whiteSpace = 'normal';
+      fs = Math.min(fs, big - 4);
+      el.style.fontSize = fs + 'px';
+    }
+    while (over() && fs > 12) el.style.fontSize = --fs + 'px';
+  }
+}
+let fitT = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(fitT);
+  fitT = setTimeout(() => fitKpis(), 150);
+});
 function afterRender() {
+  fitKpis($('#vc'));
   const q = $('#q');
   if (q && UI.fq) {
     q.value = UI.f.q;

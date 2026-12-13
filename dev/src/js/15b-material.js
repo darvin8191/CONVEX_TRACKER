@@ -201,7 +201,7 @@ function matCalcHtml(D) {
     if (wg <= wt) out.push('<span class="exp">ભરેલું વજન ખાલી કરતાં વધારે હોવું જોઈએ</span>');
     else {
       net = wg - wt;
-      out.push('ચોખ્ખું વજન <b class="num">' + num(net) + ' kg</b> (' + num(net / 1000) + ' ton)');
+      out.push('ચોખ્ખું વજન <b class="num">' + num(net) + ' kg</b> (' + NF3.format(net / 1000) + ' ton)');
     }
   }
   if (it && it.steel) {

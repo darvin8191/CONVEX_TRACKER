@@ -39,6 +39,12 @@ function saveParty(id) {
     $('#p-err', ov).textContent = 'નામ લખો';
     return;
   }
+  const dup = sameName(parties(), n, id);
+  if (dup && ov.dataset.dupOk !== n) {
+    ov.dataset.dupOk = n; // a second tap on Save with the same name goes through
+    $('#p-err', ov).textContent = '"' + dup.n + '" નામની પાર્ટી પહેલેથી છે — બીજી બનાવશો તો હિસાબ બે ખાતામાં વહેંચાશે. એ જ પાર્ટી હોય તો આ બંધ કરી જૂની વાપરો; અલગ હોય તો નામમાં ગામ / નંબર ઉમેરો. છતાં નોંધવી હોય તો ફરી Save દબાવો.';
+    return;
+  }
   const k = ($('#p-k .on', ov) || { dataset: { k: 'vendor' } }).dataset.k;
   const r = Object.assign({}, id ? S.rec.get(id) : { id: newId('p'), t: 'party' }, { n, k: isMember() ? 'vendor' : k, ph: $('#p-ph', ov).value.trim() });
   putLocal(r, { silent: true });

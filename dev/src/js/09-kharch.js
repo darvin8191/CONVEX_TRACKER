@@ -107,12 +107,18 @@ function viewKharch() {
   if (!sites().length) return needSite();
   const rows = txRows();
   const mem = isMember();
+  // Same meaning as the report: income is only "આવક"; money borrowed or repaid is not income or expense, so it gets
+  // its own tile (a ₹50,000 loan once showed as ₹50,000 more "આવક" here than in the report).
   let inc = 0,
-    out = 0;
+    out = 0,
+    lIn = 0,
+    lOut = 0;
   for (const r of rows) {
     const T = TYPES[r.t];
     if (mem && memberBlock(r) === 'not_yours') continue; // "my entries" figures count his own entries only
-    if (T.sign > 0 && r.t !== 'open') inc += r.a;
+    if (r.t === 'inc') inc += r.a;
+    else if (r.t === 'lin' || r.t === 'lrec') lIn += r.a;
+    else if (r.t === 'lrep' || r.t === 'lout') lOut += r.a;
     else if (T.sign < 0) out += r.a;
   }
   let unv = 0;
@@ -190,7 +196,15 @@ function viewKharch() {
         (inc - out >= 0 ? 'inc' : 'exp') +
         '">' +
         money(inc - out, true) +
-        '</div></div></div>') +
+        '</div></div>' +
+        (lIn || lOut
+          ? '<div class="kpi"><div class="l">ઉછીના આવ્યા / ગયા</div><div class="v num"><span class="lin">' +
+            money(lIn) +
+            '</span> / <span class="lout">' +
+            money(lOut) +
+            '</span></div></div>'
+          : '') +
+        '</div>') +
     (rows.length
       ? list + (rows.length > 400 ? '<div class="note">પહેલી 400 entries બતાવી છે — filter કરો.</div>' : '')
       : '<div class="card"><div class="empty"><b>અહીં કોઈ entry નથી</b><div>' +

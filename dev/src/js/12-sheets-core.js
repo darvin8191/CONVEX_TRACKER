@@ -21,6 +21,7 @@ function openSheet(title, body, foot, opts) {
   root.appendChild(ov);
   UI.sheets.push({ id, el: ov, opts });
   if (opts.onMount) opts.onMount(ov);
+  fitKpis(ov);
   const f = $('[autofocus]', ov);
   if (f)
     setTimeout(() => {

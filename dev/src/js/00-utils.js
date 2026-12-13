@@ -12,6 +12,7 @@ const esc = (s) =>
   String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+const NF3 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }); // tons: 1,980 kg is 1.98 ton, not "2"
 function money(n, sign) {
   const v = Math.round(n || 0);
   return (v < 0 ? '−' : sign && v > 0 ? '+' : '') + '₹' + NF.format(Math.abs(v));

@@ -264,6 +264,7 @@ function histVal(k, v) {
   if (['s', 'p', 'p2', 'pt', 'l'].includes(k)) return esc(nameOf(v) || v);
   if (k === 't') return esc((TYPES[v] || {}).l || v);
   if (k === 'c') return esc(catLabel(v));
+  if (k === 'm' || k === 'm2') return esc((MODES.find((x) => x[0] === v) || [v, v])[1]);
   if (k === 'it') return esc(matLabel({ it: v }));
   if (k === 'br') return esc(Object.keys(v).map((d) => d + 'mm×' + v[d]).join(' '));
   if (k === 'rates') return esc((v || []).map((x) => x.f + ': ' + x.r).join(', '));

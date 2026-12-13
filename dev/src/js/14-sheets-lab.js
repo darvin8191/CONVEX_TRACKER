@@ -80,6 +80,12 @@ function saveLab(id) {
     $('#l-err', ov).textContent = 'નામ લખો';
     return;
   }
+  const dup = sameName(labsAll(), n, id);
+  if (dup && ov.dataset.dupOk !== n) {
+    ov.dataset.dupOk = n; // a second tap on Save with the same name goes through
+    $('#l-err', ov).textContent = '"' + dup.n + '" નામનો મજૂર પહેલેથી છે (' + ((siteOf(dup.s) || {}).n || '—') + '). એ જ હોય તો આ બંધ કરો; અલગ હોય તો નામમાં ગામ / અટક ઉમેરો. છતાં નોંધવો હોય તો ફરી Save દબાવો.';
+    return;
+  }
   const mem = isMember();
   const cur = id ? S.rec.get(id) : null;
   const k = ($('[data-k].on', ov) || { dataset: { k: cur ? cur.k : 'L' } }).dataset.k;
