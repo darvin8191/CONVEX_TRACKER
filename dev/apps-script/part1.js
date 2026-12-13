@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.1';
+var VERSION = '1.2';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -29,8 +29,15 @@ function dict_(o) {
   for (var k in o) m[k] = o[k];
   return m;
 }
-var MASTER_T = dict_({ site: 1, lab: 1, party: 1, payer: 1, set: 1 });
-var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1 });
+var MASTER_T = dict_({ site: 1, lab: 1, gang: 1, party: 1, payer: 1, set: 1 });
+/** What the owner can allow a user, one checkbox each. */
+var PERM_KEYS = ['att', 'exp', 'mat', 'upad', 'pay', 'inc', 'rep'];
+/** Money entries a user may make, by type (see memberTypes_ for which checkbox opens which). */
+var MEMBER_TX = dict_({ exp: 1, bill: 1, upad: 1, settle: 1, mapa: 1, pay: 1, inc: 1, cnt: 1 });
+/** Entry types a user with "રિપોર્ટ" receives for his sites (loans, transfers and openings stay the owner's). */
+var REP_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, cnt: 1 });
+var RA_DED = ['tds', 'gst', 'ret', 'roy', 'oth'];
+var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1 });
 /** How each money entry moves the balance of the pool in its `p` (a transfer moves two pools; bills and cash counts move none). */
 var POOL_SIGN = dict_({ exp: -1, inc: 1, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, open: 1 });
 /** Nominal mass of TMT bars, kg per metre (IS 1786), for the "bars x 12 m" weight check. */
@@ -207,7 +214,10 @@ function opUserSave_(d) {
   if (u.role !== 'owner') {
     var p = d.perms || {};
     u.sites = cleanIds_(d.sites);
-    u.perms = { exp: !!p.exp, mat: !!p.mat, att: !!p.att, upad: !!p.upad };
+    u.perms = {};
+    PERM_KEYS.forEach(function (k) {
+      u.perms[k] = !!p[k];
+    });
     u.payer = String(d.payer || '').slice(0, 80);
     var days = Math.floor(Number(d.days));
     u.days = isFinite(days) && days >= 0 && days <= 365 ? days : 7;
@@ -437,10 +447,10 @@ function checkOwner_(me, r) {
  * When the owner's change was made on a copy from before the supervisor's change, keep both instead of losing one.
  */
 function mergeLab_(r, st) {
-  if (!st || st.t !== 'lab' || st.mb === undefined || r.x || st.x) return r;
+  if (!st || (st.t !== 'lab' && st.t !== 'gang') || st.t !== r.t || st.mb === undefined || r.x || st.x) return r;
   if (!(r.u <= st.u && r.u > st.mb)) return r;
   var m = JSON.parse(JSON.stringify(r));
-  ['n', 'ph', 'act'].forEach(function (k) {
+  (st.t === 'lab' ? ['n', 'ph', 'act', 'g'] : ['n', 'act']).forEach(function (k) {
     if (st[k] !== undefined) m[k] = st[k];
   });
   m.u = st.u + 1;
@@ -451,9 +461,68 @@ function memberTypes_(me) {
     t = Object.create(null);
   if (p.exp) t.exp = 1;
   if (p.mat) t.bill = 1;
-  if (p.upad) t.upad = 1;
-  if ((p.exp || p.upad) && me.payer) t.cnt = 1; // whoever handles cash can note a cash count of his own pool
+  if (p.upad) {
+    t.upad = 1;
+    t.settle = 1; // "ઉપાડ / હિસાબ": the advance and the final payment of the same labourer or gang
+    t.mapa = 1; // and what a contractor earned by measurement (sqft x rate)
+  }
+  if (p.pay) t.pay = 1;
+  if (p.inc) t.inc = 1;
+  if ((p.exp || p.upad || p.pay || p.inc) && me.payer) t.cnt = 1; // whoever handles cash can note a cash count of his own pool
   return t;
+}
+/** A labourer or gang of one of his sites (for attendance and for advances / payments). */
+function crewOk_(me, M, x, t) {
+  return !!(x && x.t === t && !x.x && inSites_(me, x.s));
+}
+function num_(v, max) {
+  var n = Number(v);
+  return v != null && v !== '' && isFinite(n) && n >= 0 && n <= max ? Math.round(n * 1000) / 1000 : null;
+}
+/** Head counts or OT hours by skill: {kar: 3, maj: 5}. Unknown shapes give null. */
+function countMap_(o, max) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  var out = {},
+    n = 0;
+  for (var k in o) {
+    if (!/^[a-z0-9_]{1,12}$/.test(k) || n >= 12) continue;
+    var v = num_(o[k], max);
+    if (v !== null) {
+      out[k] = v;
+      n++;
+    }
+  }
+  return out;
+}
+/** Skills of a gang that works by head count: [{k, l, rates:[{f, r}]}]; the rates only when `withRates`. */
+function skills_(a, withRates) {
+  var out = [];
+  (Array.isArray(a) ? a : []).slice(0, 8).forEach(function (x) {
+    if (!x || !/^[a-z0-9_]{1,12}$/.test(String(x.k || ''))) return;
+    var o = { k: String(x.k), l: str_(x.l, 20) };
+    o.rates = withRates && Array.isArray(x.rates) ? x.rates.slice(0, 50) : [{ f: '2000-01-01', r: 0 }];
+    out.push(o);
+  });
+  return out;
+}
+/** Gross, deductions and RA number of a client bill, cleaned. */
+function raFields_(r, rec) {
+  if (r.ra) rec.ra = str_(r.ra, 20);
+  var g = num_(r.gs, 1e10);
+  if (g) rec.gs = g;
+  if (r.dd && typeof r.dd === 'object') {
+    var dd = {},
+      n = 0;
+    RA_DED.forEach(function (k) {
+      var v = num_(r.dd[k], 1e10);
+      if (v) {
+        dd[k] = v;
+        n++;
+      }
+    });
+    if (n) rec.dd = dd;
+  }
+  if (r.rel === true) rec.rel = true;
 }
 /** Has the owner closed this day for this site? Up to and including `lk`, a member changes nothing there. */
 function lockedOn_(M, s, d) {
@@ -529,7 +598,7 @@ function checkMember_(me, r, M, today, prev, since) {
   var dateOk = function (d) {
     return typeof d === 'string' && ISO_RE.test(d) && addDays_(d, 0) === d && d >= minD && d <= maxD; // a real calendar day
   };
-  if (r.t === 'exp' || r.t === 'bill' || r.t === 'upad' || r.t === 'cnt') {
+  if (MEMBER_TX[r.t]) {
     if (!memberTypes_(me)[r.t]) return { err: 'not_allowed' };
     if (!memberIdOk_(me, r.id, 't')) return { err: 'not_yours' };
     // the version stored NOW must also be one he may touch: no re-dating, moving or re-typing of an entry that is locked for him
@@ -543,26 +612,46 @@ function checkMember_(me, r, M, today, prev, since) {
       q = Number(r.q) || 0;
     if (!isFinite(a) || a < 0 || a > 1e9 || !isFinite(q) || q < 0 || q > 1e9) return { err: 'amount' };
     rec = { id: r.id, t: r.t, s: r.s, d: r.d, a: Math.round(a * 100) / 100, u: u, by: me.uid, w: me.uid };
-    if (r.t !== 'bill') {
+    if (r.t !== 'bill' && r.t !== 'mapa') {
       rec.p = old && old.p ? old.p : me.payer || ''; // the pool the owner assigned to this member - or what the owner put on this entry since
       rec.m = r.t !== 'cnt' && (r.m === 'bank' || r.m === 'upi') ? r.m : 'cash'; // a count is of cash in hand
     }
-    if (r.t === 'upad') {
-      lab = typeof r.l === 'string' ? M[r.l] : null;
-      if (!lab || lab.t !== 'lab' || lab.x || !inSites_(me, lab.s)) return { err: 'labourer' };
-      rec.l = r.l;
+    if (r.t === 'mapa') {
+      // a measurement bill of a gang on contract: quantity x rate is what it earned (no cash moves)
+      if (!r.g || !crewOk_(me, M, typeof r.g === 'string' ? M[r.g] : null, 'gang')) return { err: 'labourer' };
+      var mq = num_(r.q, 1e9),
+        mr = num_(r.rt, 1e7);
+      if (!mq || mr === null) return { err: 'amount' };
+      rec.g = r.g;
+      rec.q = mq;
+      rec.qu = str_(r.qu, 12);
+      rec.rt = mr;
+      rec.a = Math.round(mq * mr * 100) / 100;
+      a = rec.a;
+    } else if (r.t === 'upad' || r.t === 'settle') {
+      // one labourer (paid one by one) or a whole gang (paid through its contractor)
+      if (r.g) {
+        if (!crewOk_(me, M, typeof r.g === 'string' ? M[r.g] : null, 'gang')) return { err: 'labourer' };
+        rec.g = r.g;
+      } else {
+        lab = typeof r.l === 'string' ? M[r.l] : null;
+        if (!crewOk_(me, M, lab, 'lab')) return { err: 'labourer' };
+        rec.l = r.l;
+      }
     } else if (r.t !== 'cnt') {
       rec.c = str_(r.c, 40);
       if (r.pt) {
-        var pt = typeof r.pt === 'string' ? M[r.pt] : null;
-        if (!pt || pt.t !== 'party' || (pt.k !== 'vendor' && pt.k !== 'mukadam')) return { err: 'party' };
+        var pt = typeof r.pt === 'string' ? M[r.pt] : null,
+          kinds = r.t === 'inc' ? { client: 1 } : { vendor: 1, mukadam: 1 };
+        if (!pt || pt.t !== 'party' || pt.x || !kinds[pt.k]) return { err: 'party' };
         rec.pt = r.pt;
-      }
-      if (q > 0) {
+      } else if (r.t === 'pay') return { err: 'party' }; // a payment is always to somebody
+      if (q > 0 && (r.t === 'exp' || r.t === 'bill')) {
         rec.q = q;
         rec.qu = str_(r.qu, 12);
       }
       if (r.t === 'bill') matFields_(r, rec);
+      if (r.t === 'inc') raFields_(r, rec);
     }
     // a material receipt needs some quantity (pieces, weight, bars...), an expense an amount; a cash count may be zero
     if (r.t === 'bill' ? !(a > 0 || q > 0 || rec.q2 > 0 || rec.wn > 0 || rec.br) : r.t !== 'cnt' && !(a > 0)) return { err: 'amount' };
@@ -586,15 +675,30 @@ function checkMember_(me, r, M, today, prev, since) {
   if (r.t === 'att') {
     if (!p.att) return { err: 'not_allowed' };
     if (!dateOk(r.d)) return { err: 'date' };
-    lab = typeof r.l === 'string' ? M[r.l] : null;
-    if (!lab || lab.t !== 'lab' || lab.x || !inSites_(me, lab.s)) return { err: 'labourer' };
-    if (r.id !== r.l + '_' + r.d) return { err: 'bad_id' };
+    var gang = typeof r.g === 'string' && r.g ? M[r.g] : null;
+    lab = !r.g && typeof r.l === 'string' ? M[r.l] : null;
+    if (!(r.g ? crewOk_(me, M, gang, 'gang') : crewOk_(me, M, lab, 'lab'))) return { err: 'labourer' };
+    if (r.id !== (r.g || r.l) + '_' + r.d) return { err: 'bad_id' };
     if (se) return { err: se };
     var oldA = prev(r.id, 'att');
     if (oldA && !inSites_(me, oldA.s)) return { err: 'elsewhere' }; // marked at a site that is not his: not his to replace
-    var v = Number(r.v);
-    if (!isFinite(v) || v < 0 || v > 99) return { err: 'value' };
-    rec = { id: r.id, t: 'att', s: r.s, d: r.d, l: r.l, v: v, u: u, by: me.uid, w: me.uid };
+    rec = { id: r.id, t: 'att', s: r.s, d: r.d, u: u, by: me.uid, w: me.uid };
+    if (r.g) {
+      // a gang by head count: how many of each skill came that day, and their OT hours in all
+      var cm = countMap_(r.c, 999);
+      if (!cm) return { err: 'value' };
+      rec.g = r.g;
+      rec.c = cm;
+      var om = countMap_(r.oh, 9999);
+      if (om && Object.keys(om).length) rec.oh = om;
+    } else {
+      var v = Number(r.v);
+      if (!isFinite(v) || v < 0 || v > 99) return { err: 'value' };
+      rec.l = r.l;
+      rec.v = v;
+      var oh = num_(r.oh, 24);
+      if (oh) rec.oh = oh;
+    }
     if (r.x) rec.x = true;
     return (oldA && lockedOn_(M, oldA.s, oldA.d)) || lockedOn_(M, r.s, r.d) ? { rec: rec, lockErr: 'locked' } : { rec: rec };
   }
@@ -609,6 +713,12 @@ function checkMember_(me, r, M, today, prev, since) {
       if (name) rec.n = name;
       if (r.ph !== undefined) rec.ph = str_(r.ph, 20);
       if (r.act !== undefined) rec.act = r.act !== false;
+      if (r.g !== undefined) {
+        var g2 = typeof r.g === 'string' && r.g ? M[r.g] : null;
+        if (r.g && !(crewOk_(me, M, g2, 'gang') && g2.s === cur.s)) return { err: 'labourer' };
+        if (r.g) rec.g = r.g;
+        else delete rec.g;
+      }
       rec.u = Math.max(u, (cur.u || 0) + 1);
       rec.mb = cur.mb !== undefined ? cur.mb : cur.u || 0; // the owner's version this change sits on
       rec.w = me.uid;
@@ -617,12 +727,39 @@ function checkMember_(me, r, M, today, prev, since) {
     if (!memberIdOk_(me, r.id, 'l')) return { err: 'not_allowed' }; // same answer as for an existing foreign id
     if (!name) return { err: 'name' };
     if (se) return { err: se };
+    var nl = { id: r.id, t: 'lab', n: name, k: r.k === 'G' ? 'G' : 'L', s: r.s, ph: str_(r.ph, 20), act: true, rates: [{ f: '2000-01-01', r: 0 }], u: u, by: me.uid, w: me.uid, mb: 0 };
+    if (r.g) {
+      var g1 = typeof r.g === 'string' ? M[r.g] : null;
+      if (!(crewOk_(me, M, g1, 'gang') && g1.s === r.s)) return { err: 'labourer' };
+      nl.g = r.g;
+    }
+    return { rec: nl };
+  }
+  if (r.t === 'gang') {
+    // a contractor's gang at his site: he may start one and fix its name / active; rates, contractor and the way it is
+    // counted or paid are the owner's
+    if (!p.att) return { err: 'not_allowed' };
+    var gnm = str_(r.n, 60).trim();
+    if (cur) {
+      if (cur.t !== 'gang' || !inSites_(me, cur.s)) return { err: 'not_allowed' };
+      if (siteErr_(me, M, cur.s)) return { err: siteErr_(me, M, cur.s) };
+      rec = JSON.parse(JSON.stringify(cur));
+      if (gnm) rec.n = gnm;
+      if (r.act !== undefined) rec.act = r.act !== false;
+      rec.u = Math.max(u, (cur.u || 0) + 1);
+      rec.mb = cur.mb !== undefined ? cur.mb : cur.u || 0;
+      rec.w = me.uid;
+      return { rec: rec };
+    }
+    if (!memberIdOk_(me, r.id, 'g')) return { err: 'not_allowed' };
+    if (!gnm) return { err: 'name' };
+    if (se) return { err: se };
     return {
-      rec: { id: r.id, t: 'lab', n: name, k: r.k === 'G' ? 'G' : 'L', s: r.s, ph: str_(r.ph, 20), act: true, rates: [{ f: '2000-01-01', r: 0 }], u: u, by: me.uid, w: me.uid, mb: 0 }
+      rec: { id: r.id, t: 'gang', n: gnm, wk: str_(r.wk, 20), s: r.s, md: r.md === 'count' ? 'count' : 'names', pm: r.pm === 'member' ? 'member' : 'gang', bsl: [{ f: '2000-01-01', b: 'att' }], sk: skills_(r.sk, false), act: true, u: u, by: me.uid, w: me.uid, mb: 0 }
     };
   }
   if (r.t === 'party') {
-    if (!p.mat && !p.exp) return { err: 'not_allowed' };
+    if (!p.mat && !p.exp && !p.pay) return { err: 'not_allowed' };
     if (!memberIdOk_(me, r.id, 'p')) return { err: 'not_yours' };
     if (cur && (cur.t !== 'party' || cur.k !== 'vendor')) return { err: 'bad_id' };
     var pn = str_(r.n, 80).trim();
@@ -650,34 +787,53 @@ function pick_(r, keys) {
   return o;
 }
 /** Fields of his own money entries / material receipts that a member receives. */
-var OWN_F = ['id', 't', 's', 'd', 'a', 'p', 'm', 'c', 'pt', 'l', 'n', 'q', 'qu', 'q2', 'qu2', 'it', 'veh', 'ch', 'roy', 'wg', 'wt', 'wn', 'br', 'gr', 'ok', 'rm', 'drv', 'u', 'by', 'x', 'vf'];
+var OWN_F = ['id', 't', 's', 'd', 'a', 'p', 'm', 'c', 'pt', 'l', 'g', 'n', 'q', 'qu', 'rt', 'q2', 'qu2', 'it', 'veh', 'ch', 'roy', 'wg', 'wt', 'wn', 'br', 'gr', 'ok', 'rm', 'drv', 'ra', 'gs', 'dd', 'rel', 'u', 'by', 'x', 'vf'];
+/** Advances and payments to the labourers / gangs of his sites, by anybody: what he needs to show what each one is owed. */
+var CREW_PAY_F = ['id', 't', 's', 'd', 'a', 'l', 'g', 'n', 'q', 'qu', 'rt', 'u', 'by', 'x'];
 /** Fields of other entries on his cash pool (advances to him, what was noted as paid from his cash): the money only. */
 var POOL_F = ['id', 't', 'd', 'a', 'p', 'm', 'p2', 'm2', 'n', 'c', 'u', 'x', 'ak', 'vf'];
 /** Every field a member receives is named here. Whatever is not listed never leaves the Sheet for his phone. */
 function viewFor_(me, r, minD) {
   if (me.role === 'owner') return r;
   var p = me.perms || {},
-    money = p.exp || p.mat || p.upad;
+    money = p.exp || p.mat || p.upad || p.pay || p.inc || p.rep,
+    rates = p.upad || p.rep, // whoever pays labour, or reads the reports, sees what labour earns
+    crew = p.att || p.upad || p.rep;
   if (!(me.sites || []).length || !(money || p.att)) return null; // no site or no permission: nothing at all
   switch (r.t) {
     case 'site':
       return inSites_(me, r.id) ? pick_(r, ['id', 't', 'n', 'code', 'col', 'st', 'lk', 'u', 'x']) : null;
     case 'lab':
-      return (p.att || p.upad) && inSites_(me, r.s) ? pick_(r, ['id', 't', 'n', 'k', 's', 'ph', 'act', 'u', 'x']) : null; // no rates
+      return crew && inSites_(me, r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
+    case 'gang':
+      if (!crew || !inSites_(me, r.s)) return null;
+      var gv = pick_(r, ['id', 't', 'n', 'wk', 's', 'md', 'pm', 'pt', 'bsl', 'act', 'u', 'x']);
+      gv.sk = skills_(r.sk, rates); // without rates the bhav of each skill reads 0
+      return gv;
     case 'party':
-      return (p.exp || p.mat) && (r.k === 'vendor' || r.k === 'mukadam') ? pick_(r, ['id', 't', 'n', 'k', 'u', 'x']) : null; // names only, to pick a supplier
+      // names only, to pick one: suppliers / contractors for whoever enters or pays for material, labour or expenses,
+      // clients for whoever notes income or reads reports. Lenders stay the owner's.
+      if ((r.k === 'vendor' || r.k === 'mukadam') && (p.exp || p.mat || p.pay || p.upad || p.rep)) return pick_(r, ['id', 't', 'n', 'k', 'u', 'x']);
+      if (r.k === 'client' && (p.inc || p.rep)) return pick_(r, ['id', 't', 'n', 'k', 'u', 'x']);
+      return null;
     case 'payer':
-      return (p.exp || p.upad) && r.id === me.payer ? pick_(r, ['id', 't', 'n', 'u', 'x']) : null;
+      return money && r.id === me.payer ? pick_(r, ['id', 't', 'n', 'u', 'x']) : null;
     case 'set':
-      return p.exp || p.mat ? pick_(r, ['id', 't', 'cats', 'u']) : null;
+      var sv = pick_(r, ['id', 't', 'cats', 'wk', 'hpd', 'u']);
+      if (rates && r.div !== undefined) sv.div = r.div; // the advance limit is used by whoever gives advances
+      return sv;
     case 'att':
-      return p.att && inSites_(me, r.s) && typeof r.d === 'string' && r.d >= minD ? pick_(r, ['id', 't', 's', 'd', 'l', 'v', 'u', 'x']) : null;
+      return crew && inSites_(me, r.s) && typeof r.d === 'string' && r.d >= minD ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
     default:
       if (!TX_T[r.t] || typeof r.d !== 'string' || r.d < minD) return null;
       // money entries: the ones he entered himself, of the kinds he is allowed, for his sites
       if (memberTypes_(me)[r.t] && String(r.id).indexOf(me.uid + '-t') === 0 && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings)
+      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // advances and payments to the labour of his sites, so what each one is owed is right on his phone too
+      if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) return pick_(r, CREW_PAY_F);
       // and whatever moves the money of his own pool, so he can see what he received and what he should have in hand
-      if (me.payer && (p.exp || p.upad) && (r.p === me.payer || r.p2 === me.payer)) {
+      if (me.payer && money && (r.p === me.payer || r.p2 === me.payer)) {
         var o = pick_(r, POOL_F);
         if (inSites_(me, r.s)) o.s = r.s;
         return o;

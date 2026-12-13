@@ -3,7 +3,22 @@ function viewParty() {
   if (!sites().length) return needSite();
   if (UI.party) return viewLedger(UI.party);
   const q = (UI.f.pq || '').toLowerCase();
-  const ps = parties().filter((p) => !q || p.n.toLowerCase().includes(q));
+  // tabs by kind: suppliers, contractors, clients, lenders
+  const kinds = PKINDS.filter((k) => parties().some((p) => p.k === k[0]));
+  if (UI.pk && !kinds.some((k) => k[0] === UI.pk)) UI.pk = '';
+  const ps = parties().filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
+  const tabs =
+    kinds.length > 1
+      ? '<div class="chips tabs1"><button class="chip' +
+        (!UI.pk ? ' on' : '') +
+        '" data-act="pk" data-k="">બધી <span class="cnt">' +
+        parties().length +
+        '</span></button>' +
+        kinds
+          .map((k) => '<button class="chip' + (UI.pk === k[0] ? ' on' : '') + '" data-act="pk" data-k="' + k[0] + '">' + esc(k[1].split(' /')[0]) + ' <span class="cnt">' + parties().filter((p) => p.k === k[0]).length + '</span></button>')
+          .join('') +
+        '</div>'
+      : '';
   const rows = ps
     .map((p) => {
       const b = partyBalText(p);
@@ -29,6 +44,7 @@ function viewParty() {
   }
   const ls = loansSummary();
   return (
+    tabs +
     '<div class="kpis"><div class="kpi"><div class="l">પાર્ટીને આપવાના બાકી</div><div class="v num exp">' +
     money(owe) +
     '</div></div><div class="kpi"><div class="l">ઉછીના આપવાના</div><div class="v num lin">' +
@@ -41,7 +57,7 @@ function viewParty() {
     '" data-act="pq"></div>' +
     (ps.length
       ? '<div class="list">' + rows + '</div>'
-      : '<div class="card"><div class="empty"><b>હજી કોઈ પાર્ટી નથી</b><div>દુકાન, મુકાદમ, ક્લાયન્ટ કે ઉછીના આપનાર — બધા અહીં. દરેકનું ખાતું આપમેળે બનશે.</div><button class="btn pri" data-act="party-new">+ પાર્ટી ઉમેરો</button></div></div>')
+      : '<div class="card"><div class="empty"><b>હજી કોઈ પાર્ટી નથી</b><div>દુકાન, મુકાદમ, ક્લાયન્ટ કે ઉછીના આપનાર — બધા અહીં. દરેકનું ખાતું આપમેળે બનશે.</div><button class="btn pri" data-act="party-new" data-k="' + (UI.pk || 'vendor') + '">+ પાર્ટી ઉમેરો</button></div></div>')
   );
 }
 function viewLedger(pid) {

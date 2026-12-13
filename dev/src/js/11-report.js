@@ -34,11 +34,43 @@ function viewReport() {
       poolRows += '<tr><td class="mut">(' + esc(p) + ')</td><td></td><td class="r num">' + money(v) + '</td></tr>';
     }
   }
-  const labs = labsAll().filter((l) => l.act !== false || labStats(l.id).baki !== 0);
+  // labour: each gang as one line (its earnings follow its own basis), then labourers in no gang
+  const inSite = (x) => !sid || !x.s || x.s === sid;
+  const gangs = gangsAll().filter((g) => inSite(g));
+  const labs = labsAll().filter((l) => inSite(l) && (!l.g || !gangOf(l.g)) && (l.act !== false || labStats(l.id).baki !== 0));
   let labRows = '',
     tBaki = 0,
     tE = 0,
     tP = 0;
+  const labLine = (name, sub, m, a) =>
+    '<tr><td>' +
+    name +
+    (sub ? '<div class="small mut">' + sub + '</div>' : '') +
+    '</td><td class="r num">' +
+    num(m.days) +
+    '</td><td class="r num">' +
+    money(m.earned) +
+    '</td><td class="r num upad">' +
+    money(m.paid) +
+    '</td><td class="r num ' +
+    (a.baki >= 0 ? 'inc' : 'exp') +
+    '" style="font-weight:700">' +
+    money(a.baki) +
+    '</td></tr>';
+  for (const g of gangs) {
+    const m = gangStats(g.id, { ym });
+    const a = gangStats(g.id);
+    tBaki += a.baki;
+    tE += m.earned;
+    tP += m.paid;
+    if (!m.days && !m.paid && !a.baki && !m.byMapa) continue;
+    labRows += labLine(
+      esc(g.n),
+      esc(wkLabel(g.wk)) + ' · ' + (a.basis === 'mapa' ? 'માપ પ્રમાણે (હાજરીથી ' + money(m.byAtt) + ')' : 'હાજરી પ્રમાણે' + (m.byMapa ? ' (માપથી ' + money(m.byMapa) + ')' : '')),
+      m,
+      a,
+    );
+  }
   for (const l of labs) {
     const m = labStats(l.id, ym);
     const a = labStats(l.id);
@@ -46,20 +78,7 @@ function viewReport() {
     tE += m.earned;
     tP += m.paid;
     if (!m.days && !m.paid && !a.baki) continue;
-    labRows +=
-      '<tr><td>' +
-      esc(l.n) +
-      '</td><td class="r num">' +
-      num(m.days) +
-      '</td><td class="r num">' +
-      money(m.earned) +
-      '</td><td class="r num upad">' +
-      money(m.paid) +
-      '</td><td class="r num ' +
-      (a.baki >= 0 ? 'inc' : 'exp') +
-      '" style="font-weight:700">' +
-      money(a.baki) +
-      '</td></tr>';
+    labRows += labLine(esc(l.n), '', m, a);
   }
   const ls = loansSummary();
   const cl = clientSummary('');
@@ -110,11 +129,18 @@ function viewReport() {
       );
     })
     .join('');
-  return (
-    '<div class="datebar"><button class="nav" data-act="rym" data-n="-1">‹</button><div class="d">' +
-    fmtYM(ym) +
-    (sid ? ' · ' + esc(curSite().n) : ' · બધી sites') +
-    '</div><button class="nav" data-act="rym" data-n="1">›</button></div>' +
+  const RS = [
+    ['', 'સારાંશ'],
+    ['cash', 'પૈસા / રોજમેળ'],
+    ['lab', 'મજૂરી'],
+    ['mat', 'માલ'],
+    ['party', 'પાર્ટી'],
+    ['ra', 'RA / TDS'],
+  ];
+  if (!RS.some((x) => x[0] === UI.rs)) UI.rs = '';
+  const tabs = '<div class="chips tabs1">' + RS.map(([k, l]) => '<button class="chip' + (UI.rs === k ? ' on' : '') + '" data-act="rs" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
+  const part = {
+    '': () =>
     '<div class="card"><h2>આ મહિનો</h2><div class="kpis"><div class="kpi"><div class="l">આવક</div><div class="v num inc">' +
     money(sm.inc) +
     '</div></div><div class="kpi"><div class="l">રોકડ ખર્ચ (ઉપાડ સહિત)</div><div class="v num exp">' +
@@ -150,13 +176,28 @@ function viewReport() {
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
     '</div></div>' +
+    (isOwner()
+      ? '<div class="card"><h2>Export / Backup</h2><div class="chipwrap"><button class="btn" data-act="export-xlsx">⬇ Excel (બધું)</button><button class="btn" data-act="export-json">⬇ JSON backup</button><button class="btn" data-act="import-json">⬆ JSON import</button></div><div class="note">રોજ સાંજે JSON backup લઈ Google Drive માં મૂકો — cloud sync હોય તોય. Excel export માં Transactions, Material, Attendance, Labour, Gangs, Parties, Pools sheets છે.</div></div>'
+      : ''),
+    cash: () =>
     '<div class="card"><h2>પૈસા ક્યાં છે (બધી sites, કોના · ક્યાં)</h2><div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>કોના</th><th>ક્યાં</th><th class="r">Balance</th></tr></thead><tbody>' +
     poolRows +
     '<tr><td colspan="2" style="font-weight:700">કુલ</td><td class="r num" style="font-weight:700">' +
     money(total) +
-    '</td></tr></tbody></table></div><div class="note">Opening balance નાખવા: + → Opening balance. Transfer = Darvin → Ankur કે cash → bank.</div></div>' +
-    supervisorCard() +
-    matRegisterCard(sid, ym) +
+    '</td></tr></tbody></table></div><div class="note">Opening balance નાખવા: + → Opening balance. Transfer = તમે → supervisor ને રોકડા, કે cash → bank.</div></div>' +
+      (isOwner() ? supervisorCard() : '') +
+    '<div class="card"><h2>રોજમેળ (cash book)</h2><select class="inp" data-act="rpool" style="margin-bottom:8px">' +
+    poolKeys.map((k) => '<option value="' + k[0] + '"' + (k[0] === UI.rpool ? ' selected' : '') + '>' + esc(k[1]) + '</option>').join('') +
+    '</select>' +
+    (cb.length
+      ? '<div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>તારીખ</th><th>વિગત</th><th class="r">રકમ</th><th class="r">Balance</th></tr></thead><tbody><tr><td></td><td class="mut">Opening</td><td></td><td class="r num">' +
+        money(open) +
+        '</td></tr>' +
+        cbRows +
+        '</tbody></table></div>'
+      : '<div class="note">આ મહિને આ ખાતામાં entry નથી.</div>') +
+    '</div>',
+    lab: () =>
     '<div class="card"><h2>મજૂર હિસાબ — ' +
     fmtYM(ym) +
     ' (બાકી = કુલ)</h2>' +
@@ -171,18 +212,75 @@ function viewReport() {
         money(tBaki) +
         '</td></tr></tbody></table></div>'
       : '<div class="note">આ મહિને હાજરી નથી.</div>') +
-    '</div>' +
-    '<div class="card"><h2>રોજમેળ (cash book)</h2><select class="inp" data-act="rpool" style="margin-bottom:8px">' +
-    poolKeys.map((k) => '<option value="' + k[0] + '"' + (k[0] === UI.rpool ? ' selected' : '') + '>' + esc(k[1]) + '</option>').join('') +
-    '</select>' +
-    (cb.length
-      ? '<div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>તારીખ</th><th>વિગત</th><th class="r">રકમ</th><th class="r">Balance</th></tr></thead><tbody><tr><td></td><td class="mut">Opening</td><td></td><td class="r num">' +
-        money(open) +
-        '</td></tr>' +
-        cbRows +
-        '</tbody></table></div>'
-      : '<div class="note">આ મહિને આ ખાતામાં entry નથી.</div>') +
-    '</div>' +
-    '<div class="card"><h2>Export / Backup</h2><div class="chipwrap"><button class="btn" data-act="export-xlsx">⬇ Excel (બધું)</button><button class="btn" data-act="export-json">⬇ JSON backup</button><button class="btn" data-act="import-json">⬆ JSON import</button></div><div class="note">રોજ સાંજે JSON backup લઈ Google Drive માં મૂકો — cloud sync હોય તોય. Excel export માં Transactions, Material, Attendance, Labour, Parties, Pools sheets છે.</div></div>'
+    '</div>',
+    mat: () => matRegisterCard(sid, ym),
+    party: () => partyDuesCard(sid),
+    ra: () => raCard(),
+  };
+  return (
+    '<div class="datebar"><button class="nav" data-act="rym" data-n="-1">‹</button><div class="d">' +
+    fmtYM(ym) +
+    (sid ? ' · ' + esc(curSite().n) : ' · બધી sites') +
+    '</div><button class="nav" data-act="rym" data-n="1">›</button></div>' +
+    tabs +
+    part[UI.rs]()
+  );
+}
+
+/** Who is owed what: suppliers and contractors (bills − payments), with the ones owed most first. */
+function partyDuesCard(sid) {
+  const rows = parties()
+    .filter((p) => p.k === 'vendor' || p.k === 'mukadam')
+    .map((p) => ({ p, b: partyBal(p.id) }))
+    .filter((x) => x.b.n)
+    .sort((a, b) => b.b.owe - a.b.owe);
+  let t = 0;
+  const body = rows
+    .map((x) => {
+      t += Math.max(0, x.b.owe);
+      return (
+        '<tr><td>' +
+        esc(x.p.n) +
+        '</td><td class="r num">' +
+        money(x.b.bill) +
+        '</td><td class="r num upad">' +
+        money(x.b.pay) +
+        '</td><td class="r num ' +
+        (x.b.owe > 0 ? 'exp' : 'inc') +
+        '" style="font-weight:700">' +
+        money(x.b.owe) +
+        '</td></tr>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="card"><h2>પાર્ટી બાકી (બધી sites)</h2>' +
+    (rows.length
+      ? '<div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>પાર્ટી</th><th class="r">બિલ</th><th class="r">ચૂકવ્યા</th><th class="r">બાકી</th></tr></thead><tbody>' +
+        body +
+        '<tr><td style="font-weight:700">કુલ આપવાના</td><td></td><td></td><td class="r num exp" style="font-weight:700">' +
+        money(t) +
+        '</td></tr></tbody></table></div><div class="note">દરેક પાર્ટીનું પૂરું ખાતું: પાર્ટી tab → નામ.</div>'
+      : '<div class="note">હજી કોઈ પાર્ટીનું બિલ કે ચૂકવણી નથી.</div>') +
+    '</div>'
+  );
+}
+/** Client bills: gross, deductions, received, retention still with the client; TDS of this financial year. */
+function raCard() {
+  const fy = fyOf(todayISO());
+  const all = clientSummary('');
+  const yr = clientSummary('', fy);
+  return (
+    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention / SD client પાસે બાકી</div><div class="v num upad">' +
+    money(all.retDue || 0) +
+    '</div></div><div class="kpi"><div class="l">TDS (FY ' +
+    fy +
+    ')</div><div class="v num">' +
+    money(yr.ded.tds || 0) +
+    '</div></div><div class="kpi"><div class="l">GST-TDS (FY ' +
+    fy +
+    ')</div><div class="v num">' +
+    money(yr.ded.gst || 0) +
+    '</div></div></div><div class="note">દરેક client નો હિસાબ: પાર્ટી tab → ક્લાયન્ટ. TDS નો મેળ Form 26AS સાથે CA પાસે કરાવો.</div></div>'
   );
 }

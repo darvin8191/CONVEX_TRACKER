@@ -132,7 +132,8 @@ const ok = (name, cond, extra) => {
   // ---- same-name party and labourer need a second tap
   await a.evaluate(() => (location.hash = '#party'));
   await a.waitForTimeout(200);
-  await a.click('#fab');
+  await a.click('#fab'); // the one "+" opens the picker; a new party is one of its small buttons
+  await a.click('.ov [data-act="party-new"]');
   await a.fill('#p-n', '  test steel   TRADERS ');
   await a.click('[data-act="party-save"]');
   const pErr = await a.textContent('#p-err');
@@ -142,13 +143,15 @@ const ok = (name, cond, extra) => {
   const nP2 = await a.evaluate(() => parties().length);
   ok('party: the second tap saves it anyway', nP2 === 4, nP2);
   await a.click('#fab');
+  await a.click('.ov [data-act="party-new"]');
   await a.fill('#p-n', 'TEST Sand Supplier');
   await a.click('[data-act="party-save"]');
   ok('party: a new name saves at once', (await a.evaluate(() => parties().length)) === 5);
 
   await a.evaluate(() => (location.hash = '#hajri'));
   await a.waitForTimeout(200);
-  await a.click('[data-act="lab-new"]');
+  await a.click('#fab');
+  await a.click('.ov [data-act="lab-new"]');
   await a.fill('#l-n', 'TEST Ramesh');
   await a.fill('#l-r', '600');
   await a.click('[data-act="lab-save"]');

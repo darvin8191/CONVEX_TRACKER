@@ -1,20 +1,20 @@
 /* labourer */
-function sheetLab(id) {
-  const l = id ? S.rec.get(id) : { n: '', k: 'L', s: UI.site, rates: [], ph: '', act: true };
+function sheetLab(id, gid) {
+  const g0 = gid ? gangOf(gid) : null;
+  const l = id ? S.rec.get(id) : { n: '', k: 'L', s: g0 ? g0.s : UI.site, g: g0 ? g0.id : '', rates: [], ph: '', act: true };
   const isNew = !id;
   const mem = isMember();
   const rate = isNew ? '' : curRate(l);
+  const gs = gangsForSite(l.s || UI.site).filter((g) => g.md !== 'count' && (g.act !== false || g.id === l.g));
   const body =
     '<div class="fld"><label>નામ</label><input class="inp" id="l-n" value="' +
     esc(l.n) +
     '" placeholder="દા.ત. Vinod Meena" autofocus></div>' +
-    (mem && !isNew
-      ? ''
-      : '<div class="fld"><label>પ્રકાર</label><div class="chipwrap"><button class="chip' +
-        (l.k !== 'G' ? ' on' : '') +
-        '" data-k="L">મજૂર (A / ½ / P)</button><button class="chip' +
-        (l.k === 'G' ? ' on' : '') +
-        '" data-k="G">ગેંગ / મુકાદમ (head-count)</button></div></div>') +
+    // which gang he works in (a head-count gang has no names; a labourer of no gang is listed on his own)
+    '<div class="fld"><label>ગેંગ</label><select class="inp" id="l-g"><option value="">— કોઈ ગેંગ નહીં (એકલો) —</option>' +
+    gs.map((g) => '<option value="' + g.id + '"' + (l.g === g.id ? ' selected' : '') + '>' + esc(g.n) + ' · ' + esc(wkLabel(g.wk)) + '</option>').join('') +
+    '</select></div>' +
+    (l.k === 'G' ? '<div class="note">આ જૂનો "head-count" મજૂર છે. નવી ગેંગ માટે હાજરી → + ગેંગ → ગણતરીથી વાપરો.</div>' : '') +
     (mem
       ? '<div class="note">Bhav owner નક્કી કરશે.</div>'
       : '<div class="fld"><label>' +
@@ -88,14 +88,29 @@ function saveLab(id) {
   }
   const mem = isMember();
   const cur = id ? S.rec.get(id) : null;
-  const k = ($('[data-k].on', ov) || { dataset: { k: cur ? cur.k : 'L' } }).dataset.k;
+  const k = cur ? cur.k || 'L' : 'L'; // new labourers are by name; a gang counted by heads is a gang now
   const rv = mem ? 0 : evalAmt($('#l-r', ov).value);
+  const gsel = $('#l-g', ov);
+  const gid = gsel ? gsel.value : cur ? cur.g || '' : '';
+  const gg = gid ? gangOf(gid) : null;
+  if (cur && (cur.g || '') !== gid && ov.dataset.gOk !== gid) {
+    let used = false;
+    for (const x of S.rec.values()) if (!x.x && x.l === cur.id && (x.t === 'att' || x.t === 'upad' || x.t === 'settle')) used = true;
+    if (used) {
+      ov.dataset.gOk = gid; // a second tap on Save goes through
+      $('#l-err', ov).textContent =
+        'ગેંગ બદલશો તો આ મજૂરની જૂની હાજરી અને ઉપાડ પણ નવી ગેંગના હિસાબમાં જશે — ભૂલ સુધારતા હો તો બરાબર. મજૂર ખરેખર બીજા ઠેકેદાર પાસે ગયો હોય તો આને બંધ કરી નવો મજૂર ઉમેરો. છતાં બદલવું હોય તો ફરી Save દબાવો.';
+      return;
+    }
+  }
   const r = Object.assign({}, cur || { id: newId('l'), t: 'lab', rates: [] }, {
     n,
     k,
-    s: mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
+    s: gg ? gg.s : mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
     ph: $('#l-ph', ov).value.trim(),
   });
+  if (gid) r.g = gid;
+  else delete r.g;
   r.rates = (r.rates || []).slice();
   if (mem) {
     if (!id) r.act = true;
@@ -139,6 +154,31 @@ function sheetLabDetail(id) {
   const ym = UI.grid ? UI.ym : UI.date.slice(0, 7);
   const m = labStats(id, ym);
   const a = labStats(id);
+  const g = l.g ? gangOf(l.g) : null;
+  if (g && g.pm !== 'member') {
+    // his money goes to the contractor, in the gang's one account: here only his hajri, to check
+    const ov = openSheet(
+      l.n,
+      '<div class="kpis"><div class="kpi"><div class="l">' +
+        fmtYM(ym) +
+        ' હાજરી</div><div class="v num">' +
+        num(m.days) +
+        '</div></div><div class="kpi"><div class="l">એની હાજરીની રકમ</div><div class="v num">' +
+        money(m.earned) +
+        '</div></div></div><div class="note">' +
+        esc(l.n) +
+        ' "' +
+        esc(g.n) +
+        '" ગેંગમાં છે — એના પૈસા ઠેકેદારને, ગેંગના એક ખાતામાં ગણાય. ઉપાડ / હિસાબ ગેંગના પાના પરથી. bhav: ₹' +
+        NF.format(curRate(l)) +
+        ' / દિવસ</div><div class="chipwrap"><button class="chip" data-act="lab-edit" data-l="' +
+        id +
+        '">Edit / bhav</button></div>',
+      '',
+    );
+    ov.kind = 'labdetail';
+    return;
+  }
   const prev = a.baki - m.baki;
   const lim = upadLimit(id);
   const rows = [];

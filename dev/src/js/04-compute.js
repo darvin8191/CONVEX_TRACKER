@@ -1,6 +1,33 @@
 /* ---------- computations ---------- */
+/** Skills that appear on a head-count attendance record (its counts and its OT hours). */
+function attKeys(a) {
+  const ks = Object.keys(a.c || {});
+  for (const k of Object.keys(a.oh && typeof a.oh === 'object' ? a.oh : {})) if (!ks.includes(k)) ks.push(k);
+  return ks;
+}
+/** Hajri of one attendance record: P / ½ / 1½ ... plus OT hours ÷ hours per hajri; a gang's heads and their OT. */
+function attHajri(a) {
+  if (!a || a.x) return 0;
+  const h = hpd();
+  if (a.g && a.c) {
+    let t = 0;
+    for (const k of attKeys(a)) t += (Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h;
+    return Math.round(t * 1000) / 1000;
+  }
+  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1000) / 1000;
+}
+/** What one attendance record earns, at the bhav of that day (paise rounded per record, as the Sheet does). */
+function attEarn(a) {
+  if (!a || a.x) return 0;
+  const h = hpd();
+  let e = 0;
+  if (a.g && a.c) {
+    const g = gangOf(a.g);
+    for (const k of attKeys(a)) e += ((Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h) * skillRateOn(g, k, a.d);
+  } else e = ((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * rateOn(S.rec.get(a.l), a.d);
+  return Math.round(e * 100) / 100;
+}
 function labStats(labId, ym) {
-  const lab = S.rec.get(labId);
   let days = 0,
     earned = 0,
     upad = 0,
@@ -9,8 +36,8 @@ function labStats(labId, ym) {
     if (r.x || r.l !== labId) continue;
     if (r.t === 'att') {
       if (ym && !r.d.startsWith(ym)) continue;
-      days += r.v || 0;
-      earned += (r.v || 0) * rateOn(lab, r.d);
+      days += attHajri(r);
+      if (earnCounts(r)) earned += attEarn(r); // a day his gang is paid by measurement earns nothing by hajri
     } else if (r.t === 'upad') {
       if (ym && !r.d.startsWith(ym)) continue;
       upad += r.a || 0;
@@ -19,10 +46,86 @@ function labStats(labId, ym) {
       settle += r.a || 0;
     }
   }
-  return { days, earned, upad, settle, paid: upad + settle, baki: earned - upad - settle };
+  return { days: Math.round(days * 1000) / 1000, earned: Math.round(earned * 100) / 100, upad, settle, paid: upad + settle, baki: Math.round((earned - upad - settle) * 100) / 100 };
+}
+/** How a gang's work is paid on a day: 'att' (hajri x bhav) or 'mapa' (measurement bills). Dated, so a change applies
+ *  from its day on and never re-prices days that were settled before. */
+function gangBasisOn(g, d) {
+  let b = 'att',
+    f = '';
+  for (const x of (g && g.bsl) || []) if (x && x.f <= d && x.f >= f) {
+    f = x.f;
+    b = x.b === 'mapa' ? 'mapa' : 'att';
+  }
+  return b;
+}
+/** The gang an attendance or labour-money record belongs to (directly, or through its labourer). */
+function crewGang(r) {
+  if (r.g) return gangOf(r.g);
+  const l = r.l ? S.rec.get(r.l) : null;
+  return l && l.g ? gangOf(l.g) : null;
+}
+/**
+ * Does this record make labour cost? Attendance counts on the days its gang is paid by hajri, a measurement bill on
+ * the days it is paid by measurement - never both for one day, so nothing is counted twice.
+ */
+function earnCounts(r) {
+  if (r.t !== 'att' && r.t !== 'mapa') return false;
+  const g = crewGang(r);
+  if (r.t === 'mapa') return !!g && gangBasisOn(g, r.d) === 'mapa';
+  return !g || gangBasisOn(g, r.d) === 'att';
+}
+/**
+ * A gang's account: what it earned against what was paid to the gang and to its members. Earned follows the gang's
+ * basis day by day; the other way is worked out too (`byAtt`, `byMapa`), to compare, and is never added.
+ * `from` limits to days from that date (e.g. after the last settlement); `ym` to one month.
+ */
+function gangStats(gid, opts) {
+  opts = opts || {};
+  const g = gangOf(gid);
+  const mem = new Set(gangMembers(gid).map((l) => l.id));
+  let days = 0,
+    earned = 0,
+    byAtt = 0,
+    byMapa = 0,
+    upad = 0,
+    settle = 0,
+    lastSettle = '';
+  for (const r of S.rec.values()) {
+    if (r.x) continue;
+    const mine = r.g === gid || (r.l && mem.has(r.l));
+    if (!mine) continue;
+    if (r.t === 'settle' && r.d > lastSettle) lastSettle = r.d;
+    if (opts.from && !(r.d >= opts.from)) continue;
+    if (opts.ym && !(r.d || '').startsWith(opts.ym)) continue;
+    const basis = gangBasisOn(g, r.d);
+    if (r.t === 'att') {
+      const e = attEarn(r);
+      days += attHajri(r);
+      byAtt += e;
+      if (basis === 'att') earned += e;
+    } else if (r.t === 'mapa') {
+      byMapa += r.a || 0;
+      if (basis === 'mapa') earned += r.a || 0;
+    } else if (r.t === 'upad') upad += r.a || 0;
+    else if (r.t === 'settle') settle += r.a || 0;
+  }
+  const r2 = (x) => Math.round(x * 100) / 100;
+  return {
+    days: Math.round(days * 1000) / 1000,
+    earned: r2(earned),
+    byAtt: r2(byAtt),
+    byMapa: r2(byMapa),
+    upad,
+    settle,
+    paid: upad + settle,
+    baki: r2(earned - upad - settle),
+    lastSettle,
+    basis: gangBasisOn(g, todayISO()),
+  };
 }
 function upadLimit(labId) {
-  const st = labStats(labId);
+  const st = gangOf(labId) ? gangStats(labId) : labStats(labId);
   const div = Number(settings().div) || 2.5;
   return { limit: Math.max(0, Math.floor(st.baki / div)), baki: st.baki };
 }
@@ -168,10 +271,15 @@ function siteSummary(siteId, ym) {
         o.n++;
         break;
       case 'att':
-        o.labE += (r.v || 0) * rateOn(S.rec.get(r.l), r.d);
+        if (earnCounts(r)) o.labE += attEarn(r);
+        break;
+      case 'mapa':
+        if (earnCounts(r)) o.labE += r.a || 0;
+        o.n++;
         break;
     }
   }
+  for (const k of ['inc', 'out', 'bill', 'labE', 'labP', 'upad']) o[k] = Math.round(o[k] * 100) / 100; // no 0.1 + 0.2 tails
   return o;
 }
 function partyBal(pid) {

@@ -15,6 +15,8 @@ function sheetTx(init, editId) {
       c: '',
       pt: '',
       l: '',
+      g: '',
+      rt: '',
       n: '',
       s: UI.site || (fs[0] || {}).id || '',
       p2: (ps[1] || ps[0] || {}).id || '',
@@ -51,11 +53,13 @@ function sheetTx(init, editId) {
           c: ex.c || '',
           pt: ex.pt || '',
           l: ex.l || '',
+          g: ex.g || '',
+          rt: ex.rt != null ? String(ex.rt) : '',
           n: ex.n || '',
           s: ex.s || '',
           p2: ex.p2 || '',
           m2: ex.m2 || 'cash',
-          q: ex.br ? '' : ex.q || '',
+          q: ex.br ? '' : ex.q != null && ex.q !== '' ? String(ex.q) : '',
           qu: ex.br ? '' : ex.qu || '',
           it: ex.it || '',
           q2: ex.q2 && !(ex.qu2 === 'kg' && ex.q2 === ex.wn) ? ex.q2 : '',
@@ -105,8 +109,10 @@ function sheetTx(init, editId) {
         o.D = D;
         renderTxBody(o);
         o.addEventListener('input', (e) => {
-          if ((o.D.t !== 'bill' && o.D.t !== 'inc') || !e.target.closest('#txb')) return;
+          if ((o.D.t !== 'bill' && o.D.t !== 'inc' && o.D.t !== 'mapa') || !e.target.closest('#txb')) return;
           readTxForm(o);
+          const mc = $('#mp-calc', o);
+          if (mc) mc.innerHTML = mapaCalc(o.D);
           const c = $('#m-calc', o);
           if (c) c.innerHTML = matCalcHtml(o.D);
           const rc = $('#r-calc', o);
@@ -162,7 +168,7 @@ function sheetTxView(r, why) {
 function renderTxBody(ov) {
   const D = ov.D;
   const T = TYPES[D.t];
-  const ps = payers();
+  const ps = payersForSite(D.s, D.p);
   const pts = parties();
   const labs = labsAll().filter((l) => l.act !== false || l.id === D.l);
   const amtN = evalAmt(D.a);
@@ -195,8 +201,19 @@ function renderTxBody(ov) {
         ? '<div class="small mut num">= ' + money(amtN) + '</div>'
         : '') +
     '</div>';
+  if (D.t === 'mapa')
+    sec.amt =
+      '<div class="fld"><label>માપ (કેટલું કામ) · unit</label><div class="row"><input class="inp amt num grow" id="t-q" inputmode="decimal" value="' +
+      esc(D.q) +
+      '" placeholder="1200" autofocus><select class="inp" id="t-qu" style="max-width:110px">' +
+      MAPA_U.map((u) => '<option' + ((D.qu || 'sqft') === u ? ' selected' : '') + '>' + u + '</option>').join('') +
+      '</select></div></div><div class="fld"><label>ભાવ ₹ / unit</label><input class="inp num" id="t-rt" inputmode="decimal" value="' +
+      esc(D.rt || '') +
+      '" placeholder="18"></div><div class="matcalc" id="mp-calc">' +
+      mapaCalc(D) +
+      '</div>';
   sec.mat = bill ? matSection(D) : '';
-  sec.ra = D.t === 'inc' && !isMember() ? raSection(D) : '';
+  sec.ra = D.t === 'inc' ? raSection(D) : '';
   sec.date =
     '<div class="fld"><label>તારીખ</label><div class="row"><button class="chip' +
     (D.d === todayISO() ? ' on' : '') +
@@ -217,10 +234,23 @@ function renderTxBody(ov) {
     '</div>';
   sec.lab = '';
   if (T.lab) {
-    const lim = D.l && isOwner() ? upadLimit(D.l) : null;
+    // a gang paid through its contractor gets the money as one; a labourer of a gang paid one by one, or of no gang, his own
+    const crewSite = (x) => !D.s || !x.s || x.s === D.s;
+    const gs = gangsAll().filter((g) => crewSite(g) && g.pm !== 'member' && (g.act !== false || D.g === g.id));
+    const ls = D.t === 'mapa' ? [] : labs.filter((l) => crewSite(l) && (!l.g || !gangOf(l.g) || gangOf(l.g).pm === 'member' || D.l === l.id));
+    const who = D.g ? 'g:' + D.g : D.l ? 'l:' + D.l : '';
+    const lim = (D.g || D.l) && D.t !== 'mapa' && (isOwner() || can('upad')) ? upadLimit(D.g || D.l) : null;
     sec.lab =
-      '<div class="fld"><label>મજૂર</label><select class="inp" id="t-l"><option value="">— પસંદ કરો —</option>' +
-      labs.map((l) => '<option value="' + l.id + '"' + (D.l === l.id ? ' selected' : '') + '>' + esc(l.n) + '</option>').join('') +
+      '<div class="fld"><label>' +
+      (gs.length ? 'ગેંગ / મજૂર' : 'મજૂર') +
+      '</label><select class="inp" id="t-l"><option value="">— પસંદ કરો —</option>' +
+      (gs.length
+        ? '<optgroup label="ગેંગ (ઠેકેદારને)">' +
+          gs.map((g) => '<option value="g:' + g.id + '"' + (who === 'g:' + g.id ? ' selected' : '') + '>' + esc(g.n) + ' · ' + esc(wkLabel(g.wk)) + '</option>').join('') +
+          '</optgroup><optgroup label="મજૂર">'
+        : '') +
+      ls.map((l) => '<option value="l:' + l.id + '"' + (who === 'l:' + l.id ? ' selected' : '') + '>' + esc(l.n) + (l.g && gangOf(l.g) ? ' · ' + esc(gangOf(l.g).n) : '') + '</option>').join('') +
+      (gs.length ? '</optgroup>' : '') +
       '</select>' +
       (lim ? '<div class="small mut num">કુલ બાકી ' + money(lim.baki) + ' · ઉપાડ limit ' + money(lim.limit) + '</div>' : '') +
       (lim && D.t === 'upad' && amtN > lim.limit
@@ -240,7 +270,7 @@ function renderTxBody(ov) {
   sec.party = '';
   if (T.party) {
     const kinds = D.t === 'inc' ? null : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
-    const popt = T.party === 'opt' || isMember();
+    const popt = T.party === 'opt' || (isMember() && D.t !== 'pay');
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
@@ -258,12 +288,14 @@ function renderTxBody(ov) {
             .join('') +
           '</optgroup>'
         : '') +
-      '</select><button class="btn sm" data-act="party-new" data-k="' +
-      (kinds ? kinds[0] : 'client') +
-      '">+ નવી</button></div></div>';
+      '</select>' +
+      (!isMember() || (kinds && kinds.includes('vendor')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
+      '</div></div>';
   }
   sec.site = '';
-  if (!isMember())
+  // a site picked at the top is not asked again; only an entry of another site (or with none) shows the list
+  if (UI.site && D.s === UI.site) sec.site = '';
+  else if (!isMember())
     sec.site =
       '<div class="fld"><label>Site' +
       (T.site || D.s ? '' : ' (optional)') +
@@ -292,7 +324,7 @@ function renderTxBody(ov) {
         '</div></div>';
     } else if (isMember())
       sec.pay =
-        '<div class="fld"><label>કેવી રીતે ચૂકવ્યા</label><div class="chipwrap">' +
+        '<div class="fld"><label>' + (T.sign > 0 ? 'કેવી રીતે મળ્યા' : 'કેવી રીતે ચૂકવ્યા') + '</label><div class="chipwrap">' +
         MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
         '</div></div>';
     else
@@ -301,7 +333,7 @@ function renderTxBody(ov) {
         (T.sign < 0 ? 'કોણે આપ્યા' : 'કોના ખાતે') +
         '</label><div class="chipwrap">' +
         ps.map((p) => '<button class="chip' + (D.p === p.id ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
-        '<button class="chip sm" data-act="payer-new">+</button></div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap">' +
+        '</div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap">' +
         MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
         '</div></div>';
   }
@@ -327,7 +359,11 @@ function readTxForm(ov) {
   const n = $('#t-n', ov);
   if (n) D.n = n.value.trim();
   const l = $('#t-l', ov);
-  if (l) D.l = l.value;
+  if (l) {
+    const v = l.value || '';
+    D.g = v.startsWith('g:') ? v.slice(2) : '';
+    D.l = v.startsWith('l:') ? v.slice(2) : v && !v.includes(':') ? v : '';
+  }
   const pt = $('#t-pt', ov);
   if (pt) D.pt = pt.value;
   const s = $('#t-s', ov);
@@ -336,6 +372,8 @@ function readTxForm(ov) {
   if (q) D.q = q.value;
   const qu = $('#t-qu', ov);
   if (qu) D.qu = qu.value.trim();
+  const rt = $('#t-rt', ov);
+  if (rt) D.rt = rt.value;
   if (D.t === 'bill') readMatForm(ov);
   if (D.t === 'inc') readRaForm(ov);
 }
@@ -359,6 +397,16 @@ function saveTx(editId, more) {
     cnt = D.t === 'cnt';
   const prev = editId ? Object.assign({}, S.rec.get(editId)) : null;
   if (mem && prev && memberBlock(prev)) return void (err.textContent = BLOCK_WHY[memberBlock(prev)]);
+  const mapa = D.t === 'mapa';
+  let mq = 0,
+    mr = 0;
+  if (mapa) {
+    mq = evalAmt(D.q);
+    mr = evalAmt(D.rt);
+    if (!(mq > 0)) return void (err.textContent = 'માપ (જથ્થો) લખો');
+    if (!(mr >= 0)) return void (err.textContent = 'ભાવ લખો');
+    D.a = String(Math.round(mq * mr * 100) / 100);
+  }
   const q = bill ? evalAmt(D.q) || 0 : 0;
   if (D.t === 'inc' && raNet(D) && String(D.a).trim() === '') D.a = String(raNet(D).net); // gross − deductions = what came in
   const a = (bill || cnt) && String(D.a).trim() === '' ? 0 : evalAmt(D.a);
@@ -375,11 +423,11 @@ function saveTx(editId, more) {
     return;
   }
   if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
-  if (T.lab && !D.l) {
-    err.textContent = 'મજૂર પસંદ કરો';
+  if (T.lab && !D.l && !D.g) {
+    err.textContent = 'ગેંગ કે મજૂર પસંદ કરો';
     return;
   }
-  if (T.party === true && !D.pt && !mem) {
+  if (T.party === true && !D.pt && (!mem || D.t === 'pay')) {
     err.textContent = 'પાર્ટી પસંદ કરો';
     return;
   }
@@ -391,8 +439,8 @@ function saveTx(editId, more) {
     err.textContent = 'ક્યાંથી અને ક્યાં અલગ હોવા જોઈએ';
     return;
   }
-  if (D.t === 'upad' && !D.confirm && !mem) {
-    const lim = upadLimit(D.l);
+  if (D.t === 'upad' && !D.confirm && (!mem || can('upad'))) {
+    const lim = upadLimit(D.g || D.l);
     if (a > lim.limit) {
       D.confirm = true;
       renderTxBody(ov);
@@ -412,7 +460,15 @@ function saveTx(editId, more) {
   r.m = T.cash ? D.m : cnt ? 'cash' : '';
   r.c = T.cat ? D.c : '';
   r.pt = T.party ? D.pt : '';
-  r.l = T.lab ? D.l : '';
+  r.l = T.lab && !D.g ? D.l : '';
+  if (T.lab && D.g) r.g = D.g;
+  else delete r.g;
+  if (mapa) {
+    r.q = mq;
+    r.qu = D.qu || 'sqft';
+    r.rt = mr;
+    if (!r.g) return void (err.textContent = 'ગેંગ પસંદ કરો');
+  } else delete r.rt;
   if (D.t === 'xfer') {
     r.p2 = D.p2;
     r.m2 = D.m2;
@@ -459,4 +515,14 @@ function delTx(id) {
     putLocal(prev);
     toast('પાછું આવ્યું');
   });
+}
+
+function mapaCalc(D) {
+  const q = evalAmt(D.q),
+    r = evalAmt(D.rt);
+  const g = D.g ? gangOf(D.g) : null;
+  // a bill on a day the gang is paid by hajri is kept to compare, never added (one way per day)
+  const note = g && D.d && gangBasisOn(g, D.d) !== 'mapa' ? '<div class="warn">' + esc(g.n) + ' નો હિસાબ આ તારીખે હાજરી પ્રમાણે છે — આ માપ બિલ ફક્ત સરખામણી માટે, બાકીમાં નહીં ગણાય.</div>' : '';
+  if (!(q > 0) || !(r >= 0)) return '<span class="mut">માપ × ભાવ = રકમ</span>' + note;
+  return num(q) + ' ' + esc(D.qu || 'sqft') + ' × ₹' + num(r) + ' = <b>' + money(Math.round(q * r * 100) / 100) + '</b>' + note;
 }

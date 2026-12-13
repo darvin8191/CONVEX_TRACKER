@@ -5,13 +5,13 @@
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.1';
+const APP_VER = '1.2';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
   String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
-const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }); // hajri with OT: 3 + 6/8 = 8.75, not "8.8"
 const NF3 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }); // tons: 1,980 kg is 1.98 ton, not "2"
 function money(n, sign) {
   const v = Math.round(n || 0);

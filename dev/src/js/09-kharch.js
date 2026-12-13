@@ -23,7 +23,7 @@ function txRows() {
     if (UI.f.type && r.t !== UI.f.type) continue;
     if (UI.f.unv && !needsCheck(r)) continue;
     if (q) {
-      const hay = [r.n, nameOf(r.pt), nameOf(r.l), catLabel(r.c), TYPES[r.t].l, String(r.a), nameOf(r.p), matLabel(r), r.veh, r.ch, r.roy].join(' ').toLowerCase();
+      const hay = [r.n, nameOf(r.pt), nameOf(r.l), nameOf(r.g), catLabel(r.c), TYPES[r.t].l, String(r.a), nameOf(r.p), matLabel(r), r.veh, r.ch, r.roy].join(' ').toLowerCase();
       if (!hay.includes(q)) continue;
     }
     out.push(r);
@@ -39,21 +39,22 @@ function txLine(r, chMap) {
   const amt =
     r.t === 'xfer'
       ? money(r.a)
-      : r.t === 'bill'
+      : r.t === 'bill' || r.t === 'mapa'
         ? r.a
           ? money(r.a)
           : 'રકમ બાકી'
         : r.t === 'cnt'
           ? 'ગણી ' + money(r.a)
           : money(r.a * T.sign, true);
-  const who = r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
+  const who = r.g && nameOf(r.g) ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
   const bits = [];
   const mat = r.t === 'bill' && isMatRec(r);
   if (mat) bits.push(...matBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
   if (r.n) bits.push(esc(r.n));
-  if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
+  if (r.t === 'mapa') bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + ' × ₹' + num(r.rt) + '</b>');
+  else if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
   if (who) bits.push(esc(who));
   if (isOwner() && r.by && r.by !== myUid() && userName(r.by)) bits.push('✍ ' + esc(userName(r.by)));
   if (!UI.site && r.s) bits.push(esc(siteOf(r.s) ? siteOf(r.s).code || siteOf(r.s).n : ''));
@@ -63,6 +64,7 @@ function txLine(r, chMap) {
   if (mem && memberBlock(r) === 'not_yours') marks.push('<span class="tag neu">Owner</span>');
   if (r.t === 'xfer' && (inPool || (isOwner() && r.ak))) marks.push(r.ak ? '<span class="tag inc">મળ્યા ✔</span>' : '<span class="tag upad">⏳ સ્વીકાર બાકી</span>');
   if (mem && isLockedDay(r.s, r.d)) marks.push('<span class="tag neu">🔒</span>');
+  if (r.t === 'mapa' && !earnCounts(r)) marks.push('<span class="tag neu">ફક્ત સરખામણી</span>'); // that day the gang is paid by hajri
   const flags = mat ? matFlags(r, chMap) : [];
   const pm =
     r.t === 'xfer'
@@ -76,7 +78,7 @@ function txLine(r, chMap) {
           '</span>'
         : isMember()
           ? ''
-          : '<span class="tag neu">' + (r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
+          : '<span class="tag neu">' + (r.t === 'mapa' ? 'ઠેકાની કમાણી (ઉધાર)' : r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
   const rj =
     (r.rj ? '<div class="t2 exp" style="font-weight:700">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[r.rj] || r.rj) + '</div>' : '') +
     (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '');
@@ -97,16 +99,78 @@ function txLine(r, chMap) {
     '</div>' +
     rj +
     '</div><div class="amt num ' +
-    (r.t === 'bill' ? 'mut' : T.sign < 0 ? T.cls : T.sign > 0 ? T.cls : 'neu') +
+    (r.t === 'bill' || r.t === 'mapa' ? 'mut' : T.sign < 0 ? T.cls : T.sign > 0 ? T.cls : 'neu') +
     '">' +
     amt +
     '</div></button>'
   );
 }
+/** ખર્ચ tab: the first row of tabs (by type) and what each one holds. */
+const KTABS = [
+  ['', 'બધું', null],
+  ['exp', 'ખર્ચ', ['exp']],
+  ['mat', 'માલ', ['bill']],
+  ['lab', 'મજૂરી', ['upad', 'settle', 'mapa']],
+  ['pay', 'ચૂકવણી', ['pay']],
+  ['inc', 'આવક', ['inc']],
+  ['loan', 'ઉછીના', ['lin', 'lrep', 'lout', 'lrec']],
+  ['oth', 'બીજું', ['xfer', 'open', 'cnt']],
+];
+/** The second row of tabs: category of an expense, item of material, gang of labour money, party of a payment. */
+function kharchSub(kt, r) {
+  switch (kt) {
+    case 'exp':
+      return [r.c || 'oth', catLabel(r.c) || 'અન્ય'];
+    case 'mat':
+      return [r.it || '_', matLabel(r) || 'બીજો માલ'];
+    case 'lab': {
+      const g = crewGang(r);
+      return g ? [g.id, g.n] : ['_l', 'એકલા મજૂર'];
+    }
+    case 'pay':
+    case 'inc':
+    case 'loan':
+      return [r.pt || '_', nameOf(r.pt) || '—'];
+    case 'oth':
+      return [r.t, TYPES[r.t].l];
+  }
+  return ['', ''];
+}
 function viewKharch() {
   if (!sites().length) return needSite();
-  const rows = txRows();
   const mem = isMember();
+  UI.f.type = '';
+  const all = txRows();
+  const mt = mem ? memberTypes() : null;
+  const tabs = KTABS.filter(([k, , ts]) => !ts || !mem || ts.some((t) => mt.includes(t) || (t === 'xfer' && myPool())));
+  if (!tabs.some((t) => t[0] === UI.kt)) UI.kt = '';
+  const tdef = tabs.find((t) => t[0] === UI.kt);
+  const inTab = tdef[2] ? all.filter((r) => tdef[2].includes(r.t)) : all;
+  const subs = new Map();
+  if (UI.kt)
+    for (const r of inTab) {
+      const [k, l] = kharchSub(UI.kt, r);
+      const x = subs.get(k) || { k, l, n: 0 };
+      x.n++;
+      subs.set(k, x);
+    }
+  if (UI.kc && !subs.has(UI.kc)) UI.kc = '';
+  const rows = UI.kc ? inTab.filter((r) => kharchSub(UI.kt, r)[0] === UI.kc) : inTab;
+  const tabCount = (ts) => (ts ? all.filter((r) => ts.includes(r.t)).length : all.length);
+  const tabsHtml =
+    '<div class="chips tabs1">' +
+    tabs.map(([k, l, ts]) => '<button class="chip' + (UI.kt === k ? ' on' : '') + '" data-act="kt" data-k="' + k + '">' + l + ' <span class="cnt">' + tabCount(ts) + '</span></button>').join('') +
+    '</div>' +
+    (subs.size > 1
+      ? '<div class="chips tabs2"><button class="chip' +
+        (!UI.kc ? ' on' : '') +
+        '" data-act="kc" data-k="">બધા</button>' +
+        [...subs.values()]
+          .sort((a, b) => b.n - a.n)
+          .map((x) => '<button class="chip' + (UI.kc === x.k ? ' on' : '') + '" data-act="kc" data-k="' + esc(x.k) + '">' + esc(x.l) + ' <span class="cnt">' + x.n + '</span></button>')
+          .join('') +
+        '</div>'
+      : '');
   // Same meaning as the report: income is only "આવક"; money borrowed or repaid is not income or expense, so it gets
   // its own tile (a ₹50,000 loan once showed as ₹50,000 more "આવક" here than in the report).
   let inc = 0,
@@ -134,12 +198,7 @@ function viewKharch() {
   ]
     .map((c) => '<button class="chip' + (rc === c[0] ? ' on' : '') + '" data-act="range" data-r="' + c[0] + '">' + c[1] + '</button>')
     .join('') + (unv ? '<button class="chip' + (UI.f.unv ? ' on' : ' warnchip') + '" data-act="unv">ચકાસવાની ' + unv + '</button>' : '');
-  const typeSel =
-    '<select class="inp" id="ftype" data-act="ftype" style="min-height:44px;max-width:170px"><option value="">બધા પ્રકાર</option>' +
-    (isMember() ? memberTypes() : Object.keys(TYPES))
-      .map((k) => '<option value="' + k + '"' + (UI.f.type === k ? ' selected' : '') + '>' + TYPES[k].l + '</option>')
-      .join('') +
-    '</select>';
+  const typeSel = '';
   const dayTot = new Map();
   for (const x of rows) {
     const T = TYPES[x.t];
@@ -173,6 +232,7 @@ function viewKharch() {
   });
   return (
     (mem ? myPoolCard() : '') +
+    tabsHtml +
     '<div class="chips">' +
     chips +
     (rc === 'month' ? '<button class="chip" data-act="rym" data-n="-1">‹</button><button class="chip" data-act="rym" data-n="1">›</button>' : '') +

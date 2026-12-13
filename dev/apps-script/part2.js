@@ -15,7 +15,8 @@ function push_(me, recs) {
       if (!X[name]) X[name] = tabState_(name);
       return X[name][id];
     },
-    left = M ? rowsLeft_(me) : Infinity;
+    left = M ? rowsLeft_(me) : Infinity,
+    renamed = false;
   // masters first, so a labourer created in this batch exists before his attendance is checked
   var sorted = recs.slice().sort(function (a, b) {
     return (a && MASTER_T[a.t] ? 0 : 1) - (b && MASTER_T[b.t] ? 0 : 1);
@@ -26,9 +27,10 @@ function push_(me, recs) {
       if (M) v = checkMember_(me, r, M, today, prev, since);
       else {
         v = checkOwner_(me, r);
-        if (!v.err && v.rec.t === 'lab') {
+        if (!v.err && (v.rec.t === 'lab' || v.rec.t === 'gang')) {
           OM = OM || mastersState_();
-          v.rec = mergeLab_(v.rec, OM[v.rec.id]);
+          v.was = OM[v.rec.id] || null; // the stored version, before this change (to see what changed)
+          v.rec = mergeLab_(v.rec, v.was || undefined);
           OM[v.rec.id] = v.rec;
         }
       }
@@ -66,6 +68,13 @@ function push_(me, recs) {
     }
     if (left <= 0) return rej.push({ id: v.rec.id, why: 'quota' });
     left--;
+    if (name === 'm') {
+      // a renamed site / gang / labourer / party / payer, or a changed rate, way of counting or hours-per-hajri: these are
+      // written into many rows of the readable tabs (names, earnings), so every row is read again
+      var before = M ? M[v.rec.id] : v.was !== undefined ? v.was : (OM = OM || mastersState_())[v.rec.id];
+      if (before && MIRROR_KEYS.some(function (k) { return JSON.stringify(before[k]) !== JSON.stringify(v.rec[k]); })) renamed = true;
+      if (!M) OM[v.rec.id] = v.rec;
+    }
     rows[name].push(v.rec);
     if (M && name === 'm') M[v.rec.id] = v.rec;
     if (X[name]) X[name][v.rec.id] = v.rec;
@@ -75,6 +84,7 @@ function push_(me, recs) {
     if (rows[name].length) appendRecs_(name, rows[name], me.name);
   });
   if (M) rowsUsed_(me, rows.m.length + rows.tx.length + rows.att.length);
+  if (renamed) props_().setProperty('MR', '1'); // the next mirror run reads every row again, so every tab shows the new name
   return fix.length ? { acc: acc, rej: rej, fix: fix } : { acc: acc, rej: rej };
 }
 
@@ -135,7 +145,7 @@ function pullMemberFull_(me, req, minD) {
       if (v) all.push(v);
     }
     // his phone receives only the last ~2 months: what his pool held before that arrives as one opening figure
-    if (name === 'tx' && me.payer && (pm.exp || pm.upad) && (me.sites || []).length)
+    if (name === 'tx' && me.payer && (pm.exp || pm.upad || pm.pay || pm.inc || pm.mat || pm.rep) && (me.sites || []).length)
       all.push({ id: 'pb_' + me.uid, t: 'pbal', p: me.payer, d: minD, pb: poolOpening_(me, st, minD), u: Date.now() });
   });
   // pages are "after this id" in a fixed order: a numeric offset skips records when the list changes between two pages
@@ -191,6 +201,10 @@ function opSync_(me, req) {
     out.pullErr = me.role === 'owner' ? String((e && e.message) || e).slice(0, 200) : '1';
     delete out.reset;
   }
+  if (me.role === 'owner')
+    out.us = listUsers_().map(function (u) {
+      return { uid: u.uid, name: u.name, role: u.role, sites: u.sites, perms: u.perms, payer: u.payer, active: u.active };
+    });
   touchSeen_(me);
   try {
     maybeMirror_();
@@ -201,10 +215,15 @@ function opSync_(me, req) {
 /* ---------------- readable tabs (one-way mirror of the logs) ---------------- */
 // `text`: columns (1-based) kept as plain text, so "0045" stays "0045" and "1-2" never becomes a date
 var MIRROR = {
-  tx: { tab: 'Transactions', head: ['id', 'તારીખ', 'Site', 'પ્રકાર', 'રકમ', 'Sign', 'ખાતું (કોણે)', 'Mode', 'Category', 'પાર્ટી', 'મજૂર', 'જથ્થો', 'Unit', 'Note', 'Entry by', 'Status', 'Updated', 'Deleted'], text: [1, 2, 13, 14] },
-  att: { tab: 'Attendance', head: ['id', 'તારીખ', 'Site', 'મજૂર', 'હાજરી', 'Entry by', 'Updated', 'Deleted'], text: [1, 2] },
+  tx: {
+    tab: 'Transactions',
+    head: ['id', 'તારીખ', 'Site', 'પ્રકાર', 'રકમ', 'Sign', 'ખાતું (કોણે)', 'Mode', 'Category', 'પાર્ટી', 'મજૂર / ગેંગ', 'જથ્થો', 'Unit', 'Note', 'RA નં.', 'Gross', 'TDS', 'GST-TDS', 'Retention / SD', 'Royalty', 'બીજી કપાત', 'Entry by', 'Status', 'Updated', 'Deleted'],
+    text: [1, 2, 13, 14, 15]
+  },
+  att: { tab: 'Attendance', head: ['id', 'તારીખ', 'Site', 'ગેંગ', 'મજૂર', 'હાજરી', 'OT કલાક', 'ગણતરી', 'કુલ હાજરી', 'કમાણી ₹', 'Entry by', 'Updated', 'Deleted'], text: [1, 2, 8] },
   site: { tab: 'Sites', head: ['id', 'નામ', 'Code', 'Client', 'Status', 'હિસાબ બંધ તારીખ', 'Updated', 'Deleted'], text: [1, 3, 6] },
-  lab: { tab: 'Labourers', head: ['id', 'નામ', 'પ્રકાર', 'Site', 'Bhav (હાલ)', 'Active', 'Phone', 'Updated', 'Deleted'], text: [1, 7] },
+  lab: { tab: 'Labourers', head: ['id', 'નામ', 'પ્રકાર', 'Site', 'ગેંગ', 'Bhav (હાલ)', 'Active', 'Phone', 'Updated', 'Deleted'], text: [1, 8] },
+  gang: { tab: 'Gangs', head: ['id', 'નામ', 'કામ', 'Site', 'હાજરીની રીત', 'પૈસા કોને', 'હિસાબ', 'ઠેકેદાર', 'ભાવ (હાલ)', 'Active', 'Updated', 'Deleted'], text: [1, 7, 9] },
   party: { tab: 'Parties', head: ['id', 'નામ', 'પ્રકાર', 'Phone', 'Updated', 'Deleted'], text: [1, 4] },
   payer: { tab: 'Payers', head: ['id', 'નામ', 'Updated', 'Deleted'], text: [1] },
   mat: {
@@ -214,11 +233,17 @@ var MIRROR = {
     row: matRow_
   }
 };
-var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી' };
-var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0 };
+var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ (ઠેકો)', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી' };
+var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, mapa: 0, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0 };
 var ITEM_L = { cem: 'સિમેન્ટ', stl: 'સળિયા (TMT)', snd: 'રેતી', kap: 'કપચી', grt: 'ગ્રીટ', met: 'મેટલ', mur: 'મુરમ', gsb: 'GSB', brk: 'ઈંટ', fab: 'Fly-ash ઈંટ', aac: 'AAC block', rmc: 'RMC', wat: 'પાણી ટેન્કર', dsl: 'ડીઝલ', shu: 'સેન્ટિંગ / plywood', hw: 'હાર્ડવેર', ele: 'ઇલેક્ટ્રિક', plm: 'પ્લમ્બિંગ' };
 var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', oth: 'અન્ય' };
 var KIND_L = { vendor: 'દુકાન / સપ્લાયર', mukadam: 'મુકાદમ / પેટા-કોન્ટ્રાક્ટર', client: 'ક્લાયન્ટ / આવક', lender: 'ઉછીના (લેણ-દેણ)' };
+/** Kinds of work a gang does (the app's defaults; the owner can add his own in settings). */
+var WK_L = { sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', sal: 'સળિયા', khod: 'ખોદકામ', plas: 'પ્લાસ્ટર', chut: 'છૂટક મજૂર' };
+var SK_L = { kar: 'કારીગર', maj: 'મજૂર', bai: 'બાઈ' };
+/** Fields of a master (or of the settings) that other rows of the readable tabs are made from: names, rates, a labourer's
+ *  gang, a gang's skills and way of payment, hours per hajri, work and category names. A change re-reads every row. */
+var MIRROR_KEYS = ['n', 'rates', 'g', 'sk', 'bsl', 'hpd', 'wk', 'cats'];
 
 MIRROR = dict_(MIRROR);
 ITEM_L = dict_(ITEM_L);
@@ -226,6 +251,8 @@ TYPE_L = dict_(TYPE_L);
 TYPE_SIGN = dict_(TYPE_SIGN);
 CAT_L = dict_(CAT_L);
 KIND_L = dict_(KIND_L);
+WK_L = dict_(WK_L);
+SK_L = dict_(SK_L);
 /** Only numbers, booleans, valid dates and escaped text ever reach a readable tab. */
 function isDate_(v) {
   return Object.prototype.toString.call(v) === '[object Date]';
@@ -248,6 +275,93 @@ function rateNow_(lab) {
     }
   });
   return r;
+}
+/** Bhav on a day from an effective-dated list [{f, r}]. */
+function rateOn_(rates, d) {
+  var best = '',
+    r = 0;
+  (Array.isArray(rates) ? rates : []).forEach(function (e) {
+    if (e && e.f <= d && e.f >= best) {
+      best = e.f;
+      r = Number(e.r) || 0;
+    }
+  });
+  return r;
+}
+/** Hours that make one hajri (settings, 8 if not set). */
+function hpd_(M) {
+  var h = Number(M.settings && M.settings.hpd);
+  return isFinite(h) && h > 0 && h <= 24 ? h : 8;
+}
+function wkName_(M, k) {
+  if (!k) return '';
+  var own = (M.settings && Array.isArray(M.settings.wk) && M.settings.wk) || [];
+  for (var i = 0; i < own.length; i++) if (own[i] && own[i].k === k) return own[i].l || k;
+  return WK_L[k] || k;
+}
+function skName_(g, k) {
+  var sk = (g && Array.isArray(g.sk) && g.sk) || [];
+  for (var i = 0; i < sk.length; i++) if (sk[i] && sk[i].k === k) return sk[i].l || SK_L[k] || k;
+  return SK_L[k] || k;
+}
+/** How a gang is paid on a day: 'att' (hajri x bhav) or 'mapa' (measurement bills), from its dated list. */
+function basisOn_(g, d) {
+  var b = 'att',
+    f = '';
+  ((g && Array.isArray(g.bsl) && g.bsl) || []).forEach(function (x) {
+    if (x && typeof x.f === 'string' && x.f <= d && x.f >= f) {
+      f = x.f;
+      b = x.b === 'mapa' ? 'mapa' : 'att';
+    }
+  });
+  return b;
+}
+/** One attendance record: hajri (with OT hours turned into hajri), what it earns, and the head counts as text. */
+function attCalc_(r, M) {
+  var h = hpd_(M),
+    out = { base: '', ot: '', cnt: '', tot: 0, earn: 0 };
+  if (r.g && r.c && typeof r.c === 'object') {
+    var g = M[r.g],
+      parts = [],
+      otAll = 0,
+      keys = Object.keys(r.c);
+    if (r.oh && typeof r.oh === 'object')
+      Object.keys(r.oh).forEach(function (k) {
+        if (keys.indexOf(k) < 0) keys.push(k);
+      });
+    keys.forEach(function (k) {
+      var n = Number(r.c[k]) || 0,
+        o = Number(r.oh && r.oh[k]) || 0,
+        rate = 0;
+      ((g && g.sk) || []).forEach(function (x) {
+        if (x && x.k === k) rate = rateOn_(x.rates, r.d || '');
+      });
+      out.tot += n + o / h;
+      out.earn += (n + o / h) * rate;
+      otAll += o;
+      if (n || o) parts.push(skName_(g, k) + ' ' + n + (o ? ' + OT ' + o + ' ક.' : ''));
+    });
+    out.cnt = parts.join(' · ');
+    out.ot = otAll || '';
+  } else {
+    var v = Number(r.v) || 0,
+      oh = Number(r.oh) || 0,
+      lab = r.l ? M[r.l] : null;
+    out.base = v;
+    out.ot = oh || '';
+    out.tot = v + oh / h;
+    out.earn = out.tot * (lab ? rateOn_(lab.rates, r.d || '') : 0);
+  }
+  out.tot = Math.round(out.tot * 1000) / 1000;
+  out.earn = Math.round(out.earn * 100) / 100;
+  // a day its gang is paid by measurement: the hajri is kept to compare, and earns nothing here (the measurement bill does)
+  var lb = r.l ? M[r.l] : null,
+    gb = r.g ? M[r.g] : lb && lb.g ? M[lb.g] : null;
+  if (gb && gb.t === 'gang' && basisOn_(gb, r.d || '') === 'mapa') {
+    out.cnt = (out.cnt ? out.cnt + ' · ' : '') + 'માપ પ્રમાણે ઠેકો — હાજરીથી ₹' + out.earn + ' થાત, ગણાતું નથી';
+    out.earn = '';
+  }
+  return out;
 }
 function catName_(M, id) {
   if (!id) return '';
@@ -320,19 +434,42 @@ function rowFor_(r, M, U) {
     return x ? x.n || '' : '';
   };
   var by = r.by ? U[r.by] || r.by : '',
-    upd = new Date(r.u || 0),
+    upd = r.u > 1e12 ? new Date(r.u) : '', // a built-in record (u = 1) has no real "updated" time
     del = r.x ? 'હા' : '';
   switch (r.t) {
     case 'site':
       return [r.id, r.n || '', r.code || '', r.cl || '', r.st === 'closed' ? 'closed' : 'active', typeof r.lk === 'string' ? r.lk : '', upd, del];
     case 'lab':
-      return [r.id, r.n || '', r.k === 'G' ? 'ગેંગ' : 'મજૂર', nm(r.s), rateNow_(r), r.act === false ? 'ના' : 'હા', r.ph || '', upd, del];
+      return [r.id, r.n || '', r.k === 'G' ? 'ગેંગ' : 'મજૂર', nm(r.s), nm(r.g), rateNow_(r), r.act === false ? 'ના' : 'હા', r.ph || '', upd, del];
+    case 'gang':
+      var today = todayIST_(),
+        bhav =
+          r.md === 'count'
+            ? ((Array.isArray(r.sk) && r.sk) || [])
+                .map(function (x) {
+                  return (x.l || SK_L[x.k] || x.k) + ' ₹' + rateOn_(x.rates, today);
+                })
+                .join(' · ')
+            : 'નામ પ્રમાણે';
+      var bsl = (Array.isArray(r.bsl) && r.bsl.length ? r.bsl : [{ f: '2000-01-01', b: 'att' }])
+        .slice()
+        .sort(function (a, b) {
+          return a.f < b.f ? -1 : 1;
+        });
+      var basis = bsl
+        .map(function (x) {
+          return (x.b === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે') + (x.f > '2000-01-01' ? ' (' + x.f + ' થી)' : '');
+        })
+        .join(' → ');
+      return [r.id, r.n || '', wkName_(M, r.wk), nm(r.s), r.md === 'count' ? 'ગણતરી' : 'નામ', r.pm === 'member' ? 'દરેક મજૂરને' : 'ઠેકેદારને', basis, nm(r.pt), bhav, r.act === false ? 'ના' : 'હા', upd, del];
     case 'party':
       return [r.id, r.n || '', KIND_L[r.k] || r.k || '', r.ph || '', upd, del];
     case 'payer':
       return [r.id, r.n || '', upd, del];
     case 'att':
-      return [r.id, r.d || '', nm(r.s), nm(r.l), Number(r.v) || 0, by, upd, del];
+      var ac = attCalc_(r, M),
+        lb = r.l ? M[r.l] : null;
+      return [r.id, r.d || '', nm(r.s), nm(r.g || (lb && lb.g)), nm(r.l), ac.base, ac.ot, ac.cnt, ac.tot, ac.earn, by, upd, del];
     case 'set':
       return null;
     default:
@@ -348,12 +485,19 @@ function rowFor_(r, M, U) {
         x ? (r.m || '') + ' → ' + (r.m2 || '') : r.m || '',
         catName_(M, r.c),
         nm(r.pt),
-        nm(r.l),
+        r.g ? 'ગેંગ: ' + nm(r.g) : nm(r.l),
         r.q || '',
-        r.qu || '',
+        (r.qu || '') + (r.t === 'mapa' && r.rt ? ' × ₹' + r.rt : ''),
         r.n || '',
+        r.ra || '',
+        Number(r.gs) || '',
+        Number(r.dd && r.dd.tds) || '',
+        Number(r.dd && r.dd.gst) || '',
+        Number(r.dd && r.dd.ret) || '',
+        Number(r.dd && r.dd.roy) || '',
+        Number(r.dd && r.dd.oth) || '',
         by,
-        status_(r),
+        status_(r) + (r.t === 'mapa' && basisOn_(M[r.g], r.d || '') !== 'mapa' ? (r.vf || r.ak ? ' · ' : '') + 'ગણાતું નથી (એ દિવસે હાજરી પ્રમાણે)' : ''),
         upd,
         del
       ];
@@ -396,13 +540,62 @@ function upsertMirror_(def, recs, M, U) {
     for (i = 0; i < vals.length; i++) {
       var nw = upd[minR + i];
       var oldU = isDate_(vals[i][uIdx]) ? vals[i][uIdx].getTime() : 0;
-      vals[i] = nw && isDate_(nw[uIdx]) && nw[uIdx].getTime() >= oldU ? nw : vals[i].map(safe_); // untouched rows are re-escaped before writing back
+      vals[i] = nw && (isDate_(nw[uIdx]) ? nw[uIdx].getTime() : 0) >= oldU ? nw : vals[i].map(safe_); // untouched rows are re-escaped before writing back
     }
     rng.setValues(vals);
   }
   if (app.length) appendRows_(sh, app, def.text);
 }
+/** The columns of every readable tab, as one string: when a new version changes them, the tabs are rebuilt. */
+function mirrorSig_() {
+  var a = [];
+  for (var k in MIRROR) a.push(MIRROR[k].tab + ':' + MIRROR[k].head.join('|'));
+  return a.sort().join('\n');
+}
+/** A readable tab with the columns of this version: an old one is replaced (it holds no data of its own). */
+function freshTab_(ss, def) {
+  var sh = ss.getSheetByName(def.tab),
+    idx = null;
+  if (sh) {
+    var w = sh.getLastColumn(),
+      head = w ? sh.getRange(1, 1, 1, w).getValues()[0].map(String) : [];
+    if (head.join('|') === def.head.map(safe_).join('|')) return false; // already this version
+    idx = sh.getIndex();
+    ss.deleteSheet(sh);
+  }
+  sh = idx ? ss.insertSheet(def.tab, idx - 1) : ss.insertSheet(def.tab);
+  sh.getRange(1, 1, 1, def.head.length).setValues([def.head.map(safe_)]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  try {
+    if (sh.getMaxColumns() > def.head.length) sh.deleteColumns(def.head.length + 1, sh.getMaxColumns() - def.head.length);
+  } catch (e) {}
+  (def.text || [1]).forEach(function (c) {
+    try {
+      sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@');
+    } catch (e) {}
+  });
+  try {
+    sh.protect().setWarningOnly(true);
+  } catch (e) {}
+  return true;
+}
+/** Once after an update that changed columns: rebuild the readable tabs from the logs (the logs are never touched). */
+function ensureMirrorSchema_() {
+  var P = props_(),
+    sig = mirrorSig_();
+  if (P.getProperty('MS') === sig) return;
+  var ss = ss_(),
+    changed = false;
+  for (var k in MIRROR) if (freshTab_(ss, MIRROR[k])) changed = true;
+  if (changed) P.deleteProperty('MP'); // read every log row again into the new tabs
+  P.setProperty('MS', sig);
+}
 function refreshMirror_(maxMs) {
+  ensureMirrorSchema_();
+  if (props_().getProperty('MR')) {
+    props_().deleteProperty('MP');
+    props_().deleteProperty('MR');
+  }
   var t0 = Date.now(),
     P = props_(),
     pos = JSON.parse(P.getProperty('MP') || '{}'),

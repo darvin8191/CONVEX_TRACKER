@@ -148,9 +148,6 @@ function saveSite(id) {
   toast('Site save થઈ');
 }
 function ensureDefaults() {
-  if (!payers().length) {
-    putLocal({ id: 'darvin', t: 'payer', n: 'Darvin', o: 1 }, { silent: true, u: 1 });
-    putLocal({ id: 'ankur', t: 'payer', n: 'Ankur', o: 2 }, { silent: true, u: 1 });
-  }
+  if (!payers().length) putLocal({ id: 'darvin', t: 'payer', n: 'Darvin', o: 1 }, { silent: true, u: 1 }); // the owner's own pool; every other user gets his own when he is added
   if (!S.rec.get('settings')) putLocal({ id: 'settings', t: 'set', div: 2.5, cats: [] }, { silent: true, u: 1 });
 }

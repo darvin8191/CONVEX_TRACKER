@@ -1,6 +1,6 @@
 // CONVEX_TRACKER service worker: keeps the app itself on the device so it opens with no internet.
 // Data never passes through here — records live in IndexedDB and sync calls go straight to the network.
-const VERSION = 'convex-tracker-8e963df843';
+const VERSION = 'convex-tracker-eb8ad59faf';
 const ASSETS = ['./', './index.html', './manifest.json', './xlsx.full.min.js', './qrcode.js', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)));

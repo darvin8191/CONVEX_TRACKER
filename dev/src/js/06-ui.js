@@ -5,6 +5,12 @@ const UI = {
   date: todayISO(),
   ym: todayISO().slice(0, 7),
   grid: false,
+  hw: '', // હાજરી: open kind of work ('' = all, '_loose' = labourers in no gang)
+  hg: '', // હાજરી: open gang
+  kt: '', // ખર્ચ: open type tab
+  kc: '', // ખર્ચ: open category / item / work tab
+  pk: '', // પાર્ટી: open kind tab
+  rs: '', // રિપોર્ટ: open section
   f: { range: 'month', type: '', q: '' },
   rym: todayISO().slice(0, 7),
   rpool: '',
@@ -17,6 +23,7 @@ function allowedViews() {
   const v = [];
   if (can('att') || can('upad')) v.push('hajri');
   if (memberTypes().length) v.push('kharch');
+  if (can('rep')) v.push('report'); // the figures of his own sites only: nothing else reaches his phone
   return v.length ? v : ['kharch'];
 }
 function curSite() {

@@ -74,9 +74,11 @@ async function exportXlsx() {
         ToMode: r.m2 ? md(r.m2) : '',
         Category: r.c ? catLabel(r.c) : '',
         Party: r.pt ? nameOf(r.pt) : '',
-        Labourer: r.l ? nameOf(r.l) : '',
+        Labourer: r.g ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : '',
         Qty: r.q || '',
         Unit: r.qu || '',
+        Rate: r.t === 'mapa' ? r.rt || 0 : '',
+        Counted: r.t === 'mapa' ? (earnCounts(r) ? 'Y' : 'N (એ દિવસે હાજરી પ્રમાણે)') : '',
         Note: r.n || '',
         EntryBy: userName(r.by) || r.by || '',
         Status: [r.vf ? 'Verified' : '', r.ak ? 'Received' : '', r.rel ? 'Retention back' : ''].filter(Boolean).join(', '),
@@ -137,9 +139,25 @@ async function exportXlsx() {
     wb,
     X.utils.json_to_sheet(
       att.map((r) => {
-        const l = S.rec.get(r.l);
-        const rt = rateOn(l, r.d);
-        return { Date: r.d, Site: sn(r.s), Labourer: nameOf(r.l), Hajri: r.v, Rate: rt, Earned: Math.round((r.v || 0) * rt) };
+        const g = crewGang(r);
+        const cnt = r.g && r.c;
+        return {
+          Date: r.d,
+          Site: sn(r.s),
+          Gang: g ? g.n : '',
+          Labourer: r.l ? nameOf(r.l) : '',
+          Hajri: cnt ? '' : r.v,
+          OTHours: cnt ? attKeys(r).reduce((t, k) => t + (Number(r.oh && r.oh[k]) || 0), 0) || '' : r.oh || '',
+          Heads: cnt
+            ? attKeys(r)
+                .map((k) => (gangSkills(g).find((x) => x.k === k) || { l: k }).l + ' ' + (r.c[k] || 0))
+                .join(', ')
+            : '',
+          TotalHajri: attHajri(r),
+          Rate: cnt ? '' : rateOn(S.rec.get(r.l), r.d),
+          Earned: attEarn(r),
+          Counted: earnCounts(r) ? 'Y' : 'N (એ દિવસે માપ પ્રમાણે)',
+        };
       }),
     ),
     'Attendance',
@@ -149,9 +167,11 @@ async function exportXlsx() {
     X.utils.json_to_sheet(
       labsAll().map((l) => {
         const a = labStats(l.id);
+        const g = l.g ? gangOf(l.g) : null;
         return {
           Name: l.n,
           Kind: l.k === 'G' ? 'Gang' : 'Labour',
+          Gang: g ? g.n + (g.pm !== 'member' ? ' (પૈસા ઠેકેદારને)' : '') : '',
           Site: sn(l.s),
           Rate: curRate(l),
           Active: l.act !== false ? 'Y' : 'N',
@@ -166,6 +186,35 @@ async function exportXlsx() {
     ),
     'Labour',
   );
+  const gangs = gangsAll();
+  if (gangs.length)
+    X.utils.book_append_sheet(
+      wb,
+      X.utils.json_to_sheet(
+        gangs.map((g) => {
+          const a = gangStats(g.id);
+          return {
+            Name: g.n,
+            Work: wkLabel(g.wk),
+            Site: sn(g.s),
+            Counted: g.md === 'count' ? 'ગણતરીથી' : 'નામથી',
+            PaidTo: g.pm === 'member' ? 'દરેક મજૂરને' : 'ઠેકેદારને',
+            Basis: a.basis === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે',
+            Contractor: g.pt ? nameOf(g.pt) : '',
+            Hajri: a.days,
+            Earned: a.earned,
+            ByHajri: a.byAtt,
+            ByMeasure: a.byMapa,
+            Upad: a.upad,
+            Settled: a.settle,
+            Baki: a.baki,
+            LastSettled: a.lastSettle,
+            Active: g.act !== false ? 'Y' : 'N',
+          };
+        }),
+      ),
+      'Gangs',
+    );
   X.utils.book_append_sheet(
     wb,
     X.utils.json_to_sheet(
@@ -209,22 +258,18 @@ async function exportGrid() {
   }
   const site = curSite();
   const ym = UI.ym;
-  const n = daysInMonth(ym);
-  const rows = [];
-  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id));
-  for (const l of labs) {
-    const row = { Name: l.n, Rate: curRate(l) };
-    for (let i = 1; i <= n; i++) {
-      const a = attOn(l.id, ym + '-' + String(i).padStart(2, '0'));
-      row[String(i)] = a ? a.v : '';
-    }
-    const st = labStats(l.id, ym);
-    row.Days = st.days;
-    row.Earned = Math.round(st.earned);
-    row.Upad = Math.round(st.paid);
-    row.Baki = Math.round(labStats(l.id).baki);
-    rows.push(row);
-  }
+  const scope = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
+  const G = gridRows(site, ym, scope);
+  const rows = G.rows.map((r) => {
+    const row = { Name: r.n };
+    r.cells.forEach((v, i) => (row[String(i + 1)] = v == null ? '' : v));
+    row.Days = r.days;
+    row.Earned = r.earned;
+    row.Paid = r.paid == null ? 'ગેંગ ખાતામાં' : r.paid;
+    row.Baki = r.baki == null ? '' : r.baki;
+    return row;
+  });
+  rows.push({ Name: 'કુલ', Days: G.tot.days, Earned: G.tot.earned, Paid: G.tot.paid, Baki: Math.round((G.tot.earned - G.tot.paid) * 100) / 100 });
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows), ym);
   const out = X.write(wb, { type: 'array', bookType: 'xlsx' });

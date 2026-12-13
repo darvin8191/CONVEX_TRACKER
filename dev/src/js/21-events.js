@@ -1,10 +1,36 @@
 /* ---------- events ---------- */
 const OWNER_ACTS = new Set(
-  'site-new site-edit site-save site-del payers payer-add payer-new payers-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del mirror resync own-link lab-del settle party-open party-edit party-del party-back tx-verify tx-hist day-verify unv pool-share pool-verify'.split(
+  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
     ' ',
   ),
 );
-const PERM_ACTS = { att: 'att', attot: 'att', attstep: 'att', attnum: 'att', 'attnum-save': 'att', allpresent: 'att', 'lab-new': 'att', 'lab-save': 'att', 'lab-edit': 'att', upad: 'upad', kharchi: 'upad', 'kharchi-save': 'upad' };
+const PERM_ACTS = {
+  att: 'att',
+  attot: 'att',
+  attstep: 'att',
+  attnum: 'att',
+  'attnum-save': 'att',
+  allpresent: 'att',
+  'lab-new': 'att',
+  'lab-save': 'att',
+  'lab-edit': 'att',
+  atth: 'att',
+  'atth-save': 'att',
+  gcnt: 'att',
+  gcntnum: 'att',
+  got: 'att',
+  'gcnt-save': 'att',
+  'gang-new': 'att',
+  'gang-edit': 'att',
+  'gang-save': 'att',
+  upad: 'upad',
+  settle: 'upad',
+  gupad: 'upad',
+  gsettle: 'upad',
+  gmapa: 'upad',
+  kharchi: 'upad',
+  'kharchi-save': 'upad',
+};
 document.addEventListener('click', async (e) => {
   if (!S.loaded || S.stale) return; // nothing is acted on before the stored data is in, or in a copy that was replaced by a newer window
   const el = e.target.closest('[data-act],[data-t],[data-c],[data-p],[data-m],[data-p2],[data-m2],[data-d]');
@@ -30,6 +56,7 @@ document.addEventListener('click', async (e) => {
   if (!act) return;
   // a member's app never offers these, and the server refuses them anyway
   if (isMember() && (OWNER_ACTS.has(act) || (PERM_ACTS[act] && !can(PERM_ACTS[act])))) return;
+  if (ov && ov.kind === 'pick' && act !== 'sheet-close') closeAllSheets(); // the "+" picker hands over to what was picked
   switch (act) {
     case 'sites':
       sheetSites();
@@ -53,6 +80,10 @@ document.addEventListener('click', async (e) => {
     case 'site-del': {
       const s = S.rec.get(el.dataset.id);
       if (!s) break;
+      if (usedBy(s.id)) {
+        toast('આ site માં ' + usedBy(s.id) + ' entry / મજૂર છે — Delete ને બદલે site "બંધ (closed)" કરો; હિસાબ સચવાઈ રહેશે.');
+        break;
+      }
       if (!el.dataset.sure) {
         el.dataset.sure = '1';
         el.textContent = 'ચોક્કસ delete?';
@@ -80,28 +111,22 @@ document.addEventListener('click', async (e) => {
     case 'settings-save':
       saveSettings();
       break;
-    case 'payers':
-      sheetPayers();
+    case 'works':
+      sheetWorks();
       break;
-    case 'payer-add': {
-      const i = $('#py-new', ov);
-      const n = i.value.trim();
-      if (!n) break;
-      putLocal({ id: newId(), t: 'payer', n, o: payers().length + 1 }, { silent: true });
-      closeSheet();
-      sheetPayers();
-      break;
-    }
-    case 'payer-new': {
-      if (ov && ov.D) readTxForm(ov);
-      sheetPayers();
+    case 'wk-add': {
+      const n = $('#wk-new', ov).value.trim();
+      if (n && saveWorks(ov, n)) {
+        closeSheet();
+        sheetWorks();
+      }
       break;
     }
-    case 'payers-save':
-      savePayers();
-      {
-        const t = topSheet();
-        if (t && t.D) renderTxBody(t);
+    case 'wk-save':
+      if (saveWorks(ov)) {
+        closeSheet();
+        render();
+        toast('કામના પ્રકાર save');
       }
       break;
     case 'cats':
@@ -187,12 +212,32 @@ document.addEventListener('click', async (e) => {
       }
       break;
     case 'fab':
-      if (UI.view === 'hajri') sheetLab('');
-      else if (UI.view === 'party') sheetParty('', 'vendor');
-      else sheetTx();
+      sheetNew();
       break;
     case 'tx-new':
-      sheetTx({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' });
+      closeAllSheets();
+      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
+      break;
+    case 'kt':
+      UI.kt = el.dataset.k || '';
+      UI.kc = '';
+      render();
+      break;
+    case 'kc':
+      UI.kc = el.dataset.k || '';
+      render();
+      break;
+    case 'pk':
+      UI.pk = el.dataset.k || '';
+      render();
+      break;
+    case 'rs':
+      UI.rs = el.dataset.k || '';
+      render();
+      break;
+    case 'new-hajri':
+      closeAllSheets();
+      location.hash = '#hajri';
       break;
     case 'tx-edit':
       sheetTx(null, el.dataset.id);
@@ -365,10 +410,78 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'allpresent':
-      allPresent();
+      allPresent(el.dataset.scope || '');
       break;
+    case 'hw':
+      UI.hw = el.dataset.w || '';
+      UI.hg = '';
+      UI.grid = false;
+      render();
+      break;
+    case 'hg':
+      UI.hw = el.dataset.w || UI.hw;
+      UI.hg = el.dataset.g || '';
+      UI.grid = false;
+      render();
+      break;
+    case 'gang-new':
+      sheetGang('', el.dataset.w || '');
+      break;
+    case 'gang-edit':
+      sheetGang(el.dataset.g);
+      break;
+    case 'gang-save':
+      saveGang(el.dataset.g);
+      break;
+    case 'gang-del':
+      delGang(el.dataset.g, el);
+      break;
+    case 'gang-wk-add':
+      addWorkKind(ov);
+      break;
+    case 'gang-sk-add':
+      $('#g-sk', ov).insertAdjacentHTML('beforeend', '<div class="row skrow" data-k=""><input class="inp grow" data-skl placeholder="દા.ત. ફોરમેન"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" placeholder="ભાવ"></div>');
+      break;
+    case 'atth':
+      sheetOt(el.dataset.l);
+      break;
+    case 'atth-save': {
+      const h = evalAmt($('#ot-h', ov).value || '0');
+      if (!(h >= 0 && h <= 24)) break;
+      closeSheet();
+      const a = attOn(el.dataset.l, UI.date);
+      setAtt(el.dataset.l, a ? a.v : 1, h);
+      break;
+    }
+    case 'gcnt':
+      stepGang(el.dataset.g, el.dataset.k, Number(el.dataset.dv));
+      break;
+    case 'gcntnum':
+      sheetGangNum(el.dataset.g, el.dataset.k, false);
+      break;
+    case 'got':
+      sheetGangNum(el.dataset.g, el.dataset.k, true);
+      break;
+    case 'gcnt-save': {
+      const v = evalAmt($('#gn-v', ov).value || '0');
+      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) break;
+      closeSheet();
+      stepGang(el.dataset.g, el.dataset.k, 0, v, !!el.dataset.ot);
+      break;
+    }
+    case 'gupad':
+      sheetTx({ t: 'upad', g: el.dataset.g, s: UI.site });
+      break;
+    case 'gmapa':
+      sheetTx({ t: 'mapa', g: el.dataset.g, s: UI.site, qu: 'sqft' });
+      break;
+    case 'gsettle': {
+      const st = gangStats(el.dataset.g);
+      sheetTx({ t: 'settle', g: el.dataset.g, s: UI.site, a: st.baki > 0 ? String(st.baki) : '' });
+      break;
+    }
     case 'kharchi':
-      sheetKharchi();
+      sheetKharchi(el.dataset.scope);
       break;
     case 'kharchi-save':
       saveKharchi();
@@ -382,7 +495,7 @@ document.addEventListener('click', async (e) => {
       sheetSettle(el.dataset.l);
       break;
     case 'lab-new':
-      sheetLab('');
+      sheetLab('', el.dataset.g || (UI.hw && UI.hw !== LOOSE ? UI.hg : ''));
       break;
     case 'lab-edit':
       closeSheet();
@@ -397,6 +510,10 @@ document.addEventListener('click', async (e) => {
     case 'lab-del': {
       const l = S.rec.get(el.dataset.id);
       if (!l) break;
+      if (usedBy(l.id)) {
+        toast('આ મજૂરની ' + usedBy(l.id) + ' entry (હાજરી / ઉપાડ) છે — Delete ને બદલે "ચાલુ" બંધ કરો; એનો હિસાબ સચવાઈ રહેશે.');
+        break;
+      }
       if (!el.dataset.sure) {
         el.dataset.sure = '1';
         el.textContent = 'ચોક્કસ delete?';
@@ -405,7 +522,7 @@ document.addEventListener('click', async (e) => {
       putLocal(Object.assign({}, l, { x: true }), { silent: true });
       closeAllSheets();
       render();
-      toast('મજૂર delete (હાજરી/ઉપાડ data રહે છે)');
+      toast('મજૂર delete');
       break;
     }
     case 'range':
@@ -445,6 +562,10 @@ document.addEventListener('click', async (e) => {
     case 'party-del': {
       const p = S.rec.get(el.dataset.id);
       if (!p) break;
+      if (usedBy(p.id) || gangsAll().some((g) => g.pt === p.id)) {
+        toast('આ પાર્ટીની entries / ગેંગ છે — પહેલાં એ entries બીજી પાર્ટીમાં ફેરવો કે delete કરો; પછી પાર્ટી delete થશે.');
+        break;
+      }
       if (!el.dataset.sure) {
         el.dataset.sure = '1';
         el.textContent = 'ચોક્કસ delete?';

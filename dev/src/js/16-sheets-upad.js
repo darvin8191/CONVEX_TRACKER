@@ -4,16 +4,23 @@ function sheetUpad(labId) {
   if (!l) return;
   sheetTx({ t: 'upad', l: labId, d: UI.view === 'hajri' && !UI.grid ? UI.date : todayISO(), s: UI.site || l.s });
 }
-function sheetKharchi() {
+/** One amount of kharchi to many labourers at once: the members of a gang paid one by one, or the labourers in no gang. */
+function sheetKharchi(scope) {
   const site = curSite();
   if (!site) return;
-  const labs = labsForSite(site.id);
+  const labs = (scope === LOOSE ? labsForSite(site.id).filter((l) => !l.g || !gangOf(l.g)) : gangMembers(scope)).filter((l) => l.act !== false);
   const d = UI.date;
-  const ps = payers();
+  const ps = payersForSite(site.id);
+  const p0 = myPool() || (ps[0] || {}).id;
+  const anyIn = labs.some((l) => attHajri(attOn(l.id, d)) > 0);
   const body =
-    '<div class="fld"><label>દરેકને રકમ ₹</label><input class="inp amt num" id="k-a" inputmode="decimal" value="1000" autofocus></div><div class="fld"><label>કોણે આપ્યા</label><div class="chipwrap" id="k-p">' +
-    ps.map((p, i) => '<button class="chip' + (i === 0 ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
-    '</div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap" id="k-m">' +
+    '<div class="fld"><label>દરેકને રકમ ₹</label><input class="inp amt num" id="k-a" inputmode="decimal" value="" placeholder="500" autofocus></div>' +
+    (isMember()
+      ? ''
+      : '<div class="fld"><label>કોણે આપ્યા</label><div class="chipwrap" id="k-p">' +
+        ps.map((p) => '<button class="chip' + (p.id === p0 ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
+        '</div></div>') +
+    '<div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap" id="k-m">' +
     MODES.map((m, i) => '<button class="chip' + (i === 0 ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
     '</div></div>' +
     '<div class="fld"><label>કોને (' +
@@ -21,23 +28,22 @@ function sheetKharchi() {
     ')</label><div class="list">' +
     labs
       .map((l) => {
-        const a = attOn(l.id, d);
-        const on = a && a.v > 0;
+        const h = attHajri(attOn(l.id, d));
         return (
           '<label class="it" style="cursor:pointer"><input type="checkbox" data-l="' +
           l.id +
           '"' +
-          (on || !a ? ' checked' : '') +
+          (h > 0 || !anyIn ? ' checked' : '') +
           ' style="width:24px;height:24px"><div class="main"><div class="t1">' +
           esc(l.n) +
           '</div><div class="t2">' +
-          (a ? 'હાજરી ' + num(a.v) : 'હાજરી ભરાઈ નથી') +
+          (h > 0 ? 'હાજરી ' + num(h) : 'ગેરહાજર') +
           '</div></div></label>'
         );
       })
       .join('') +
     '</div></div><div class="err" id="k-err"></div>';
-  openSheet('બધાને kharchi', body, '<button class="btn pri grow" data-act="kharchi-save">Save</button>', {
+  openSheet('બધાને ખર્ચી', body, '<button class="btn pri grow" data-act="kharchi-save">Save</button>', {
     onMount(ov) {
       ov.addEventListener('click', (e) => {
         const p = e.target.closest('[data-p]');
@@ -69,13 +75,13 @@ function saveKharchi() {
   }
   const made = [];
   for (const l of ids) {
-    const r = { id: newId('t'), t: 'upad', d: UI.date, a, s: UI.site, p, m, l, n: 'kharchi' };
+    const r = { id: newId('t'), t: 'upad', d: UI.date, a, s: UI.site, p, m, l, n: 'ખર્ચી' };
     putLocal(r, { silent: true });
     made.push(r);
   }
   closeSheet();
   render();
-  toast(ids.length + ' મજૂરને ' + money(a) + ' kharchi નોંધી', () => {
+  toast(ids.length + ' મજૂરને ' + money(a) + ' ખર્ચી નોંધી', () => {
     for (const r of made) putLocal(Object.assign({}, r, { x: true }), { silent: true });
     render();
     toast('Undo થયું');

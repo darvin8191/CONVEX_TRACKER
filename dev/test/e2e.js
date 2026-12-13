@@ -59,6 +59,11 @@ const ok = (name, cond, extra) => {
     await page.waitForFunction(() => typeof S !== 'undefined' && S.loaded);
     return { ctx, page };
   };
+  // the one "+" opens the picker; its first money button (ખર્ચ, or માલ આવ્યો) opens the entry form with every type chip
+  const plus = async (page) => {
+    await page.click('#fab');
+    await page.click('.ov .pick [data-act="tx-new"]');
+  };
   const synced = (page) => page.waitForFunction(() => Sync.state === 'ok' && Sync.dirty.size === 0 && !Sync.busy, null, { timeout: 20000 });
   const go = async (page, v) => {
     await page.evaluate((x) => (location.hash = '#' + x), v);
@@ -81,17 +86,17 @@ const ok = (name, cond, extra) => {
   await a.click('[data-act="lab-save"]');
   await a.click('[data-act="allpresent"]');
   await go(a, 'kharch');
-  await a.click('#fab');
+  await plus(a);
   await a.fill('#t-a', '2000');
   await a.click('[data-c="lab"]');
   await a.fill('#t-n', 'steel utarai');
   await a.click('[data-act="tx-save"]');
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="inc"]');
   await a.fill('#t-a', '500000');
   await a.click('[data-m="bank"]');
   await a.click('[data-act="tx-save"]');
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="lin"]');
   await a.click('[data-act="party-new"]');
   await a.fill('#p-n', 'Narsinh dada');
@@ -99,7 +104,7 @@ const ok = (name, cond, extra) => {
   await a.fill('#t-a', '2000000');
   await a.click('[data-m="bank"]');
   await a.click('[data-act="tx-save"]');
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="bill"]');
   await a.click('[data-act="party-new"]');
   await a.fill('#p-n', 'Steel Traders');
@@ -162,7 +167,7 @@ const ok = (name, cond, extra) => {
   await b.fill('#l-n', 'Navo majur');
   await b.click('[data-act="lab-save"]');
   await go(b, 'kharch');
-  await b.click('#fab');
+  await plus(b);
   const chips = await b.$$eval('#txb [data-t]', (els) => els.map((e) => e.dataset.t));
   ok('entry sheet offers only ખર્ચ and માલ આવ્યો', chips.join() === 'exp,bill', chips);
   ok('no payer / site / income controls for him', (await b.$('#txb [data-p]')) === null && (await b.$('#t-s')) === null);
@@ -170,7 +175,7 @@ const ok = (name, cond, extra) => {
   await b.click('[data-c="food"]');
   await b.fill('#t-n', 'cha nasto');
   await b.click('[data-act="tx-save"]');
-  await b.click('#fab');
+  await plus(b);
   await b.click('[data-t="bill"]');
   await b.fill('#t-q', '12.5');
   await b.fill('#t-qu', 'ton');
@@ -190,7 +195,7 @@ const ok = (name, cond, extra) => {
   await b.waitForFunction(() => typeof S !== 'undefined' && S.loaded);
   ok('app opens with no internet (service worker)', (await b.evaluate(() => S.rec.size)) > 3);
   await go(b, 'kharch');
-  await b.click('#fab');
+  await plus(b);
   await b.fill('#t-a', '100');
   await b.fill('#t-n', 'offline entry');
   await b.click('[data-act="tx-save"]');
@@ -214,14 +219,16 @@ const ok = (name, cond, extra) => {
   const ownerHajri = await a.innerText('#vc');
   ok('owner sees his attendance change and the new labourer flagged for a rate', /Navo majur/.test(ownerHajri) && /bhav બાકી/.test(ownerHajri) && (await a.evaluate(() => attOn(labsAll().find((l) => l.n === 'Vinod').id, todayISO()).v)) === 0.5);
   await go(a, 'report');
+  await a.click('[data-act="rs"][data-k="cash"]'); // report sections are tabs: money is under પૈસા / રોજમેળ
   const rep = await a.innerText('#vc');
-  ok('report shows the supervisor cash pool (−450)', /Ramesh site cash/.test(rep) && /−₹450/.test(rep), rep.match(/Ramesh site cash[^\n]*\n?[^\n]*\n?[^\n]*/));
+  ok('report shows the supervisor cash pool (−450)', /Ramesh/.test(rep) && /−₹450/.test(rep), rep.slice(0, 2500));
+  await a.click('[data-act="rs"][data-k=""]');
   await a.click('[data-act="settings"]');
   await a.click('[data-act="cloud"]');
   await a.click('[data-act="mirror"]');
   await a.waitForFunction(() => /update થઈ ગઈ/.test(document.querySelector('#toasts').textContent), null, { timeout: 15000 });
   const tabRows = env.sheet('Transactions').rows.slice(1);
-  ok('readable Sheet tab has every entry once, with names', tabRows.length === 7 && tabRows.some((r) => r[14] === 'Ramesh' && r[11] === 12.5) && tabRows.some((r) => r[9] === 'Narsinh dada'), tabRows.length);
+  ok('readable Sheet tab has every entry once, with names', tabRows.length === 7 && tabRows.some((r) => r[21] === 'Ramesh' && r[11] === 12.5) && tabRows.some((r) => r[9] === 'Narsinh dada'), tabRows.length);
 
   // ---- both change the same material entry while the supervisor's phone is offline
   await a.evaluate(() => closeAllSheets());

@@ -1,10 +1,5 @@
 /* ---------- cloud (own Google Sheet), users, invite links ---------- */
-const PERM_L = [
-  ['exp', 'ખર્ચ ની entry'],
-  ['mat', 'Material (માલ આવ્યો) ની entry'],
-  ['att', 'હાજરી + મજૂર ઉમેરવા'],
-  ['upad', 'મજૂર ને ઉપાડ આપવો'],
-];
+const PERM_L = PERMS;
 function fmtAgo(ms) {
   if (!ms) return 'ક્યારેય નહીં';
   const m = Math.round((Date.now() - ms) / 60000);
@@ -121,7 +116,7 @@ async function sheetUsers() {
       .map((u) => {
         const st = (u.sites || []).map((id) => (siteOf(id) ? siteOf(id).code || siteOf(id).n : '?')).join(', ');
         const pm = PERM_L.filter((p) => (u.perms || {})[p[0]])
-          .map((p) => p[1].split(' ')[0])
+          .map((p) => p[1].split(/[ ,(]/)[0])
           .join(' · ');
         return (
           '<button class="it" data-act="user-edit" data-uid="' +
@@ -131,7 +126,7 @@ async function sheetUsers() {
           ' <span class="tag ' +
           (u.role === 'owner' ? 'inc' : u.active ? 'neu' : 'exp') +
           '">' +
-          (u.role === 'owner' ? 'owner' : u.active ? 'supervisor' : 'બંધ') +
+          (u.role === 'owner' ? 'owner' : !u.active ? 'બંધ' : PERM_SETS.man.every((k) => (u.perms || {})[k]) ? 'manager' : 'user') +
           '</span></div><div class="t2">' +
           (u.role === 'owner' ? 'બધું જોઈ અને કરી શકે' : 'Sites: ' + esc(st || '—') + ' · ' + esc(pm || 'કોઈ છૂટ નથી')) +
           '</div><div class="t2">છેલ્લે દેખાયા: ' +
@@ -143,14 +138,14 @@ async function sheetUsers() {
     $('#us-b', ov).innerHTML =
       '<div class="list">' +
       body +
-      '</div><div class="note">Supervisor ને ફક્ત આપેલી site ની પોતાની ખર્ચ/માલ entry, હાજરી અને પોતાના ખાતાનો હિસાબ (મળેલા advance, હાથ પરની રોકડ) દેખાય છે. આવક, ઉછીના, પાર્ટી ના હિસાબ, bhav, રિપોર્ટ અને બીજી sites એના phone સુધી જતા જ નથી.</div>';
+      '</div><div class="note">Owner ફક્ત તમે. બીજા દરેકને ફક્ત તમે આપેલી sites અને તમે ટીક કરેલાં કામ દેખાય. "રિપોર્ટ" ટીક ન હોય તો બીજાની entry, આવક અને bhav એના phone સુધી જતાં જ નથી; ઉછીના, Transfer અને બીજી sites ક્યારેય નહીં.</div>';
   } catch (e) {
     $('#us-b', ov).innerHTML = '<div class="err">Users મળ્યા નહીં: ' + esc(e.message) + ' (net જોઈએ)</div>';
   }
 }
 function sheetUser(u) {
   const isNew = !u;
-  u = u || { name: '', sites: UI.site ? [UI.site] : [], perms: { exp: true, mat: true, att: true }, payer: '__new__', days: 7, active: true, role: 'member' };
+  u = u || { name: '', sites: UI.site ? [UI.site] : [], perms: { att: true, exp: true, mat: true }, payer: '__new__', days: 7, active: true, role: 'member' };
   const own = u.role === 'owner';
   let body = '<div class="fld"><label>નામ</label><input class="inp" id="u-n" value="' + esc(u.name) + '" placeholder="દા.ત. Ramesh (Sankhari)" autofocus></div>';
   if (!own) {
@@ -159,13 +154,9 @@ function sheetUser(u) {
       sites(true)
         .map((s) => '<button class="chip' + ((u.sites || []).includes(s.id) ? ' on' : '') + '" data-usite="' + s.id + '">' + esc(s.code || s.n) + ' · ' + esc(s.n) + '</button>')
         .join('') +
-      '</div></div><div class="fld"><label>શું કરી શકે</label>' +
+      '</div></div><div class="fld"><label>શું કરી શકે</label><div class="chipwrap" style="margin-bottom:6px"><button class="chip sm" data-act="user-preset" data-set="sup">Supervisor: હાજરી, ખર્ચ, માલ</button><button class="chip sm" data-act="user-preset" data-set="man">Manager: બધું (એની sites)</button></div>' +
       PERM_L.map((p) => '<div class="tog"><span>' + p[1] + '</span><button class="sw' + ((u.perms || {})[p[0]] ? ' on' : '') + '" data-uperm="' + p[0] + '"></button></div>').join('') +
-      '</div><div class="fld"><label>એનો ખર્ચ કયા ખાતામાંથી ગણવો</label><select class="inp" id="u-payer"><option value="__new__">+ નવું ખાતું: "(નામ) site cash"</option>' +
-      payers()
-        .map((p) => '<option value="' + p.id + '"' + (u.payer === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>')
-        .join('') +
-      '</select><div class="small mut">એને રોકડા આપો ત્યારે + → Transfer (Darvin → એનું ખાતું) કરો; રિપોર્ટમાં એની પાસે કેટલા હોવા જોઈએ તે દેખાશે.</div></div>' +
+      '</div><div class="note">"કોણે આપ્યા" માં એનું પોતાનું ખાતું આપમેળે બને છે (એનું નામ), અને ફક્ત એને આપેલી sites પર દેખાય છે. એને રોકડા આપો ત્યારે + → Transfer (તમે → એ).</div>' +
       '<div class="fld"><label>કેટલા દિવસ જૂની entry કરી/સુધારી શકે</label><div class="chipwrap" id="u-days">' +
       [1, 3, 7, 15, 30, 0].map((d) => '<button class="chip' + ((u.days || 0) === d ? ' on' : '') + '" data-udays="' + d + '">' + (d ? d + ' દિવસ' : 'ગમે તેટલી') + '</button>').join('') +
       '</div></div>' +
@@ -190,7 +181,13 @@ function sheetUser(u) {
           if (a) a.classList.toggle('on');
           const d = e.target.closest('[data-udays]');
           if (d) $$('[data-udays]', ov).forEach((x) => x.classList.toggle('on', x === d));
+          const ps = e.target.closest('[data-act="user-preset"]');
+          if (ps) {
+            const set = PERM_SETS[ps.dataset.set] || [];
+            $$('[data-uperm]', ov).forEach((x) => x.classList.toggle('on', set.includes(x.dataset.uperm)));
+          }
         });
+        ov.payer = u.payer && u.payer !== '__new__' ? u.payer : '';
       },
     },
   );
@@ -209,20 +206,24 @@ async function saveUser(uid, btn) {
     user.days = Number(($('[data-udays].on', ov) || { dataset: { udays: 7 } }).dataset.udays);
     const act = $('#u-act', ov);
     if (act) user.active = act.classList.contains('on');
-    user.payer = $('#u-payer', ov).value;
+    user.payer = uid ? (ov.payer || '__new__') : '__new__'; // every user has his own pool
   }
   try {
     btn.disabled = true;
     err.textContent = 'Save થાય છે…';
     if (user.payer === '__new__') {
-      const p = putLocal({ id: newId(), t: 'payer', n: name + ' site cash', o: payers().length + 1 }, { silent: true });
+      const p = putLocal({ id: newId(), t: 'payer', n: name, o: payers().length + 1 }, { silent: true });
       user.payer = p.id;
-      await Sync.run(); // the new pool must reach the Sheet before the supervisor's first entry points to it
+      await Sync.run(); // the new pool must reach the Sheet before the user's first entry points to it
+    } else {
+      const py = S.rec.get(user.payer);
+      if (py && py.t === 'payer' && py.n !== name && !py.x) putLocal(Object.assign({}, py, { n: name }), { silent: true }); // his pool carries his name
     }
     const j = await Sync.call('userSave', { user }, 60000);
     const py = j.user.payer ? S.rec.get(j.user.payer) : null;
     if (py && py.t === 'payer' && py.sv !== j.user.uid) putLocal(Object.assign({}, py, { sv: j.user.uid }), { silent: true }); // whose pool it is, for the report
     S.meta.users = Object.assign({}, S.meta.users, { [j.user.uid]: j.user.name });
+    if (j.user.role !== 'owner') S.meta.us = (S.meta.us || []).filter((x) => x.uid !== j.user.uid).concat([j.user]); // who may pay at which site, right away
     if (j.user.role === 'owner' && S.meta.me) S.meta.me.name = j.user.name;
     persistMeta();
     closeAllSheets();

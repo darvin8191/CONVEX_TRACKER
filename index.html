@@ -125,6 +125,7 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .seg button.h{background:var(--upad-bg);color:var(--upad);border-color:var(--upad)}
 .seg button.p{background:var(--inc-bg);color:var(--inc);border-color:var(--inc)}
 .seg button.o{background:var(--lin-bg);color:var(--lin);border-color:var(--lin)}
+.seg button.a0{color:var(--exp);border-color:var(--exp);border-style:dashed}
 .upbtn{min-height:52px;min-width:64px;padding:0 10px;border-radius:11px;border:var(--bw) dashed var(--upad);color:var(--upad);font-weight:700;font-size:14px;line-height:1.15}
 .upbtn.has{border-style:solid;background:var(--upad-bg)}
 .step{display:flex;align-items:center;gap:4px}
@@ -210,6 +211,27 @@ table.rep tr:last-child td{border-bottom:0}
 table.rep tr[data-act]{cursor:pointer}
 .it .t1 .tag+.tag{margin-left:2px}
 .it .t2.exp{color:var(--exp)} .it .t2.inc{color:var(--inc)} .it .t2.upad{color:var(--upad)}
+/* v1.2: two rows of tabs (kind → gang, type → category), gang page, OT hours */
+.tabs1 .chip{min-height:44px;font-size:16px}
+.tabs2{margin-top:-4px}
+.tabs2 .chip{min-height:38px;font-size:14px;background:var(--soft)}
+.tabs2 .chip.on{background:var(--accent-bg)}
+.chip .cnt{font-size:12px;font-weight:700;color:var(--mut);background:var(--soft);border-radius:999px;padding:0 7px;min-width:20px;text-align:center}
+.chip.on .cnt{background:var(--card);color:var(--accent)}
+.chip.add{border-style:dashed;color:var(--accent)}
+.sub{font-size:13px;font-weight:700;color:var(--mut);letter-spacing:.02em;margin:6px 2px -4px}
+.gcard{display:flex;flex-direction:column;gap:10px}
+.gcard .gh{display:flex;align-items:flex-start;gap:8px}
+.gcard .big{font-size:19px}
+.seg5{flex-wrap:nowrap}
+.seg5 button{min-width:0;padding:0 4px}
+.seg5 .ot,.step .ot{flex:0 0 auto;min-width:64px;width:auto;font-size:13px;font-weight:700;border:var(--bw) dashed var(--lin);color:var(--lin);background:var(--card);border-radius:11px;min-height:52px;padding:0 8px}
+.seg5 .ot.on,.step .ot.on{background:var(--lin-bg);border-style:solid}
+.step .ot{height:52px;margin-left:6px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pick button{min-height:84px;border-radius:14px;border:var(--bw) solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:14px;line-height:1.2;padding:6px 4px;text-align:center}
+.pick .ic{font-size:24px;line-height:1}
+.pick .exp .ic{color:var(--exp)} .pick .inc .ic{color:var(--inc)} .pick .upad .ic{color:var(--upad)} .pick .lin .ic{color:var(--lin)} .pick .neu .ic{color:var(--fg)}
 
 /* standalone (not inside any host frame): own the safe areas and the [hidden] rule */
 :root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -249,13 +271,13 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.1';
+const APP_VER = '1.2';
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
   String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
-const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }); // hajri with OT: 3 + 6/8 = 8.75, not "8.8"
 const NF3 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }); // tons: 1,980 kg is 1.98 ton, not "2"
 function money(n, sign) {
   const v = Math.round(n || 0);
@@ -381,6 +403,7 @@ const TYPES = {
   pay: { l: 'પાર્ટીને ચૂકવ્યા', sign: -1, cls: 'exp', cash: true, site: true, party: true },
   upad: { l: 'ઉપાડ', sign: -1, cls: 'upad', cash: true, site: true, lab: true },
   settle: { l: 'મજૂર હિસાબ ચૂકવ્યો', sign: -1, cls: 'upad', cash: true, site: true, lab: true },
+  mapa: { l: 'માપ બિલ (ઠેકો)', sign: 0, cls: 'upad', cash: false, site: true, lab: true }, // a contractor earned by measurement: no cash moves
   lin: { l: 'ઉછીના લીધા', sign: 1, cls: 'lin', cash: true, party: true },
   lrep: { l: 'ઉછીના પાછા આપ્યા', sign: -1, cls: 'lout', cash: true, party: true },
   lout: { l: 'ઉછીના આપ્યા', sign: -1, cls: 'lin', cash: true, party: true },
@@ -392,7 +415,7 @@ const TYPES = {
 const TYPE_GROUPS = [
   ['exp', 'inc', 'upad', 'bill', 'pay'],
   ['lin', 'lrep', 'lout', 'lrec'],
-  ['settle', 'xfer', 'open', 'cnt'],
+  ['settle', 'mapa', 'xfer', 'open', 'cnt'],
 ];
 const CATS = [
   ['mat', 'મટીરીયલ'],
@@ -410,6 +433,44 @@ const CATS = [
   ['off', 'ઓફિસ / મોબાઇલ'],
   ['oth', 'અન્ય'],
 ];
+/** Kinds of work a gang does (the owner can add his own in settings). The keys are the same in the Sheet script. */
+const WORKS = [
+  ['sent', 'સેન્ટિંગ'],
+  ['bhar', 'ભરાઈ'],
+  ['chan', 'ચણતર'],
+  ['sal', 'સળિયા'],
+  ['khod', 'ખોદકામ'],
+  ['plas', 'પ્લાસ્ટર'],
+  ['chut', 'છૂટક મજૂર'],
+];
+/** Skills of a gang that is counted by heads (the owner can add his own on the gang). */
+const SKILLS = [
+  ['kar', 'કારીગર'],
+  ['maj', 'મજૂર'],
+  ['bai', 'બાઈ'],
+];
+/** Hajri buttons of a labourer: absent, half, present, one and a half, double. OT hours are added on top. */
+const HAJRI_V = [
+  [0, 'A'],
+  [0.5, '½'],
+  [1, 'P'],
+  [1.5, '1½'],
+  [2, '2'],
+];
+/** One checkbox each, for every user other than the owner. */
+const PERMS = [
+  ['att', 'હાજરી, ગેંગ અને મજૂર'],
+  ['exp', 'ખર્ચ'],
+  ['mat', 'માલ આવ્યો'],
+  ['upad', 'ઉપાડ / મજૂર હિસાબ'],
+  ['pay', 'પાર્ટીને ચૂકવણી'],
+  ['inc', 'આવક (RA બિલ)'],
+  ['rep', 'એની sites નો રિપોર્ટ'],
+];
+const PERM_SETS = {
+  sup: ['att', 'exp', 'mat'],
+  man: ['att', 'exp', 'mat', 'upad', 'pay', 'inc', 'rep'],
+};
 const MODES = [
   ['cash', 'Cash'],
   ['bank', 'Bank'],
@@ -432,7 +493,9 @@ const SITE_COLS = [
   ['#1C1E21', '#FFFFFF'],
 ];
 const MASTER = new Set(['site', 'lab', 'party', 'payer', 'set']);
-const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', cnt: 'રોકડ ગણી' };
+const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ', pay: 'પાર્ટીને ચૂકવ્યા', inc: 'આવક', cnt: 'રોકડ ગણી' };
+/** Units of a measurement bill. */
+const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'નંગ', 'કામ'];
 const UNITS = ['નંગ', 'થેલી', 'બંડલ', 'ટ્રીપ', 'brass', 'ton', 'kg', 'm³', 'cft', 'ltr', 'ટેન્કર', 'કલાક', 'sqft', 'rmt'];
 /*
  * Material items. u1/u2 = usual units for quantity-1 and quantity-2; roy = needs a royalty pass (Gujarat: mineral
@@ -692,8 +755,10 @@ function memberTypes() {
   const out = [];
   if (can('exp')) out.push('exp');
   if (can('mat')) out.push('bill');
-  if (can('upad')) out.push('upad');
-  if ((can('exp') || can('upad')) && myPool()) out.push('cnt');
+  if (can('upad')) out.push('upad', 'settle', 'mapa');
+  if (can('pay')) out.push('pay');
+  if (can('inc')) out.push('inc');
+  if ((can('exp') || can('upad') || can('pay') || can('inc')) && myPool()) out.push('cnt');
   return out;
 }
 /** The cash pool a supervisor works from ('' for the owner). */
@@ -827,12 +892,80 @@ function nameOf(id) {
   const r = S.rec.get(id);
   return r ? r.n || '' : '';
 }
-function rateOn(lab, iso) {
-  if (!lab) return 0;
+function rateOnList(rates, iso) {
   let r = 0;
-  const rs = (lab.rates || []).slice().sort((a, b) => (a.f < b.f ? -1 : 1));
-  for (const e of rs) if (e.f <= iso) r = e.r;
+  const rs = (rates || []).slice().sort((a, b) => (a.f < b.f ? -1 : 1));
+  for (const e of rs) if (e && e.f <= iso) r = Number(e.r) || 0;
   return r;
+}
+function rateOn(lab, iso) {
+  return lab ? rateOnList(lab.rates, iso) : 0;
+}
+/* ---------- gangs: a contractor's crew at one site, counted by name or by heads ---------- */
+function gangsAll() {
+  return recs('gang').sort(byName);
+}
+function gangsForSite(sid) {
+  return gangsAll().filter((g) => g.s === sid);
+}
+function gangOf(id) {
+  const g = S.rec.get(id);
+  return g && g.t === 'gang' && !g.x ? g : null;
+}
+/**
+ * Live entries that point to a site / party / labourer / gang / pool. A master that is in use is never deleted (its
+ * money would drop out of some totals and stay in others); it is switched off or closed instead.
+ */
+function usedBy(id) {
+  let n = 0;
+  for (const r of S.rec.values()) {
+    if (r.x || r.id === id || r.t === 'pbal') continue;
+    if (r.s === id || r.pt === id || r.l === id || r.g === id || r.p === id || r.p2 === id) n++;
+  }
+  return n;
+}
+/** The work kinds: the app's defaults and the owner's own (settings.wk), each {k, l}. */
+function workCats() {
+  const m = new Map(WORKS);
+  for (const x of settings().wk || []) if (x && x.k) m.set(x.k, x.l || x.k);
+  return [...m].map(([k, l]) => ({ k, l }));
+}
+function wkLabel(k) {
+  const w = workCats().find((x) => x.k === k);
+  return w ? w.l : k || 'બીજું';
+}
+/** Hours that make one hajri (OT hours are counted as hours ÷ this). */
+function hpd() {
+  const h = Number(settings().hpd);
+  return h > 0 && h <= 24 ? h : 8;
+}
+/** Skills of a head-count gang, each {k, l, rates}: its own list, else the defaults. */
+function gangSkills(g) {
+  const own = (g && Array.isArray(g.sk) && g.sk.length ? g.sk : SKILLS.map(([k, l]) => ({ k, l, rates: [] }))).filter((x) => x && x.k);
+  return own.map((x) => ({ k: x.k, l: x.l || (SKILLS.find((s) => s[0] === x.k) || [0, x.k])[1], rates: x.rates || [] }));
+}
+function skillRateOn(g, k, iso) {
+  const sk = gangSkills(g).find((x) => x.k === k);
+  return sk ? rateOnList(sk.rates, iso) : 0;
+}
+/**
+ * "કોણે આપ્યા": the owner's own pools, and the pool of each user who has access to this site (the owner gives a user
+ * his sites; a user who is not given this site is not shown here). `keep` = a pool already on the entry.
+ */
+function payersForSite(sid, keep) {
+  const us = (S.meta.us || []).filter((u) => u.role !== 'owner' && u.payer);
+  const byPool = new Map(us.map((u) => [u.payer, u]));
+  const list = payers().filter((p) => {
+    const u = byPool.get(p.id);
+    if (u) return u.active !== false && (!sid || (u.sites || []).includes(sid));
+    return !p.sv; // a pool of a user this device does not know (yet): not offered
+  });
+  if (keep && !list.some((p) => p.id === keep) && S.rec.get(keep)) list.push(S.rec.get(keep));
+  return list;
+}
+/** Members of a gang (labourers with g = gang). */
+function gangMembers(gid) {
+  return labsAll().filter((l) => l.g === gid);
 }
 function curRate(lab) {
   return rateOn(lab, todayISO());
@@ -843,8 +976,35 @@ function attOn(l, d) {
 }
 
 /* ---------- computations ---------- */
+/** Skills that appear on a head-count attendance record (its counts and its OT hours). */
+function attKeys(a) {
+  const ks = Object.keys(a.c || {});
+  for (const k of Object.keys(a.oh && typeof a.oh === 'object' ? a.oh : {})) if (!ks.includes(k)) ks.push(k);
+  return ks;
+}
+/** Hajri of one attendance record: P / ½ / 1½ ... plus OT hours ÷ hours per hajri; a gang's heads and their OT. */
+function attHajri(a) {
+  if (!a || a.x) return 0;
+  const h = hpd();
+  if (a.g && a.c) {
+    let t = 0;
+    for (const k of attKeys(a)) t += (Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h;
+    return Math.round(t * 1000) / 1000;
+  }
+  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1000) / 1000;
+}
+/** What one attendance record earns, at the bhav of that day (paise rounded per record, as the Sheet does). */
+function attEarn(a) {
+  if (!a || a.x) return 0;
+  const h = hpd();
+  let e = 0;
+  if (a.g && a.c) {
+    const g = gangOf(a.g);
+    for (const k of attKeys(a)) e += ((Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h) * skillRateOn(g, k, a.d);
+  } else e = ((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * rateOn(S.rec.get(a.l), a.d);
+  return Math.round(e * 100) / 100;
+}
 function labStats(labId, ym) {
-  const lab = S.rec.get(labId);
   let days = 0,
     earned = 0,
     upad = 0,
@@ -853,8 +1013,8 @@ function labStats(labId, ym) {
     if (r.x || r.l !== labId) continue;
     if (r.t === 'att') {
       if (ym && !r.d.startsWith(ym)) continue;
-      days += r.v || 0;
-      earned += (r.v || 0) * rateOn(lab, r.d);
+      days += attHajri(r);
+      if (earnCounts(r)) earned += attEarn(r); // a day his gang is paid by measurement earns nothing by hajri
     } else if (r.t === 'upad') {
       if (ym && !r.d.startsWith(ym)) continue;
       upad += r.a || 0;
@@ -863,10 +1023,86 @@ function labStats(labId, ym) {
       settle += r.a || 0;
     }
   }
-  return { days, earned, upad, settle, paid: upad + settle, baki: earned - upad - settle };
+  return { days: Math.round(days * 1000) / 1000, earned: Math.round(earned * 100) / 100, upad, settle, paid: upad + settle, baki: Math.round((earned - upad - settle) * 100) / 100 };
+}
+/** How a gang's work is paid on a day: 'att' (hajri x bhav) or 'mapa' (measurement bills). Dated, so a change applies
+ *  from its day on and never re-prices days that were settled before. */
+function gangBasisOn(g, d) {
+  let b = 'att',
+    f = '';
+  for (const x of (g && g.bsl) || []) if (x && x.f <= d && x.f >= f) {
+    f = x.f;
+    b = x.b === 'mapa' ? 'mapa' : 'att';
+  }
+  return b;
+}
+/** The gang an attendance or labour-money record belongs to (directly, or through its labourer). */
+function crewGang(r) {
+  if (r.g) return gangOf(r.g);
+  const l = r.l ? S.rec.get(r.l) : null;
+  return l && l.g ? gangOf(l.g) : null;
+}
+/**
+ * Does this record make labour cost? Attendance counts on the days its gang is paid by hajri, a measurement bill on
+ * the days it is paid by measurement - never both for one day, so nothing is counted twice.
+ */
+function earnCounts(r) {
+  if (r.t !== 'att' && r.t !== 'mapa') return false;
+  const g = crewGang(r);
+  if (r.t === 'mapa') return !!g && gangBasisOn(g, r.d) === 'mapa';
+  return !g || gangBasisOn(g, r.d) === 'att';
+}
+/**
+ * A gang's account: what it earned against what was paid to the gang and to its members. Earned follows the gang's
+ * basis day by day; the other way is worked out too (`byAtt`, `byMapa`), to compare, and is never added.
+ * `from` limits to days from that date (e.g. after the last settlement); `ym` to one month.
+ */
+function gangStats(gid, opts) {
+  opts = opts || {};
+  const g = gangOf(gid);
+  const mem = new Set(gangMembers(gid).map((l) => l.id));
+  let days = 0,
+    earned = 0,
+    byAtt = 0,
+    byMapa = 0,
+    upad = 0,
+    settle = 0,
+    lastSettle = '';
+  for (const r of S.rec.values()) {
+    if (r.x) continue;
+    const mine = r.g === gid || (r.l && mem.has(r.l));
+    if (!mine) continue;
+    if (r.t === 'settle' && r.d > lastSettle) lastSettle = r.d;
+    if (opts.from && !(r.d >= opts.from)) continue;
+    if (opts.ym && !(r.d || '').startsWith(opts.ym)) continue;
+    const basis = gangBasisOn(g, r.d);
+    if (r.t === 'att') {
+      const e = attEarn(r);
+      days += attHajri(r);
+      byAtt += e;
+      if (basis === 'att') earned += e;
+    } else if (r.t === 'mapa') {
+      byMapa += r.a || 0;
+      if (basis === 'mapa') earned += r.a || 0;
+    } else if (r.t === 'upad') upad += r.a || 0;
+    else if (r.t === 'settle') settle += r.a || 0;
+  }
+  const r2 = (x) => Math.round(x * 100) / 100;
+  return {
+    days: Math.round(days * 1000) / 1000,
+    earned: r2(earned),
+    byAtt: r2(byAtt),
+    byMapa: r2(byMapa),
+    upad,
+    settle,
+    paid: upad + settle,
+    baki: r2(earned - upad - settle),
+    lastSettle,
+    basis: gangBasisOn(g, todayISO()),
+  };
 }
 function upadLimit(labId) {
-  const st = labStats(labId);
+  const st = gangOf(labId) ? gangStats(labId) : labStats(labId);
   const div = Number(settings().div) || 2.5;
   return { limit: Math.max(0, Math.floor(st.baki / div)), baki: st.baki };
 }
@@ -1012,10 +1248,15 @@ function siteSummary(siteId, ym) {
         o.n++;
         break;
       case 'att':
-        o.labE += (r.v || 0) * rateOn(S.rec.get(r.l), r.d);
+        if (earnCounts(r)) o.labE += attEarn(r);
+        break;
+      case 'mapa':
+        if (earnCounts(r)) o.labE += r.a || 0;
+        o.n++;
         break;
     }
   }
+  for (const k of ['inc', 'out', 'bill', 'labE', 'labP', 'upad']) o[k] = Math.round(o[k] * 100) / 100; // no 0.1 + 0.2 tails
   return o;
 }
 function partyBal(pid) {
@@ -1234,6 +1475,7 @@ const Sync = {
         S.meta.bv = j.v || '1.0'; // version of the Sheet's script
         const old = S.meta.me;
         S.meta.me = j.me;
+        if (Array.isArray(j.us)) S.meta.us = j.us; // owner: every user's sites and pool ("કોણે આપ્યા" shows only the people of a site)
         const accNow = new Set((j.res && j.res.acc) || []);
         for (const id of accNow) {
           const r = S.rec.get(id);
@@ -1464,6 +1706,12 @@ const UI = {
   date: todayISO(),
   ym: todayISO().slice(0, 7),
   grid: false,
+  hw: '', // હાજરી: open kind of work ('' = all, '_loose' = labourers in no gang)
+  hg: '', // હાજરી: open gang
+  kt: '', // ખર્ચ: open type tab
+  kc: '', // ખર્ચ: open category / item / work tab
+  pk: '', // પાર્ટી: open kind tab
+  rs: '', // રિપોર્ટ: open section
   f: { range: 'month', type: '', q: '' },
   rym: todayISO().slice(0, 7),
   rpool: '',
@@ -1476,6 +1724,7 @@ function allowedViews() {
   const v = [];
   if (can('att') || can('upad')) v.push('hajri');
   if (memberTypes().length) v.push('kharch');
+  if (can('rep')) v.push('report'); // the figures of his own sites only: nothing else reaches his phone
   return v.length ? v : ['kharch'];
 }
 function curSite() {
@@ -1624,6 +1873,49 @@ function renderBadge() {
   b.textContent = m[0];
 }
 
+/* ---------- the one "+": every kind of entry from one place ---------- */
+function sheetNew() {
+  const mem = isMember();
+  const g = UI.view === 'hajri' && UI.hw && UI.hw !== LOOSE ? gangOf(UI.hg) : null; // the open gang is filled in
+  const gd = g ? ' data-g="' + g.id + '"' : '';
+  const gp = g && g.pm !== 'member' ? gd : ''; // money to the gang only where it is paid through its contractor
+  const big = [];
+  const add = (cls, ic, label, attrs) => big.push('<button class="' + cls + '" ' + attrs + '><span class="ic">' + ic + '</span>' + label + '</button>');
+  if (!sites().length) {
+    if (isOwner()) add('inc', '🏗', 'નવી site', 'data-act="site-new"');
+  } else {
+    if (can('att')) add('inc', '✓', 'હાજરી', 'data-act="new-hajri"');
+    if (can('exp')) add('exp', '₹', 'ખર્ચ', 'data-act="tx-new" data-t="exp"');
+    if (can('mat')) add('neu', '🚚', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
+    if (can('upad')) {
+      add('upad', '↗', 'ઉપાડ / ખર્ચી', 'data-act="tx-new" data-t="upad"' + gp);
+      add('upad', '✔', 'મજૂર હિસાબ ચૂકવ્યો', 'data-act="tx-new" data-t="settle"' + gp);
+      add('upad', '📐', 'માપ બિલ (ઠેકો)', 'data-act="tx-new" data-t="mapa"' + gp);
+    }
+    if (can('pay')) add('exp', '⇄', 'પાર્ટીને ચૂકવ્યા', 'data-act="tx-new" data-t="pay"');
+    if (can('inc')) add('inc', '+₹', 'આવક (RA)', 'data-act="tx-new" data-t="inc"');
+    if (!mem) {
+      add('lin', '⤵', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
+      add('neu', '⇆', 'Transfer', 'data-act="tx-new" data-t="xfer"');
+    }
+    if (memberTypes().includes('cnt') || !mem) add('neu', '🧮', 'રોકડ ગણતરી', mem ? 'data-act="cnt-new"' : 'data-act="tx-new" data-t="cnt"');
+  }
+  const small = [];
+  if (sites().length && can('att')) small.push('<button class="chip" data-act="gang-new">+ ગેંગ</button>', '<button class="chip" data-act="lab-new"' + gd + '>+ મજૂર</button>');
+  if (!mem || can('exp') || can('mat') || can('pay')) small.push('<button class="chip" data-act="party-new" data-k="vendor">+ પાર્ટી</button>');
+  if (!mem) small.push('<button class="chip" data-act="site-new">+ site</button>', '<button class="chip" data-act="tx-new" data-t="open">Opening balance</button>');
+  openSheet(
+    'નવી entry' + (curSite() ? ' · ' + (curSite().code || curSite().n) : ''),
+    '<div class="pick">' + big.join('') + '</div>' + (small.length ? '<div class="sub" style="margin-top:12px">નવું ઉમેરો</div><div class="chipwrap">' + small.join('') + '</div>' : ''),
+    '',
+    {
+      onMount(o) {
+        o.kind = 'pick'; // whatever is picked here opens on its own, the picker closes
+      },
+    },
+  );
+}
+
 /* ---------- views: hajri ---------- */
 function needSite() {
   if (isMember())
@@ -1637,6 +1929,185 @@ function needSite() {
 function labsForSite(sid) {
   return labsAll().filter((l) => l.act !== false && (!l.s || l.s === sid));
 }
+/**
+ * The month grid of one site, as rows: every labourer (his hajri day by day) and every gang that has one account (paid
+ * through its contractor, or counted by heads). Money is counted once: a labourer of such a gang shows what his hajri
+ * makes, and the gang row carries the account (with measurement bills and the contractor's advances).
+ */
+function gridRows(site, ym, scope) {
+  const n = daysInMonth(ym);
+  const days = [];
+  for (let i = 1; i <= n; i++) days.push(ym + '-' + String(i).padStart(2, '0'));
+  const inScope = (l) => (scope === LOOSE ? !l.g || !gangOf(l.g) : !scope || l.g === scope);
+  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id) && inScope(l));
+  for (const r of S.rec.values())
+    if (!r.x && r.t === 'att' && r.l && r.s === site.id && r.d.startsWith(ym) && !labs.some((l) => l.id === r.l)) {
+      const l = S.rec.get(r.l);
+      if (l && inScope(l)) labs.push(l);
+    }
+  const rows = [];
+  for (const l of labs) {
+    const g = l.g ? gangOf(l.g) : null;
+    const st = labStats(l.id, ym);
+    const own = !(g && g.pm !== 'member'); // paid himself (no gang, or a gang paid one by one)
+    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
+  }
+  const gs = gangsForSite(site.id).filter((g) => (g.md === 'count' || g.pm !== 'member') && scope !== LOOSE && (!scope || g.id === scope) && (g.act !== false || gangStats(g.id, { ym }).days));
+  for (const g of gs) {
+    const st = gangStats(g.id, { ym });
+    const cnt = g.md === 'count';
+    rows.push({
+      kind: 'gang',
+      id: g.id,
+      wk: g.wk || 'chut',
+      n: g.n + (cnt ? ' (ગેંગ)' : ' — ગેંગ ખાતું'),
+      cells: days.map((d) => {
+        const t = gangToday(g, d);
+        return t.marked ? t.h : null;
+      }),
+      days: st.days,
+      earned: st.earned,
+      paid: st.paid,
+      baki: st.baki,
+      sum: true,
+      sumDays: cnt, // a gang by names: its days are already in its members' rows
+      mapa: st.byMapa,
+    });
+  }
+  const tot = { days: 0, earned: 0, paid: 0 };
+  for (const r of rows) {
+    if (r.sumDays) tot.days += r.days;
+    if (r.sum) {
+      tot.earned += r.earned;
+      tot.paid += r.paid;
+    }
+  }
+  tot.days = Math.round(tot.days * 1000) / 1000;
+  tot.earned = Math.round(tot.earned * 100) / 100;
+  return { days, rows, tot };
+}
+function viewGrid(site) {
+  const ym = UI.ym;
+  // the open gang only (its members, or its head counts), else every labourer and gang of the site
+  const scope = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
+  const G = gridRows(site, ym, scope);
+  const mem = isMember();
+  let head = '<tr><th class="nm">મજૂર</th>';
+  for (const d of G.days) head += '<th' + (parseISO(d).getDay() === 0 ? ' class="sun"' : '') + '>' + Number(d.slice(8)) + '</th>';
+  head += '<th>દિવસ</th>' + (mem ? '' : '<th>કમાણી</th><th>ઉપાડ</th><th>બાકી</th>') + '</tr>';
+  let body = '';
+  for (const r of G.rows) {
+    let row =
+      '<tr><td class="nm"><button ' +
+      (r.kind === 'lab' ? 'data-act="lab-detail" data-l="' + r.id + '"' : 'data-act="hg" data-g="' + r.id + '" data-w="' + esc(r.wk) + '"') +
+      ' style="font-weight:600;text-align:left">' +
+      esc(r.n) +
+      '</button></td>';
+    r.cells.forEach((v, i) => {
+      const dow = parseISO(G.days[i]).getDay();
+      const cls = v == null ? (dow === 0 ? 'sun' : '') : v === 0 ? 'a' : v === 0.5 ? 'h' : v > 1 && r.kind === 'lab' ? 'o' : 'p';
+      row +=
+        '<td class="' +
+        cls +
+        '"><button data-act="gridday" data-d="' +
+        G.days[i] +
+        '" style="width:100%;min-height:28px">' +
+        (v == null ? '·' : v === 0.5 ? '½' : num(v)) +
+        '</button></td>';
+    });
+    row += '<td class="num">' + num(r.days) + '</td>';
+    if (!mem)
+      row +=
+        '<td class="num' +
+        (r.sum ? '' : ' mut') +
+        '">' +
+        money(r.earned) +
+        '</td>' +
+        (r.paid == null
+          ? '<td class="mut" colspan="2">ગેંગ ખાતામાં</td>'
+          : '<td class="num upad">' + money(r.paid) + '</td><td class="num ' + (r.baki >= 0 ? 'inc' : 'exp') + '">' + money(r.baki) + '</td>');
+    body += row + '</tr>';
+  }
+  const T = G.tot;
+  return (
+    '<div class="datebar"><button class="nav" data-act="ym" data-n="-1">‹</button><div class="d">' +
+    fmtYM(ym) +
+    ' · ' +
+    esc(scope && scope !== LOOSE && gangOf(scope) ? gangOf(scope).n : site.n) +
+    '</div><button class="nav" data-act="ym" data-n="1">›</button></div>' +
+    '<div class="chips"><button class="chip on" data-act="grid">✓ દિવસ view</button>' +
+    (mem ? '' : '<button class="chip" data-act="export-grid">Excel</button>') +
+    '</div>' +
+    '<div class="kpis"><div class="kpi"><div class="l">કુલ હાજરી</div><div class="v num">' +
+    num(T.days) +
+    '</div></div>' +
+    (mem
+      ? ''
+      : '<div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
+        money(T.earned) +
+        '</div></div><div class="kpi"><div class="l">ચૂકવ્યું</div><div class="v num upad">' +
+        money(T.paid) +
+        '</div></div><div class="kpi"><div class="l">આ મહિનાનું બાકી</div><div class="v num ' +
+        (T.earned - T.paid >= 0 ? 'inc' : 'exp') +
+        '">' +
+        money(T.earned - T.paid) +
+        '</div></div>') +
+    '</div>' +
+    '<div class="scrollx"><table class="grid"><thead>' +
+    head +
+    '</thead><tbody>' +
+    body +
+    '</tbody></table></div><div class="note">cell tap → તે દિવસ ખુલે. P = 1, ½ = અડધો, 1½ / 2 = વધારે (OT કલાક ઉમેરાઈને), · = ભરી નથી = ગેરહાજર. ઠેકેદારને પૈસા જતા હોય એ ગેંગના મજૂરની કમાણી ફક્ત જોવા માટે — ગણતરી "ગેંગ ખાતું" લાઇનમાં (માપ બિલ સાથે).</div>'
+  );
+}
+
+/* ---------- હાજરી v1.2: કામ → ગેંગ (two rows of tabs), one page per gang ---------- */
+const LOOSE = '_loose'; // labourers who are in no gang
+function seeRates() {
+  return !isMember() || can('upad') || can('rep');
+}
+/** Work kinds with at least one gang at this site, each with its gangs; labourers in no gang as a last kind. */
+function hajriCats(site) {
+  const gs = gangsForSite(site.id).filter((g) => g.act !== false || UI.hg === g.id);
+  const used = new Map();
+  for (const g of gs) {
+    const k = g.wk || 'chut';
+    used.set(k, (used.get(k) || []).concat(g));
+  }
+  const out = workCats()
+    .filter((w) => used.has(w.k))
+    .map((w) => ({ k: w.k, l: w.l, gs: used.get(w.k) }));
+  for (const [k, list] of used) if (!out.some((x) => x.k === k)) out.push({ k, l: wkLabel(k), gs: list });
+  const loose = labsForSite(site.id).filter((l) => !l.g || !gangOf(l.g));
+  if (loose.length) out.push({ k: LOOSE, l: 'ગેંગ વગરના', gs: [], loose });
+  return out;
+}
+/** A gang on one day: hajri (heads + members, OT included), what that hajri makes (`e`), the part of it that counts
+ *  (`ec`: nothing on a day the gang is paid by measurement), and whether anything was marked. */
+function gangToday(g, d) {
+  let h = 0,
+    e = 0,
+    marked = false;
+  const ga = gangAttOn(g.id, d);
+  if (ga) {
+    marked = true;
+    h += attHajri(ga);
+    e += attEarn(ga);
+  }
+  for (const l of gangMembers(g.id)) {
+    const a = attOn(l.id, d);
+    if (a) {
+      marked = true;
+      h += attHajri(a);
+      e += attEarn(a);
+    }
+  }
+  e = Math.round(e * 100) / 100;
+  return { h: Math.round(h * 1000) / 1000, e, ec: gangBasisOn(g, d) === 'mapa' ? 0 : e, marked };
+}
+function tabChip(label, on, act, data) {
+  return '<button class="chip' + (on ? ' on' : '') + '" data-act="' + act + '"' + Object.entries(data).map(([k, v]) => ' data-' + k + '="' + esc(v) + '"').join('') + '>' + label + '</button>';
+}
 function viewHajri() {
   const site = curSite();
   if (!site)
@@ -1644,225 +2115,611 @@ function viewHajri() {
       ? '<div class="card"><div class="empty"><b>હાજરી માટે એક site પસંદ કરો</b><button class="btn pri" data-act="sites">Site પસંદ કરો</button></div></div>'
       : needSite();
   if (UI.grid) return viewGrid(site);
-  const d = UI.date;
-  const labs = labsForSite(site.id);
-  const others = isMember() ? [] : labsAll().filter((l) => l.act !== false && l.s && l.s !== site.id);
-  const mem = isMember(),
-    cAtt = can('att'),
-    cUp = can('upad');
-  let present = 0,
-    headDays = 0,
-    upToday = 0,
-    marked = 0;
-  for (const r of S.rec.values()) if (!r.x && r.t === 'upad' && r.d === d && r.s === site.id) upToday += r.a || 0;
-  const rows = labs
-    .map((l) => {
-      const a = attOn(l.id, d);
-      const v = a ? a.v : null;
-      if (v != null) marked++;
-      if (v > 0) {
-        present++;
-        headDays += v;
-      }
-      let up = 0;
-      for (const r of S.rec.values()) if (!r.x && r.t === 'upad' && r.d === d && r.l === l.id) up += r.a || 0;
-      const rate = rateOn(l, d);
-      let ctl;
-      if (!cAtt) ctl = '<div class="pill" style="background:var(--soft)">' + (v == null ? '–' : num(v)) + '</div>';
-      else if (l.k === 'G')
-        ctl =
-          '<div class="step"><button data-act="attstep" data-l="' +
-          l.id +
-          '" data-dv="-0.5" aria-label="ઘટાડો">−</button><button class="v' +
-          (v ? '' : ' z') +
-          '" data-act="attnum" data-l="' +
-          l.id +
-          '">' +
-          (v == null ? '–' : num(v)) +
-          '</button><button data-act="attstep" data-l="' +
-          l.id +
-          '" data-dv="0.5" aria-label="વધારો">+</button></div>';
-      else
-        ctl =
-          '<div class="seg"><button class="' +
-          (v === 0 ? 'a' : '') +
-          '" data-act="att" data-l="' +
-          l.id +
-          '" data-v="0">A</button><button class="' +
-          (v === 0.5 ? 'h' : '') +
-          '" data-act="att" data-l="' +
-          l.id +
-          '" data-v="0.5">½</button><button class="' +
-          (v === 1 ? 'p' : '') +
-          '" data-act="att" data-l="' +
-          l.id +
-          '" data-v="1">P</button><button class="' +
-          (v > 1 ? 'o' : '') +
-          '" data-act="attot" data-l="' +
-          l.id +
-          '">' +
-          (v > 1 ? 'OT ' + num(v) : 'OT') +
-          '</button></div>';
-      return (
-        '<div class="lab"><button class="nm" data-act="lab-detail" data-l="' +
-        l.id +
-        '"><b>' +
-        esc(l.n) +
-        '</b><span class="num">' +
-        (mem
-          ? l.k === 'G'
-            ? 'ગેંગ (head-count)'
-            : 'મજૂર'
-          : (l.k === 'G' ? 'ગેંગ · ' : '') + (rate ? '₹' + NF.format(rate) + (l.k === 'G' ? '/head' : '/દિવસ') : '<b class="exp">⚠ bhav બાકી</b>')) +
-        (a && a.s !== site.id ? ' · બીજી site' : '') +
-        (a && a.rj ? ' · <b class="exp">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[a.rj] || a.rj) + '</b>' : '') +
-        '</span></button>' +
-        (cUp ? '<button class="upbtn' + (up ? ' has' : '') + '" data-act="upad" data-l="' + l.id + '">' + (up ? 'ઉપાડ<br>' + money(up) : 'ઉપાડ') + '</button>' : '') +
-        ctl +
-        '</div>'
-      );
-    })
-    .join('');
+  const d = UI.date,
+    mem = isMember(),
+    cAtt = can('att');
+  const cats = hajriCats(site);
+  if (UI.hw && !cats.some((c) => c.k === UI.hw)) UI.hw = '';
+  const cat = cats.find((c) => c.k === UI.hw);
+  if (cat && cat.k !== LOOSE && !cat.gs.some((g) => g.id === UI.hg)) UI.hg = cat.gs[0] ? cat.gs[0].id : '';
+  const g = cat && cat.k !== LOOSE ? gangOf(UI.hg) : null;
   const dt = parseISO(d);
-  const isToday = d === todayISO();
-  return (
+  let h =
     '<div class="datebar"><button class="nav" data-act="date" data-n="-1" aria-label="આગલો દિવસ">‹</button><button class="d" data-act="datepick">' +
     GDAY[dt.getDay()] +
     ' ' +
     fmtD(d, { year: true }) +
     '</button><button class="nav" data-act="date" data-n="1" aria-label="પછીનો દિવસ">›</button></div>' +
-    (isLockedDay(site.id, d) ? '<div class="note">🔒 આ દિવસનો હિસાબ બંધ છે' + (mem ? ' — ફેરફાર owner જ કરી શકે' : ' — supervisor બદલી નહીં શકે') + '</div>' : '') +
-    '<div class="chips">' +
-    (isToday ? '' : '<button class="chip" data-act="datetoday">આજે</button>') +
-    (cAtt ? '<button class="chip" data-act="allpresent">✓ બધા હાજર</button>' : '') +
-    (cUp ? '<button class="chip" data-act="kharchi">બધાને kharchi</button>' : '') +
-    '<button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' +
-    '<div class="kpis"><div class="kpi"><div class="l">હાજર / કુલ</div><div class="v num">' +
-    present +
-    ' / ' +
-    labs.length +
-    '</div></div><div class="kpi"><div class="l">હાજરી (head-days)</div><div class="v num">' +
-    num(headDays) +
-    '</div></div>' +
-    (cUp ? '<div class="kpi"><div class="l">આજનો ઉપાડ</div><div class="v num upad">' + money(upToday) + '</div></div>' : '') +
-    '</div>' +
-    (labs.length
-      ? '<div class="list">' + rows + '</div>'
-      : '<div class="card"><div class="empty"><b>હજી કોઈ મજૂર નથી</b><div>' +
-        (mem ? 'નામ નાખો' : 'નામ અને bhav નાખો') +
-        ' — પછી રોજ A / ½ / P tap કરો.</div>' +
-        (cAtt ? '<button class="btn pri" data-act="lab-new">+ મજૂર ઉમેરો</button>' : '') +
-        '</div></div>') +
-    (labs.length && cAtt ? '<button class="btn wide" data-act="lab-new">+ મજૂર ઉમેરો</button>' : '') +
-    (others.length
-      ? '<details class="card"><summary style="cursor:pointer;font-weight:600">બીજી site ના મજૂરો (' +
-        others.length +
-        ')</summary><div class="list" style="margin-top:8px">' +
-        others
-          .map(
-            (l) =>
-              '<button class="it" data-act="lab-detail" data-l="' +
-              l.id +
+    (d !== todayISO() ? '<div class="chips" style="margin-top:6px"><button class="chip" data-act="datetoday">↩ આજે જાઓ</button></div>' : '') +
+    (isLockedDay(site.id, d) ? '<div class="note">🔒 આ દિવસનો હિસાબ બંધ છે' + (mem ? ' — ફેરફાર owner જ કરી શકે' : ' — supervisor બદલી નહીં શકે') + '</div>' : '');
+  // tabs: kind of work, then the gangs of that kind (with the day's hajri; nothing filled = absent = 0)
+  h +=
+    '<div class="chips tabs1">' +
+    tabChip('બધા', !UI.hw, 'hw', { w: '' }) +
+    cats.map((c) => tabChip(esc(c.l) + ' <span class="cnt">' + (c.k === LOOSE ? c.loose.length : c.gs.length) + '</span>', UI.hw === c.k, 'hw', { w: c.k })).join('') +
+    (cAtt ? '<button class="chip add" data-act="gang-new" data-w="' + esc(UI.hw && UI.hw !== LOOSE ? UI.hw : '') + '">+ ગેંગ</button>' : '') +
+    '</div>';
+  if (cat && cat.k !== LOOSE)
+    h +=
+      '<div class="chips tabs2">' +
+      cat.gs
+        .map((x) => {
+          const t = gangToday(x, d);
+          return tabChip(esc(x.n) + ' · <span class="num">' + num(t.h) + '</span>', x.id === UI.hg, 'hg', { g: x.id, w: cat.k });
+        })
+        .join('') +
+      '</div>';
+  if (!cat) h += hajriOverview(site, cats, d);
+  else if (cat.k === LOOSE) h += looseRows(site, cat.loose, d);
+  else if (g) h += gangPage(g, d);
+  return h;
+}
+function hajriOverview(site, cats, d) {
+  const gangCats = cats.filter((c) => c.k !== LOOSE);
+  const loose = cats.find((c) => c.k === LOOSE);
+  if (!gangCats.length && !loose)
+    return (
+      '<div class="card"><div class="empty"><b>હજી કોઈ ગેંગ નથી</b><div>દરેક ઠેકેદારની ગેંગ બનાવો (દા.ત. સેન્ટિંગ → મનુભાઈ). ગેંગ નામથી (દરેક મજૂર P / ½) કે ગણતરીથી (કારીગર 3, મજૂર 5) ભરાય.</div>' +
+      (can('att') ? '<button class="btn pri" data-act="gang-new">+ ગેંગ બનાવો</button><button class="btn" data-act="lab-new">+ એકલો મજૂર</button>' : '') +
+      '</div></div>'
+    );
+  if (!gangCats.length) return looseRows(site, loose.loose, d); // no gang at this site yet: its labourers right here
+  let tH = 0,
+    tE = 0,
+    n = 0;
+  const rows = gangCats
+    .map((c) => {
+      return (
+        '<div class="sub">' +
+        esc(c.l) +
+        '</div><div class="list">' +
+        c.gs
+          .map((g) => {
+            const t = gangToday(g, d);
+            const st = seeRates() ? gangStats(g.id) : null;
+            n++;
+            tH += t.h;
+            tE += t.ec;
+            return (
+              '<button class="it" data-act="hg" data-g="' +
+              g.id +
+              '" data-w="' +
+              esc(c.k) +
               '"><div class="main"><div class="t1">' +
-              esc(l.n) +
+              esc(g.n) +
+              (g.act === false ? ' <span class="tag exp">બંધ</span>' : '') +
               '</div><div class="t2">' +
-              esc(nameOf(l.s)) +
-              '</div></div><span class="small mut">edit →</span></button>',
-          )
+              (g.md === 'count' ? 'ગણતરીથી' : gangMembers(g.id).filter((l) => l.act !== false).length + ' મજૂર') +
+              (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + esc(nameOf(g.pt)) : '') +
+              (st ? ' · બાકી ' + money(st.baki) : '') +
+              '</div></div><div class="amt num' +
+              (t.h ? '' : ' mut') +
+              '">' +
+              num(t.h) +
+              '</div></button>'
+            );
+          })
           .join('') +
-        '</div></details>'
+        '</div>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="kpis"><div class="kpi"><div class="l">હાજરી (માણસ-દિવસ)</div><div class="v num">' +
+    num(tH) +
+    '</div></div>' +
+    (seeRates() ? '<div class="kpi"><div class="l">એ દિવસની મજૂરી</div><div class="v num">' + money(tE) + '</div></div>' : '') +
+    '</div><div class="small mut" style="margin:-4px 2px 8px">જેની હાજરી ન ભરી હોય એ ગેરહાજર (A) ગણાય.</div>' +
+    (can('att') && n ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="">✓ બધી ગેંગ: ગઈ વખત જેવી / બધા P</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    rows +
+    (loose
+      ? '<div class="sub">ગેંગ વગરના</div><div class="list"><button class="it" data-act="hw" data-w="' +
+        LOOSE +
+        '"><div class="main"><div class="t1">એકલા મજૂર</div><div class="t2">' +
+        loose.loose.length +
+        ' મજૂર — કોઈ ગેંગમાં નથી</div></div><span class="small mut">ખોલો →</span></button></div>'
       : '')
   );
 }
-function viewGrid(site) {
-  const ym = UI.ym;
-  const n = daysInMonth(ym);
-  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id));
-  const extra = new Set();
-  for (const r of S.rec.values()) if (!r.x && r.t === 'att' && r.s === site.id && r.d.startsWith(ym)) extra.add(r.l);
-  const all = labs.slice();
-  for (const id of extra) if (!all.find((l) => l.id === id) && S.rec.get(id)) all.push(S.rec.get(id));
-  let head = '<tr><th class="nm">મજૂર</th>';
-  for (let i = 1; i <= n; i++) {
-    const dow = parseISO(ym + '-' + String(i).padStart(2, '0')).getDay();
-    head += '<th' + (dow === 0 ? ' class="sun"' : '') + '>' + i + '</th>';
-  }
-  const mem = isMember();
-  head += '<th>દિવસ</th>' + (mem ? '' : '<th>કમાણી</th><th>ઉપાડ</th><th>બાકી</th>') + '</tr>';
-  let body = '',
-    tDays = 0,
-    tE = 0,
-    tU = 0;
-  for (const l of all) {
-    const st = labStats(l.id, ym);
-    tDays += st.days;
-    tE += st.earned;
-    tU += st.paid;
-    let row =
-      '<tr><td class="nm"><button data-act="lab-detail" data-l="' + l.id + '" style="font-weight:600;text-align:left">' + esc(l.n) + '</button></td>';
-    for (let i = 1; i <= n; i++) {
-      const d = ym + '-' + String(i).padStart(2, '0');
-      const a = attOn(l.id, d);
-      const v = a ? a.v : null;
-      const dow = parseISO(d).getDay();
-      let cls = v == null ? (dow === 0 ? 'sun' : '') : v === 0 ? 'a' : v === 0.5 ? 'h' : v > 1 ? 'o' : 'p';
-      row +=
-        '<td class="' +
-        cls +
-        '"><button data-act="gridday" data-d="' +
-        d +
-        '" style="width:100%;min-height:28px">' +
-        (v == null ? '·' : v === 0 ? '0' : v === 0.5 ? '½' : num(v)) +
-        '</button></td>';
-    }
-    if (mem) {
-      body += row + '<td class="num">' + num(st.days) + '</td></tr>';
-      continue;
-    }
-    row +=
-      '<td class="num">' +
-      num(st.days) +
-      '</td><td class="num">' +
-      money(st.earned) +
-      '</td><td class="num upad">' +
-      money(st.paid) +
-      '</td><td class="num ' +
-      (st.baki >= 0 ? 'inc' : 'exp') +
-      '">' +
-      money(st.baki) +
-      '</td></tr>';
-    body += row;
-  }
-  return (
-    '<div class="datebar"><button class="nav" data-act="ym" data-n="-1">‹</button><div class="d">' +
-    fmtYM(ym) +
+function gangPage(g, d) {
+  const mem = isMember(),
+    cUp = can('upad'),
+    rates = seeRates();
+  const st = gangStats(g.id);
+  const since = st.lastSettle ? gangStats(g.id, { from: addDays(st.lastSettle, 1) }) : null;
+  const t = gangToday(g, d);
+  const day = d === todayISO() ? 'આજની' : fmtD(d) + ' ની';
+  let h =
+    '<div class="card gcard"><div class="gh"><div class="grow"><b class="big">' +
+    esc(g.n) +
+    '</b>' +
+    (g.act === false ? ' <span class="tag exp">બંધ</span>' : '') +
+    '<div class="small mut">' +
+    esc(wkLabel(g.wk)) +
     ' · ' +
-    esc(site.n) +
-    '</div><button class="nav" data-act="ym" data-n="1">›</button></div>' +
-    '<div class="chips"><button class="chip on" data-act="grid">✓ દિવસ view</button>' +
-    (mem ? '' : '<button class="chip" data-act="export-grid">Excel</button>') +
-    '</div>' +
-    '<div class="kpis"><div class="kpi"><div class="l">કુલ હાજરી</div><div class="v num">' +
-    num(tDays) +
+    (g.md === 'count' ? 'ગણતરીથી' : 'નામથી') +
+    ' · ' +
+    (g.pm === 'member' ? 'પૈસા દરેક મજૂરને' : 'પૈસા ઠેકેદારને') +
+    ' · હિસાબ ' +
+    (st.basis === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે') +
+    (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + esc(nameOf(g.pt)) : '') +
     '</div></div>' +
-    (mem
-      ? ''
-      : '<div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
-        money(tE) +
-        '</div></div><div class="kpi"><div class="l">ચૂકવ્યું</div><div class="v num upad">' +
-        money(tU) +
-        '</div></div><div class="kpi"><div class="l">બાકી</div><div class="v num ' +
-        (tE - tU >= 0 ? 'inc' : 'exp') +
+    (can('att') ? '<button class="btn sm" data-act="gang-edit" data-g="' + g.id + '" aria-label="ગેંગ બદલો">✏</button>' : '') +
+    '</div><div class="kpis"><div class="kpi"><div class="l">' +
+    day +
+    ' હાજરી</div><div class="v num">' +
+    num(t.h) +
+    '</div></div>' +
+    (rates
+      ? '<div class="kpi"><div class="l">' +
+        day +
+        (gangBasisOn(g, d) === 'mapa' ? ' હાજરીથી (ફક્ત સરખામણી)' : ' મજૂરી') +
+        '</div><div class="v num">' +
+        money(t.e) +
+        '</div></div><div class="kpi"><div class="l">' +
+        (since ? 'છેલ્લા હિસાબ (' + fmtD(st.lastSettle) + ') પછી કમાણી / ઉપાડ' : 'કુલ કમાણી / ઉપાડ') +
+        '</div><div class="v num">' +
+        money((since || st).earned) +
+        ' / <span class="upad">' +
+        money((since || st).upad) +
+        '</span></div></div><div class="kpi"><div class="l">બાકી (કુલ)</div><div class="v num ' +
+        (st.baki >= 0 ? 'inc' : 'exp') +
         '">' +
-        money(tE - tU) +
-        '</div></div>') +
+        money(st.baki) +
+        '</div></div>'
+      : '') +
     '</div>' +
-    '<div class="scrollx"><table class="grid"><thead>' +
-    head +
-    '</thead><tbody>' +
-    body +
-    '</tbody></table></div><div class="note">cell tap → તે દિવસ ખુલે. P = 1, ½ = અડધો, OT = 1.5 / 2, 0 = ગેરહાજર, · = ભરાયું નથી.</div>'
+    // both ways side by side once a measurement bill exists or the gang is on measurement: only the gang's way is in બાકી
+    (rates && (st.byMapa || st.basis === 'mapa')
+      ? '<div class="note">માપ પ્રમાણે ' +
+        money(st.byMapa) +
+        ' · હાજરી પ્રમાણે થાય ' +
+        money(st.byAtt) +
+        ' — બાકી ' +
+        (st.basis === 'mapa' ? 'માપ' : 'હાજરી') +
+        ' પ્રમાણે ગણ્યું છે' +
+        (st.byAtt > st.byMapa && st.basis === 'mapa' ? '. ઠેકેદારને ભાવમાં નુકસાન છે — ✏ → હિસાબ "હાજરી પ્રમાણે" (તારીખથી) કરી શકાય.' : '.') +
+        '</div>'
+      : '') +
+    (cUp && g.pm !== 'member'
+      ? '<div class="row"><button class="btn grow" data-act="gupad" data-g="' +
+        g.id +
+        '">ઉપાડ / ખર્ચી</button>' +
+        (st.basis === 'mapa' || st.byMapa ? '<button class="btn grow" data-act="gmapa" data-g="' + g.id + '">+ માપ બિલ</button>' : '') +
+        '<button class="btn grow" data-act="gsettle" data-g="' +
+        g.id +
+        '">હિસાબ ચૂકવ્યો</button></div>'
+      : '') +
+    '</div>';
+  h += g.md === 'count' ? countRows(g, d) : memberRows(g, d);
+  return h;
+}
+/** One labourer's row: name and bhav, A / ½ / P / 1½ / 2, OT hours, and an advance button where he is paid himself. */
+function labRow(l, d, withUpad) {
+  const site = curSite();
+  const a = attOn(l.id, d);
+  const v = a ? a.v : null;
+  const oh = a && a.oh ? a.oh : 0;
+  const mem = isMember(),
+    cAtt = can('att');
+  const rate = rateOn(l, d);
+  let up = 0;
+  for (const r of S.rec.values()) if (!r.x && r.t === 'upad' && r.d === d && r.l === l.id) up += r.a || 0;
+  let ctl;
+  if (!cAtt) ctl = '<div class="pill" style="background:var(--soft)">' + (a ? num(attHajri(a)) : 'A') + '</div>';
+  else if (l.k === 'G')
+    ctl =
+      '<div class="step"><button data-act="attstep" data-l="' +
+      l.id +
+      '" data-dv="-0.5" aria-label="ઘટાડો">−</button><button class="v' +
+      (v ? '' : ' z') +
+      '" data-act="attnum" data-l="' +
+      l.id +
+      '">' +
+      num(v || 0) +
+      '</button><button data-act="attstep" data-l="' +
+      l.id +
+      '" data-dv="0.5" aria-label="વધારો">+</button></div>';
+  else
+    ctl =
+      '<div class="seg seg5">' +
+      HAJRI_V.map(([x, tx]) => '<button class="' + (v === x ? (x === 0 ? 'a' : x === 0.5 ? 'h' : x === 1 ? 'p' : 'o') : v == null && x === 0 ? 'a0' : '') + '" data-act="att" data-l="' + l.id + '" data-v="' + x + '">' + tx + '</button>').join('') +
+      '<button class="ot' + (oh ? ' on' : '') + '" data-act="atth" data-l="' + l.id + '">' + (oh ? '+' + num(oh) + ' ક.' : 'OT ક.') + '</button></div>';
+  return (
+    '<div class="lab"><button class="nm" data-act="lab-detail" data-l="' +
+    l.id +
+    '"><b>' +
+    esc(l.n) +
+    '</b><span class="num">' +
+    (seeRates() ? (rate ? '₹' + NF.format(rate) + (l.k === 'G' ? '/head' : '/દિવસ') : mem ? '' : '<b class="exp">⚠ bhav બાકી</b>') : l.k === 'G' ? 'ગેંગ (head-count)' : 'મજૂર') +
+    (a && oh ? ' · હાજરી ' + num(attHajri(a)) : '') +
+    (a && site && a.s !== site.id ? ' · બીજી site' : '') +
+    (a && a.rj ? ' · <b class="exp">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[a.rj] || a.rj) + '</b>' : '') +
+    '</span></button>' +
+    (withUpad && can('upad') ? '<button class="upbtn' + (up ? ' has' : '') + '" data-act="upad" data-l="' + l.id + '">' + (up ? 'ઉપાડ<br>' + money(up) : 'ઉપાડ') + '</button>' : '') +
+    ctl +
+    '</div>'
   );
+}
+function memberRows(g, d) {
+  const ms = gangMembers(g.id).filter((l) => l.act !== false || attOn(l.id, d));
+  const cAtt = can('att');
+  return (
+    (cAtt
+      ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="' +
+        g.id +
+        '">✓ બધા P</button>' +
+        (g.pm === 'member' && can('upad') && ms.length ? '<button class="chip" data-act="kharchi" data-scope="' + g.id + '">₹ બધાને ખર્ચી</button>' : '') +
+        '<button class="chip" data-act="lab-new" data-g="' +
+        g.id +
+        '">+ મજૂર આ ગેંગમાં</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>'
+      : '') +
+    (ms.length
+      ? '<div class="list">' + ms.map((l) => labRow(l, d, g.pm === 'member')).join('') + '</div>'
+      : '<div class="card"><div class="empty"><b>આ ગેંગમાં હજી કોઈ મજૂર નથી</b><div>નામ ઉમેરો, પછી રોજ A / ½ / P / 1½ / 2 tap કરો. OT કલાકમાં લખો તો આપમેળે હાજરીમાં ઉમેરાય.</div>' +
+        (cAtt ? '<button class="btn pri" data-act="lab-new" data-g="' + g.id + '">+ મજૂર ઉમેરો</button>' : '') +
+        '</div></div>')
+  );
+}
+function countRows(g, d) {
+  const a = gangAttOn(g.id, d);
+  const c = (a && a.c) || {},
+    oh = (a && a.oh) || {};
+  const cAtt = can('att');
+  const rates = seeRates();
+  const rows = gangSkills(g)
+    .map((sk) => {
+      const n = c[sk.k];
+      const rate = skillRateOn(g, sk.k, d);
+      return (
+        '<div class="lab"><div class="nm"><b>' +
+        esc(sk.l) +
+        '</b><span class="num">' +
+        (rates ? (rate ? '₹' + NF.format(rate) + '/દિવસ' : isMember() ? '' : '<b class="exp">⚠ bhav બાકી</b>') : '') +
+        (oh[sk.k] ? ' · OT ' + num(oh[sk.k]) + ' કલાક' : '') +
+        '</span></div>' +
+        (cAtt
+          ? '<div class="step"><button data-act="gcnt" data-g="' +
+            g.id +
+            '" data-k="' +
+            sk.k +
+            '" data-dv="-1" aria-label="ઘટાડો">−</button><button class="v' +
+            (n ? '' : ' z') +
+            '" data-act="gcntnum" data-g="' +
+            g.id +
+            '" data-k="' +
+            sk.k +
+            '">' +
+            num(n || 0) +
+            '</button><button data-act="gcnt" data-g="' +
+            g.id +
+            '" data-k="' +
+            sk.k +
+            '" data-dv="1" aria-label="વધારો">+</button><button class="ot' +
+            (oh[sk.k] ? ' on' : '') +
+            '" data-act="got" data-g="' +
+            g.id +
+            '" data-k="' +
+            sk.k +
+            '">' +
+            (oh[sk.k] ? '+' + num(oh[sk.k]) + ' ક.' : 'OT ક.') +
+            '</button></div>'
+          : '<div class="pill" style="background:var(--soft)">' + num(n || 0) + '</div>') +
+        '</div>'
+      );
+    })
+    .join('');
+  const t = gangToday(g, d);
+  return (
+    (cAtt ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="' + g.id + '">✓ ગઈ વખત જેટલા</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    '<div class="list">' +
+    rows +
+    '</div><div class="note">કુલ ' +
+    num(t.h) +
+    ' હાજરી' +
+    (rates ? ' · ' + money(t.e) : '') +
+    '. OT કલાક = બધાના મળીને (દા.ત. 2 જણ × 3 કલાક = 6). ' +
+    hpd() +
+    ' કલાક = 1 હાજરી.</div>'
+  );
+}
+function looseRows(site, loose, d) {
+  const cAtt = can('att');
+  return (
+    (cAtt || can('upad')
+      ? '<div class="chips">' +
+        (cAtt ? '<button class="chip" data-act="allpresent" data-scope="' + LOOSE + '">✓ બધા P</button>' : '') +
+        (can('upad') && loose.length ? '<button class="chip" data-act="kharchi" data-scope="' + LOOSE + '">₹ બધાને ખર્ચી</button>' : '') +
+        (cAtt ? '<button class="chip" data-act="lab-new">+ મજૂર</button>' : '') +
+        '</div>'
+      : '') +
+    '<div class="list">' +
+    loose.map((l) => labRow(l, d, true)).join('') +
+    '</div>'
+  );
+}
+/** OT hours of one labourer on the open day (added to his hajri as hours ÷ hours per hajri). */
+function sheetOt(labId) {
+  const l = S.rec.get(labId);
+  const a = attOn(labId, UI.date);
+  openSheet(
+    l.n + ' — OT કલાક',
+    '<div class="fld"><label>' +
+      fmtD(UI.date, { day: true }) +
+      ' — વધારાના કલાક (' +
+      hpd() +
+      ' કલાક = 1 હાજરી)</label><input class="inp amt num" id="ot-h" inputmode="decimal" value="' +
+      (a && a.oh ? a.oh : '') +
+      '" placeholder="0" autofocus></div><div class="chips">' +
+      [1, 2, 3, 4, 6, 8].map((x) => '<button class="chip" data-oth="' + x + '">' + x + '</button>').join('') +
+      '</div><div class="note">' +
+      (a ? 'હાજરી ' + num(a.v) + ' રહેશે, ઉપર OT ઉમેરાશે.' : 'હાજરી ભરેલી નથી — P (1) + OT નોંધાશે.') +
+      ' 0 લખો તો OT નીકળી જશે.</div>',
+    '<button class="btn pri grow" data-act="atth-save" data-l="' + labId + '">Save</button>',
+    {
+      onMount(ov) {
+        ov.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-oth]');
+          if (b) $('#ot-h', ov).value = b.dataset.oth;
+        });
+      },
+    },
+  );
+}
+/** Head count or OT hours of one skill of a gang on the open day. */
+function sheetGangNum(gid, k, ot) {
+  const g = gangOf(gid);
+  const sk = gangSkills(g).find((x) => x.k === k) || { l: k };
+  const a = gangAttOn(gid, UI.date);
+  const cur = a ? (ot ? (a.oh || {})[k] : (a.c || {})[k]) : '';
+  openSheet(
+    g.n + ' — ' + sk.l + (ot ? ' OT' : ''),
+    '<div class="fld"><label>' +
+      fmtD(UI.date, { day: true }) +
+      (ot ? ' — બધાના મળીને OT કલાક (' + hpd() + ' કલાક = 1 હાજરી)' : ' — કેટલા આવ્યા (6.5 ચાલે)') +
+      '</label><input class="inp amt num" id="gn-v" inputmode="decimal" value="' +
+      (cur == null ? '' : cur) +
+      '" placeholder="0" autofocus></div>',
+    '<button class="btn pri grow" data-act="gcnt-save" data-g="' + gid + '" data-k="' + esc(k) + '" data-ot="' + (ot ? 1 : '') + '">Save</button>',
+  );
+}
+function stepGang(gid, k, dv, setTo, ot) {
+  const a = gangAttOn(gid, UI.date);
+  const c = Object.assign({}, (a && a.c) || {});
+  const oh = Object.assign({}, (a && a.oh) || {});
+  const box = ot ? oh : c;
+  const v = setTo !== undefined ? setTo : Math.max(0, (Number(box[k]) || 0) + dv);
+  if (ot && !(v > 0)) delete box[k];
+  else box[k] = Math.round(v * 1000) / 1000;
+  setGangAtt(gid, c, oh);
+}
+
+/* ---------- gang form ---------- */
+function sheetGang(id, wk) {
+  const own = isOwner();
+  const ex = id ? gangOf(id) : null;
+  const w0 = wk && wk !== LOOSE ? wk : UI.hw && UI.hw !== LOOSE ? UI.hw : 'sent';
+  const G = ex
+    ? { wk: ex.wk || 'chut', md: ex.md || 'names', pm: ex.pm || 'gang', bs: gangBasisOn(ex, todayISO()), act: ex.act !== false }
+    : { wk: w0, md: 'names', pm: 'gang', bs: 'att', act: true };
+  const sk = gangSkills(ex);
+  const muk = parties().filter((p) => p.k === 'mukadam' || (ex && p.id === ex.pt));
+  const chipRow = (key, opts) => '<div class="chipwrap" data-grp="' + key + '">' + opts.map(([v, l]) => '<button class="chip' + (G[key] === v ? ' on' : '') + '" data-v="' + esc(v) + '">' + l + '</button>').join('') + '</div>';
+  const canWay = own || !ex; // how a gang is counted: the owner, or a supervisor when he starts it
+  const body =
+    '<div class="fld"><label>ગેંગ / ઠેકેદારનું નામ</label><input class="inp" id="g-n" value="' +
+    esc(ex ? ex.n : '') +
+    '" placeholder="દા.ત. મનુભાઈ" autofocus></div>' +
+    '<div class="fld"><label>કામ</label>' +
+    chipRow('wk', workCats().map((x) => [x.k, esc(x.l)])) +
+    (own ? '<div class="row" style="margin-top:6px"><input class="inp grow" id="g-wknew" placeholder="નવું કામ (દા.ત. કલર)"><button class="btn sm" data-act="gang-wk-add">+</button></div>' : '') +
+    '</div>' +
+    (canWay
+      ? '<div class="fld"><label>હાજરી કેવી રીતે</label>' +
+        chipRow('md', [
+          ['names', 'નામથી (દરેક મજૂર A / ½ / P)'],
+          ['count', 'ગણતરીથી (કારીગર / મજૂર / બાઈ)'],
+        ]) +
+        (ex ? '<div class="small mut">બદલશો તો જૂની હાજરી એમની એમ રહેશે.</div>' : '') +
+        '</div>'
+      : '') +
+    (own
+      ? '<div class="fld"><label>હિસાબ કેવી રીતે</label>' +
+        chipRow('bs', [
+          ['att', 'હાજરી પ્રમાણે (હાજરી × ભાવ)'],
+          ['mapa', 'માપ પ્રમાણે ઠેકો (sqft × ભાવ)'],
+        ]) +
+        '<div class="small mut">માપ પ્રમાણે હોય તો પણ હાજરી, ખર્ચી, ઉપાડ નોંધી શકાય; બંને આંકડા સામે દેખાય, બાકીમાં એક જ ગણાય.</div>' +
+        (ex
+          ? '<div class="small mut" style="margin-top:8px">રીત બદલો તો ક્યારથી</div><div class="row" style="margin-top:4px"><button class="chip sm" data-bf="' +
+            gangFirstDay(ex.id) +
+            '">શરૂઆતથી</button><button class="chip sm" data-bf="' +
+            todayISO() +
+            '">આજથી</button><input class="inp grow" id="g-bf" type="date" value="' +
+            todayISO() +
+            '"></div><div class="small mut">શરૂઆતથી = આખો હિસાબ નવી રીતે (દા.ત. ઠેકેદારને ભાવમાં નુકસાન હોય તો આખો હિસાબ હાજરી પ્રમાણે).</div>'
+          : '') +
+        '</div><div class="fld" id="g-pmf"' +
+        (G.md === 'count' || G.bs === 'mapa' ? ' hidden' : '') +
+        '><label>ઉપાડ / હિસાબ કોને</label>' +
+        chipRow('pm', [
+          ['gang', 'ઠેકેદારને (ગેંગનું એક ખાતું)'],
+          ['member', 'દરેક મજૂરને અલગ'],
+        ]) +
+        '</div><div class="fld"><label>ઠેકેદાર (પાર્ટી, optional)</label><div class="row"><select class="inp grow" id="g-pt"><option value="">— કોઈ નહીં —</option>' +
+        muk.map((p) => '<option value="' + p.id + '"' + (ex && ex.pt === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') +
+        '</select></div></div>' +
+        '<div class="fld" id="g-skf"' +
+        (G.md === 'count' ? '' : ' hidden') +
+        '><label>ગણતરી ના પ્રકાર અને ભાવ ₹ / દિવસ</label><div id="g-sk">' +
+        sk
+          .map(
+            (x) =>
+              '<div class="row skrow" data-k="' +
+              esc(x.k) +
+              '"><input class="inp grow" data-skl value="' +
+              esc(x.l) +
+              '"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" value="' +
+              (curRateList(x.rates) || '') +
+              '" placeholder="ભાવ"></div>',
+          )
+          .join('') +
+        '</div><button class="btn sm" data-act="gang-sk-add">+ પ્રકાર</button>' +
+        (ex ? '<div class="small mut" style="margin-top:8px">ભાવ બદલો તો ક્યારથી</div><input class="inp" id="g-rf" type="date" value="' + todayISO() + '">' : '') +
+        '</div>'
+      : '') +
+    (ex
+      ? '<div class="tog"><span>ગેંગ ચાલુ છે</span><button class="sw' + (G.act ? ' on' : '') + '" id="g-act" data-on="' + (G.act ? 1 : 0) + '" aria-label="ચાલુ"></button></div>'
+      : '') +
+    '<div class="err" id="g-err"></div>';
+  openSheet(
+    ex ? 'ગેંગ બદલો' : 'નવી ગેંગ',
+    body,
+    '<button class="btn pri grow" data-act="gang-save" data-g="' + (id || '') + '">Save</button>' + (ex && own ? '<button class="btn danger" data-act="gang-del" data-g="' + id + '">Delete</button>' : ''),
+    {
+      onMount(ov) {
+        ov.G = G;
+        ov.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-grp] [data-v]');
+          if (b) {
+            const key = b.closest('[data-grp]').dataset.grp;
+            G[key] = b.dataset.v;
+            $$('[data-grp="' + key + '"] .chip', ov).forEach((x) => x.classList.toggle('on', x === b));
+            const f = $('#g-skf', ov);
+            if (key === 'md' && f) f.hidden = G.md !== 'count';
+            const pf = $('#g-pmf', ov); // heads without names, or a contract by measurement: always paid to the contractor
+            if (pf) pf.hidden = G.md === 'count' || G.bs === 'mapa';
+          }
+          const bf = e.target.closest('[data-bf]');
+          if (bf) $('#g-bf', ov).value = bf.dataset.bf;
+          const sw = e.target.closest('#g-act');
+          if (sw) {
+            const on = sw.dataset.on === '1' ? 0 : 1;
+            sw.dataset.on = on;
+            sw.classList.toggle('on', !!on);
+          }
+        });
+      },
+    },
+  );
+}
+/** The first day anything was written for a gang (its own records and its members'), or 2000-01-01. */
+function gangFirstDay(gid) {
+  const mem = new Set(gangMembers(gid).map((l) => l.id));
+  let f = '';
+  for (const r of S.rec.values()) {
+    if (r.x || !r.d || !(r.g === gid || (r.l && mem.has(r.l)))) continue;
+    if (!f || r.d < f) f = r.d;
+  }
+  return f || '2000-01-01';
+}
+function curRateList(rates) {
+  return rateOnList(rates, todayISO());
+}
+function saveGang(id) {
+  const ov = topSheet();
+  const G = ov.G;
+  const err = $('#g-err', ov);
+  const n = $('#g-n', ov).value.trim();
+  if (!n) return void (err.textContent = 'નામ લખો');
+  const ex = id ? gangOf(id) : null;
+  const sid = ex ? ex.s : UI.site || (sites()[0] || {}).id;
+  if (!sid) return void (err.textContent = 'પહેલા site પસંદ કરો');
+  const dup = sameName(gangsForSite(sid), n, id);
+  if (dup && ov.dataset.dupOk !== n) {
+    ov.dataset.dupOk = n;
+    err.textContent = '"' + dup.n + '" નામની ગેંગ આ site પર પહેલેથી છે. છતાં બનાવવી હોય તો ફરી Save દબાવો.';
+    return;
+  }
+  const r = Object.assign({}, ex || { id: newId('g'), t: 'gang', s: sid, act: true }, { n, wk: G.wk });
+  if (isOwner() || !ex) r.md = G.md;
+  if (isOwner()) {
+    r.pm = G.bs === 'mapa' || r.md === 'count' ? 'gang' : G.pm; // a contract by measurement, or heads without names: paid to the contractor
+    let bf = ex ? ($('#g-bf', ov) || {}).value || todayISO() : '2000-01-01';
+    if (bf <= gangFirstDay(ex ? ex.id : '')) bf = '2000-01-01'; // from its first day = the whole account
+    let bsl = ((ex && ex.bsl) || []).slice();
+    if (!bsl.length) bsl = [{ f: '2000-01-01', b: 'att' }];
+    // from that day on, this way only (later changes are replaced); days before keep the way they were settled
+    if (gangBasisOn({ bsl }, bf) !== G.bs || bsl.some((x) => x.f > bf && (x.b === 'mapa' ? 'mapa' : 'att') !== G.bs)) {
+      bsl = bsl.filter((x) => x.f < bf);
+      bsl.push({ f: bf, b: G.bs });
+      bsl.sort((a, b) => (a.f < b.f ? -1 : 1));
+    }
+    r.bsl = bsl;
+    const pt = $('#g-pt', ov);
+    r.pt = pt ? pt.value : r.pt || '';
+    const rf = ($('#g-rf', ov) || {}).value || todayISO();
+    const old = new Map(gangSkills(ex).map((x) => [x.k, x]));
+    const sk = [];
+    let i = 0;
+    for (const row of $$('.skrow', ov)) {
+      const l = $('[data-skl]', row).value.trim();
+      const rv = evalAmt($('[data-skr]', row).value || '0');
+      if (!l) continue;
+      if (!(rv >= 0)) return void (err.textContent = l + ' નો ભાવ ખોટો છે');
+      let k = row.dataset.k;
+      if (!k) k = 's' + Date.now().toString(36).slice(-4) + i++;
+      const prev = old.get(k);
+      let rates = prev && prev.rates && prev.rates.length ? prev.rates.slice() : [];
+      if (!rates.length) rates = [{ f: '2000-01-01', r: rv }];
+      else if (rateOnList(rates, rf) !== rv) {
+        rates = rates.filter((x) => x.f !== rf);
+        rates.push({ f: rf, r: rv });
+        rates.sort((a, b) => (a.f < b.f ? -1 : 1));
+      }
+      sk.push({ k, l, rates });
+    }
+    r.sk = sk;
+  } else if (!ex) {
+    r.pm = 'gang';
+    r.bsl = [{ f: '2000-01-01', b: 'att' }];
+    r.sk = gangSkills(null).map((x) => ({ k: x.k, l: x.l, rates: [{ f: '2000-01-01', r: 0 }] }));
+  }
+  const sw = $('#g-act', ov);
+  if (sw) r.act = sw.dataset.on === '1';
+  putLocal(r, { silent: true });
+  closeSheet();
+  UI.hw = r.wk || 'chut';
+  UI.hg = r.id;
+  render();
+  toast(ex ? 'ગેંગ update' : 'ગેંગ બની: ' + n);
+}
+/** A kind of work of the owner's own, kept in settings (the same list on every phone). */
+function addWorkKind(ov) {
+  const i = $('#g-wknew', ov);
+  const l = i.value.trim();
+  if (!l) return;
+  const st = Object.assign({}, settings());
+  const wk = (st.wk || []).slice();
+  if (workCats().some((x) => x.l === l)) return void toast('આ કામ પહેલેથી છે');
+  const k = 'w_' + Date.now().toString(36);
+  wk.push({ k, l });
+  st.wk = wk;
+  putLocal(st, { silent: true });
+  ov.G.wk = k;
+  const grp = $('[data-grp="wk"]', ov);
+  grp.insertAdjacentHTML('beforeend', '<button class="chip" data-v="' + k + '">' + esc(l) + '</button>');
+  $$('.chip', grp).forEach((x) => x.classList.toggle('on', x.dataset.v === k));
+  i.value = '';
+}
+function delGang(id, btn) {
+  const g = gangOf(id);
+  if (!g) return;
+  const n = usedBy(id) + gangMembers(id).length;
+  if (n) {
+    $('#g-err', topSheet()).textContent = 'આ ગેંગમાં ' + gangMembers(id).length + ' મજૂર અને ' + usedBy(id) + ' entry છે — Delete ને બદલે "ગેંગ ચાલુ છે" બંધ કરો; હિસાબ સચવાઈ રહેશે.';
+    return;
+  }
+  if (!btn.dataset.sure) {
+    btn.dataset.sure = '1';
+    btn.textContent = 'ચોક્કસ delete?';
+    return;
+  }
+  putLocal(Object.assign({}, g, { x: true }), { silent: true });
+  closeAllSheets();
+  UI.hg = '';
+  render();
+  toast('ગેંગ delete');
 }
 
 /* ---------- views: kharch ---------- */
@@ -1890,7 +2747,7 @@ function txRows() {
     if (UI.f.type && r.t !== UI.f.type) continue;
     if (UI.f.unv && !needsCheck(r)) continue;
     if (q) {
-      const hay = [r.n, nameOf(r.pt), nameOf(r.l), catLabel(r.c), TYPES[r.t].l, String(r.a), nameOf(r.p), matLabel(r), r.veh, r.ch, r.roy].join(' ').toLowerCase();
+      const hay = [r.n, nameOf(r.pt), nameOf(r.l), nameOf(r.g), catLabel(r.c), TYPES[r.t].l, String(r.a), nameOf(r.p), matLabel(r), r.veh, r.ch, r.roy].join(' ').toLowerCase();
       if (!hay.includes(q)) continue;
     }
     out.push(r);
@@ -1906,21 +2763,22 @@ function txLine(r, chMap) {
   const amt =
     r.t === 'xfer'
       ? money(r.a)
-      : r.t === 'bill'
+      : r.t === 'bill' || r.t === 'mapa'
         ? r.a
           ? money(r.a)
           : 'રકમ બાકી'
         : r.t === 'cnt'
           ? 'ગણી ' + money(r.a)
           : money(r.a * T.sign, true);
-  const who = r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
+  const who = r.g && nameOf(r.g) ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
   const bits = [];
   const mat = r.t === 'bill' && isMatRec(r);
   if (mat) bits.push(...matBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
   if (r.n) bits.push(esc(r.n));
-  if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
+  if (r.t === 'mapa') bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + ' × ₹' + num(r.rt) + '</b>');
+  else if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
   if (who) bits.push(esc(who));
   if (isOwner() && r.by && r.by !== myUid() && userName(r.by)) bits.push('✍ ' + esc(userName(r.by)));
   if (!UI.site && r.s) bits.push(esc(siteOf(r.s) ? siteOf(r.s).code || siteOf(r.s).n : ''));
@@ -1930,6 +2788,7 @@ function txLine(r, chMap) {
   if (mem && memberBlock(r) === 'not_yours') marks.push('<span class="tag neu">Owner</span>');
   if (r.t === 'xfer' && (inPool || (isOwner() && r.ak))) marks.push(r.ak ? '<span class="tag inc">મળ્યા ✔</span>' : '<span class="tag upad">⏳ સ્વીકાર બાકી</span>');
   if (mem && isLockedDay(r.s, r.d)) marks.push('<span class="tag neu">🔒</span>');
+  if (r.t === 'mapa' && !earnCounts(r)) marks.push('<span class="tag neu">ફક્ત સરખામણી</span>'); // that day the gang is paid by hajri
   const flags = mat ? matFlags(r, chMap) : [];
   const pm =
     r.t === 'xfer'
@@ -1943,7 +2802,7 @@ function txLine(r, chMap) {
           '</span>'
         : isMember()
           ? ''
-          : '<span class="tag neu">' + (r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
+          : '<span class="tag neu">' + (r.t === 'mapa' ? 'ઠેકાની કમાણી (ઉધાર)' : r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
   const rj =
     (r.rj ? '<div class="t2 exp" style="font-weight:700">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[r.rj] || r.rj) + '</div>' : '') +
     (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '');
@@ -1964,16 +2823,78 @@ function txLine(r, chMap) {
     '</div>' +
     rj +
     '</div><div class="amt num ' +
-    (r.t === 'bill' ? 'mut' : T.sign < 0 ? T.cls : T.sign > 0 ? T.cls : 'neu') +
+    (r.t === 'bill' || r.t === 'mapa' ? 'mut' : T.sign < 0 ? T.cls : T.sign > 0 ? T.cls : 'neu') +
     '">' +
     amt +
     '</div></button>'
   );
 }
+/** ખર્ચ tab: the first row of tabs (by type) and what each one holds. */
+const KTABS = [
+  ['', 'બધું', null],
+  ['exp', 'ખર્ચ', ['exp']],
+  ['mat', 'માલ', ['bill']],
+  ['lab', 'મજૂરી', ['upad', 'settle', 'mapa']],
+  ['pay', 'ચૂકવણી', ['pay']],
+  ['inc', 'આવક', ['inc']],
+  ['loan', 'ઉછીના', ['lin', 'lrep', 'lout', 'lrec']],
+  ['oth', 'બીજું', ['xfer', 'open', 'cnt']],
+];
+/** The second row of tabs: category of an expense, item of material, gang of labour money, party of a payment. */
+function kharchSub(kt, r) {
+  switch (kt) {
+    case 'exp':
+      return [r.c || 'oth', catLabel(r.c) || 'અન્ય'];
+    case 'mat':
+      return [r.it || '_', matLabel(r) || 'બીજો માલ'];
+    case 'lab': {
+      const g = crewGang(r);
+      return g ? [g.id, g.n] : ['_l', 'એકલા મજૂર'];
+    }
+    case 'pay':
+    case 'inc':
+    case 'loan':
+      return [r.pt || '_', nameOf(r.pt) || '—'];
+    case 'oth':
+      return [r.t, TYPES[r.t].l];
+  }
+  return ['', ''];
+}
 function viewKharch() {
   if (!sites().length) return needSite();
-  const rows = txRows();
   const mem = isMember();
+  UI.f.type = '';
+  const all = txRows();
+  const mt = mem ? memberTypes() : null;
+  const tabs = KTABS.filter(([k, , ts]) => !ts || !mem || ts.some((t) => mt.includes(t) || (t === 'xfer' && myPool())));
+  if (!tabs.some((t) => t[0] === UI.kt)) UI.kt = '';
+  const tdef = tabs.find((t) => t[0] === UI.kt);
+  const inTab = tdef[2] ? all.filter((r) => tdef[2].includes(r.t)) : all;
+  const subs = new Map();
+  if (UI.kt)
+    for (const r of inTab) {
+      const [k, l] = kharchSub(UI.kt, r);
+      const x = subs.get(k) || { k, l, n: 0 };
+      x.n++;
+      subs.set(k, x);
+    }
+  if (UI.kc && !subs.has(UI.kc)) UI.kc = '';
+  const rows = UI.kc ? inTab.filter((r) => kharchSub(UI.kt, r)[0] === UI.kc) : inTab;
+  const tabCount = (ts) => (ts ? all.filter((r) => ts.includes(r.t)).length : all.length);
+  const tabsHtml =
+    '<div class="chips tabs1">' +
+    tabs.map(([k, l, ts]) => '<button class="chip' + (UI.kt === k ? ' on' : '') + '" data-act="kt" data-k="' + k + '">' + l + ' <span class="cnt">' + tabCount(ts) + '</span></button>').join('') +
+    '</div>' +
+    (subs.size > 1
+      ? '<div class="chips tabs2"><button class="chip' +
+        (!UI.kc ? ' on' : '') +
+        '" data-act="kc" data-k="">બધા</button>' +
+        [...subs.values()]
+          .sort((a, b) => b.n - a.n)
+          .map((x) => '<button class="chip' + (UI.kc === x.k ? ' on' : '') + '" data-act="kc" data-k="' + esc(x.k) + '">' + esc(x.l) + ' <span class="cnt">' + x.n + '</span></button>')
+          .join('') +
+        '</div>'
+      : '');
   // Same meaning as the report: income is only "આવક"; money borrowed or repaid is not income or expense, so it gets
   // its own tile (a ₹50,000 loan once showed as ₹50,000 more "આવક" here than in the report).
   let inc = 0,
@@ -2001,12 +2922,7 @@ function viewKharch() {
   ]
     .map((c) => '<button class="chip' + (rc === c[0] ? ' on' : '') + '" data-act="range" data-r="' + c[0] + '">' + c[1] + '</button>')
     .join('') + (unv ? '<button class="chip' + (UI.f.unv ? ' on' : ' warnchip') + '" data-act="unv">ચકાસવાની ' + unv + '</button>' : '');
-  const typeSel =
-    '<select class="inp" id="ftype" data-act="ftype" style="min-height:44px;max-width:170px"><option value="">બધા પ્રકાર</option>' +
-    (isMember() ? memberTypes() : Object.keys(TYPES))
-      .map((k) => '<option value="' + k + '"' + (UI.f.type === k ? ' selected' : '') + '>' + TYPES[k].l + '</option>')
-      .join('') +
-    '</select>';
+  const typeSel = '';
   const dayTot = new Map();
   for (const x of rows) {
     const T = TYPES[x.t];
@@ -2040,6 +2956,7 @@ function viewKharch() {
   });
   return (
     (mem ? myPoolCard() : '') +
+    tabsHtml +
     '<div class="chips">' +
     chips +
     (rc === 'month' ? '<button class="chip" data-act="rym" data-n="-1">‹</button><button class="chip" data-act="rym" data-n="1">›</button>' : '') +
@@ -2085,7 +3002,22 @@ function viewParty() {
   if (!sites().length) return needSite();
   if (UI.party) return viewLedger(UI.party);
   const q = (UI.f.pq || '').toLowerCase();
-  const ps = parties().filter((p) => !q || p.n.toLowerCase().includes(q));
+  // tabs by kind: suppliers, contractors, clients, lenders
+  const kinds = PKINDS.filter((k) => parties().some((p) => p.k === k[0]));
+  if (UI.pk && !kinds.some((k) => k[0] === UI.pk)) UI.pk = '';
+  const ps = parties().filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
+  const tabs =
+    kinds.length > 1
+      ? '<div class="chips tabs1"><button class="chip' +
+        (!UI.pk ? ' on' : '') +
+        '" data-act="pk" data-k="">બધી <span class="cnt">' +
+        parties().length +
+        '</span></button>' +
+        kinds
+          .map((k) => '<button class="chip' + (UI.pk === k[0] ? ' on' : '') + '" data-act="pk" data-k="' + k[0] + '">' + esc(k[1].split(' /')[0]) + ' <span class="cnt">' + parties().filter((p) => p.k === k[0]).length + '</span></button>')
+          .join('') +
+        '</div>'
+      : '';
   const rows = ps
     .map((p) => {
       const b = partyBalText(p);
@@ -2111,6 +3043,7 @@ function viewParty() {
   }
   const ls = loansSummary();
   return (
+    tabs +
     '<div class="kpis"><div class="kpi"><div class="l">પાર્ટીને આપવાના બાકી</div><div class="v num exp">' +
     money(owe) +
     '</div></div><div class="kpi"><div class="l">ઉછીના આપવાના</div><div class="v num lin">' +
@@ -2123,7 +3056,7 @@ function viewParty() {
     '" data-act="pq"></div>' +
     (ps.length
       ? '<div class="list">' + rows + '</div>'
-      : '<div class="card"><div class="empty"><b>હજી કોઈ પાર્ટી નથી</b><div>દુકાન, મુકાદમ, ક્લાયન્ટ કે ઉછીના આપનાર — બધા અહીં. દરેકનું ખાતું આપમેળે બનશે.</div><button class="btn pri" data-act="party-new">+ પાર્ટી ઉમેરો</button></div></div>')
+      : '<div class="card"><div class="empty"><b>હજી કોઈ પાર્ટી નથી</b><div>દુકાન, મુકાદમ, ક્લાયન્ટ કે ઉછીના આપનાર — બધા અહીં. દરેકનું ખાતું આપમેળે બનશે.</div><button class="btn pri" data-act="party-new" data-k="' + (UI.pk || 'vendor') + '">+ પાર્ટી ઉમેરો</button></div></div>')
   );
 }
 function viewLedger(pid) {
@@ -2250,11 +3183,43 @@ function viewReport() {
       poolRows += '<tr><td class="mut">(' + esc(p) + ')</td><td></td><td class="r num">' + money(v) + '</td></tr>';
     }
   }
-  const labs = labsAll().filter((l) => l.act !== false || labStats(l.id).baki !== 0);
+  // labour: each gang as one line (its earnings follow its own basis), then labourers in no gang
+  const inSite = (x) => !sid || !x.s || x.s === sid;
+  const gangs = gangsAll().filter((g) => inSite(g));
+  const labs = labsAll().filter((l) => inSite(l) && (!l.g || !gangOf(l.g)) && (l.act !== false || labStats(l.id).baki !== 0));
   let labRows = '',
     tBaki = 0,
     tE = 0,
     tP = 0;
+  const labLine = (name, sub, m, a) =>
+    '<tr><td>' +
+    name +
+    (sub ? '<div class="small mut">' + sub + '</div>' : '') +
+    '</td><td class="r num">' +
+    num(m.days) +
+    '</td><td class="r num">' +
+    money(m.earned) +
+    '</td><td class="r num upad">' +
+    money(m.paid) +
+    '</td><td class="r num ' +
+    (a.baki >= 0 ? 'inc' : 'exp') +
+    '" style="font-weight:700">' +
+    money(a.baki) +
+    '</td></tr>';
+  for (const g of gangs) {
+    const m = gangStats(g.id, { ym });
+    const a = gangStats(g.id);
+    tBaki += a.baki;
+    tE += m.earned;
+    tP += m.paid;
+    if (!m.days && !m.paid && !a.baki && !m.byMapa) continue;
+    labRows += labLine(
+      esc(g.n),
+      esc(wkLabel(g.wk)) + ' · ' + (a.basis === 'mapa' ? 'માપ પ્રમાણે (હાજરીથી ' + money(m.byAtt) + ')' : 'હાજરી પ્રમાણે' + (m.byMapa ? ' (માપથી ' + money(m.byMapa) + ')' : '')),
+      m,
+      a,
+    );
+  }
   for (const l of labs) {
     const m = labStats(l.id, ym);
     const a = labStats(l.id);
@@ -2262,20 +3227,7 @@ function viewReport() {
     tE += m.earned;
     tP += m.paid;
     if (!m.days && !m.paid && !a.baki) continue;
-    labRows +=
-      '<tr><td>' +
-      esc(l.n) +
-      '</td><td class="r num">' +
-      num(m.days) +
-      '</td><td class="r num">' +
-      money(m.earned) +
-      '</td><td class="r num upad">' +
-      money(m.paid) +
-      '</td><td class="r num ' +
-      (a.baki >= 0 ? 'inc' : 'exp') +
-      '" style="font-weight:700">' +
-      money(a.baki) +
-      '</td></tr>';
+    labRows += labLine(esc(l.n), '', m, a);
   }
   const ls = loansSummary();
   const cl = clientSummary('');
@@ -2326,11 +3278,18 @@ function viewReport() {
       );
     })
     .join('');
-  return (
-    '<div class="datebar"><button class="nav" data-act="rym" data-n="-1">‹</button><div class="d">' +
-    fmtYM(ym) +
-    (sid ? ' · ' + esc(curSite().n) : ' · બધી sites') +
-    '</div><button class="nav" data-act="rym" data-n="1">›</button></div>' +
+  const RS = [
+    ['', 'સારાંશ'],
+    ['cash', 'પૈસા / રોજમેળ'],
+    ['lab', 'મજૂરી'],
+    ['mat', 'માલ'],
+    ['party', 'પાર્ટી'],
+    ['ra', 'RA / TDS'],
+  ];
+  if (!RS.some((x) => x[0] === UI.rs)) UI.rs = '';
+  const tabs = '<div class="chips tabs1">' + RS.map(([k, l]) => '<button class="chip' + (UI.rs === k ? ' on' : '') + '" data-act="rs" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
+  const part = {
+    '': () =>
     '<div class="card"><h2>આ મહિનો</h2><div class="kpis"><div class="kpi"><div class="l">આવક</div><div class="v num inc">' +
     money(sm.inc) +
     '</div></div><div class="kpi"><div class="l">રોકડ ખર્ચ (ઉપાડ સહિત)</div><div class="v num exp">' +
@@ -2366,13 +3325,28 @@ function viewReport() {
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
     '</div></div>' +
+    (isOwner()
+      ? '<div class="card"><h2>Export / Backup</h2><div class="chipwrap"><button class="btn" data-act="export-xlsx">⬇ Excel (બધું)</button><button class="btn" data-act="export-json">⬇ JSON backup</button><button class="btn" data-act="import-json">⬆ JSON import</button></div><div class="note">રોજ સાંજે JSON backup લઈ Google Drive માં મૂકો — cloud sync હોય તોય. Excel export માં Transactions, Material, Attendance, Labour, Gangs, Parties, Pools sheets છે.</div></div>'
+      : ''),
+    cash: () =>
     '<div class="card"><h2>પૈસા ક્યાં છે (બધી sites, કોના · ક્યાં)</h2><div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>કોના</th><th>ક્યાં</th><th class="r">Balance</th></tr></thead><tbody>' +
     poolRows +
     '<tr><td colspan="2" style="font-weight:700">કુલ</td><td class="r num" style="font-weight:700">' +
     money(total) +
-    '</td></tr></tbody></table></div><div class="note">Opening balance નાખવા: + → Opening balance. Transfer = Darvin → Ankur કે cash → bank.</div></div>' +
-    supervisorCard() +
-    matRegisterCard(sid, ym) +
+    '</td></tr></tbody></table></div><div class="note">Opening balance નાખવા: + → Opening balance. Transfer = તમે → supervisor ને રોકડા, કે cash → bank.</div></div>' +
+      (isOwner() ? supervisorCard() : '') +
+    '<div class="card"><h2>રોજમેળ (cash book)</h2><select class="inp" data-act="rpool" style="margin-bottom:8px">' +
+    poolKeys.map((k) => '<option value="' + k[0] + '"' + (k[0] === UI.rpool ? ' selected' : '') + '>' + esc(k[1]) + '</option>').join('') +
+    '</select>' +
+    (cb.length
+      ? '<div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>તારીખ</th><th>વિગત</th><th class="r">રકમ</th><th class="r">Balance</th></tr></thead><tbody><tr><td></td><td class="mut">Opening</td><td></td><td class="r num">' +
+        money(open) +
+        '</td></tr>' +
+        cbRows +
+        '</tbody></table></div>'
+      : '<div class="note">આ મહિને આ ખાતામાં entry નથી.</div>') +
+    '</div>',
+    lab: () =>
     '<div class="card"><h2>મજૂર હિસાબ — ' +
     fmtYM(ym) +
     ' (બાકી = કુલ)</h2>' +
@@ -2387,19 +3361,76 @@ function viewReport() {
         money(tBaki) +
         '</td></tr></tbody></table></div>'
       : '<div class="note">આ મહિને હાજરી નથી.</div>') +
-    '</div>' +
-    '<div class="card"><h2>રોજમેળ (cash book)</h2><select class="inp" data-act="rpool" style="margin-bottom:8px">' +
-    poolKeys.map((k) => '<option value="' + k[0] + '"' + (k[0] === UI.rpool ? ' selected' : '') + '>' + esc(k[1]) + '</option>').join('') +
-    '</select>' +
-    (cb.length
-      ? '<div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>તારીખ</th><th>વિગત</th><th class="r">રકમ</th><th class="r">Balance</th></tr></thead><tbody><tr><td></td><td class="mut">Opening</td><td></td><td class="r num">' +
-        money(open) +
-        '</td></tr>' +
-        cbRows +
-        '</tbody></table></div>'
-      : '<div class="note">આ મહિને આ ખાતામાં entry નથી.</div>') +
-    '</div>' +
-    '<div class="card"><h2>Export / Backup</h2><div class="chipwrap"><button class="btn" data-act="export-xlsx">⬇ Excel (બધું)</button><button class="btn" data-act="export-json">⬇ JSON backup</button><button class="btn" data-act="import-json">⬆ JSON import</button></div><div class="note">રોજ સાંજે JSON backup લઈ Google Drive માં મૂકો — cloud sync હોય તોય. Excel export માં Transactions, Material, Attendance, Labour, Parties, Pools sheets છે.</div></div>'
+    '</div>',
+    mat: () => matRegisterCard(sid, ym),
+    party: () => partyDuesCard(sid),
+    ra: () => raCard(),
+  };
+  return (
+    '<div class="datebar"><button class="nav" data-act="rym" data-n="-1">‹</button><div class="d">' +
+    fmtYM(ym) +
+    (sid ? ' · ' + esc(curSite().n) : ' · બધી sites') +
+    '</div><button class="nav" data-act="rym" data-n="1">›</button></div>' +
+    tabs +
+    part[UI.rs]()
+  );
+}
+
+/** Who is owed what: suppliers and contractors (bills − payments), with the ones owed most first. */
+function partyDuesCard(sid) {
+  const rows = parties()
+    .filter((p) => p.k === 'vendor' || p.k === 'mukadam')
+    .map((p) => ({ p, b: partyBal(p.id) }))
+    .filter((x) => x.b.n)
+    .sort((a, b) => b.b.owe - a.b.owe);
+  let t = 0;
+  const body = rows
+    .map((x) => {
+      t += Math.max(0, x.b.owe);
+      return (
+        '<tr><td>' +
+        esc(x.p.n) +
+        '</td><td class="r num">' +
+        money(x.b.bill) +
+        '</td><td class="r num upad">' +
+        money(x.b.pay) +
+        '</td><td class="r num ' +
+        (x.b.owe > 0 ? 'exp' : 'inc') +
+        '" style="font-weight:700">' +
+        money(x.b.owe) +
+        '</td></tr>'
+      );
+    })
+    .join('');
+  return (
+    '<div class="card"><h2>પાર્ટી બાકી (બધી sites)</h2>' +
+    (rows.length
+      ? '<div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>પાર્ટી</th><th class="r">બિલ</th><th class="r">ચૂકવ્યા</th><th class="r">બાકી</th></tr></thead><tbody>' +
+        body +
+        '<tr><td style="font-weight:700">કુલ આપવાના</td><td></td><td></td><td class="r num exp" style="font-weight:700">' +
+        money(t) +
+        '</td></tr></tbody></table></div><div class="note">દરેક પાર્ટીનું પૂરું ખાતું: પાર્ટી tab → નામ.</div>'
+      : '<div class="note">હજી કોઈ પાર્ટીનું બિલ કે ચૂકવણી નથી.</div>') +
+    '</div>'
+  );
+}
+/** Client bills: gross, deductions, received, retention still with the client; TDS of this financial year. */
+function raCard() {
+  const fy = fyOf(todayISO());
+  const all = clientSummary('');
+  const yr = clientSummary('', fy);
+  return (
+    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention / SD client પાસે બાકી</div><div class="v num upad">' +
+    money(all.retDue || 0) +
+    '</div></div><div class="kpi"><div class="l">TDS (FY ' +
+    fy +
+    ')</div><div class="v num">' +
+    money(yr.ded.tds || 0) +
+    '</div></div><div class="kpi"><div class="l">GST-TDS (FY ' +
+    fy +
+    ')</div><div class="v num">' +
+    money(yr.ded.gst || 0) +
+    '</div></div></div><div class="note">દરેક client નો હિસાબ: પાર્ટી tab → ક્લાયન્ટ. TDS નો મેળ Form 26AS સાથે CA પાસે કરાવો.</div></div>'
   );
 }
 
@@ -2615,30 +3646,27 @@ function saveSite(id) {
   toast('Site save થઈ');
 }
 function ensureDefaults() {
-  if (!payers().length) {
-    putLocal({ id: 'darvin', t: 'payer', n: 'Darvin', o: 1 }, { silent: true, u: 1 });
-    putLocal({ id: 'ankur', t: 'payer', n: 'Ankur', o: 2 }, { silent: true, u: 1 });
-  }
+  if (!payers().length) putLocal({ id: 'darvin', t: 'payer', n: 'Darvin', o: 1 }, { silent: true, u: 1 }); // the owner's own pool; every other user gets his own when he is added
   if (!S.rec.get('settings')) putLocal({ id: 'settings', t: 'set', div: 2.5, cats: [] }, { silent: true, u: 1 });
 }
 
 /* labourer */
-function sheetLab(id) {
-  const l = id ? S.rec.get(id) : { n: '', k: 'L', s: UI.site, rates: [], ph: '', act: true };
+function sheetLab(id, gid) {
+  const g0 = gid ? gangOf(gid) : null;
+  const l = id ? S.rec.get(id) : { n: '', k: 'L', s: g0 ? g0.s : UI.site, g: g0 ? g0.id : '', rates: [], ph: '', act: true };
   const isNew = !id;
   const mem = isMember();
   const rate = isNew ? '' : curRate(l);
+  const gs = gangsForSite(l.s || UI.site).filter((g) => g.md !== 'count' && (g.act !== false || g.id === l.g));
   const body =
     '<div class="fld"><label>નામ</label><input class="inp" id="l-n" value="' +
     esc(l.n) +
     '" placeholder="દા.ત. Vinod Meena" autofocus></div>' +
-    (mem && !isNew
-      ? ''
-      : '<div class="fld"><label>પ્રકાર</label><div class="chipwrap"><button class="chip' +
-        (l.k !== 'G' ? ' on' : '') +
-        '" data-k="L">મજૂર (A / ½ / P)</button><button class="chip' +
-        (l.k === 'G' ? ' on' : '') +
-        '" data-k="G">ગેંગ / મુકાદમ (head-count)</button></div></div>') +
+    // which gang he works in (a head-count gang has no names; a labourer of no gang is listed on his own)
+    '<div class="fld"><label>ગેંગ</label><select class="inp" id="l-g"><option value="">— કોઈ ગેંગ નહીં (એકલો) —</option>' +
+    gs.map((g) => '<option value="' + g.id + '"' + (l.g === g.id ? ' selected' : '') + '>' + esc(g.n) + ' · ' + esc(wkLabel(g.wk)) + '</option>').join('') +
+    '</select></div>' +
+    (l.k === 'G' ? '<div class="note">આ જૂનો "head-count" મજૂર છે. નવી ગેંગ માટે હાજરી → + ગેંગ → ગણતરીથી વાપરો.</div>' : '') +
     (mem
       ? '<div class="note">Bhav owner નક્કી કરશે.</div>'
       : '<div class="fld"><label>' +
@@ -2712,14 +3740,29 @@ function saveLab(id) {
   }
   const mem = isMember();
   const cur = id ? S.rec.get(id) : null;
-  const k = ($('[data-k].on', ov) || { dataset: { k: cur ? cur.k : 'L' } }).dataset.k;
+  const k = cur ? cur.k || 'L' : 'L'; // new labourers are by name; a gang counted by heads is a gang now
   const rv = mem ? 0 : evalAmt($('#l-r', ov).value);
+  const gsel = $('#l-g', ov);
+  const gid = gsel ? gsel.value : cur ? cur.g || '' : '';
+  const gg = gid ? gangOf(gid) : null;
+  if (cur && (cur.g || '') !== gid && ov.dataset.gOk !== gid) {
+    let used = false;
+    for (const x of S.rec.values()) if (!x.x && x.l === cur.id && (x.t === 'att' || x.t === 'upad' || x.t === 'settle')) used = true;
+    if (used) {
+      ov.dataset.gOk = gid; // a second tap on Save goes through
+      $('#l-err', ov).textContent =
+        'ગેંગ બદલશો તો આ મજૂરની જૂની હાજરી અને ઉપાડ પણ નવી ગેંગના હિસાબમાં જશે — ભૂલ સુધારતા હો તો બરાબર. મજૂર ખરેખર બીજા ઠેકેદાર પાસે ગયો હોય તો આને બંધ કરી નવો મજૂર ઉમેરો. છતાં બદલવું હોય તો ફરી Save દબાવો.';
+      return;
+    }
+  }
   const r = Object.assign({}, cur || { id: newId('l'), t: 'lab', rates: [] }, {
     n,
     k,
-    s: mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
+    s: gg ? gg.s : mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
     ph: $('#l-ph', ov).value.trim(),
   });
+  if (gid) r.g = gid;
+  else delete r.g;
   r.rates = (r.rates || []).slice();
   if (mem) {
     if (!id) r.act = true;
@@ -2763,6 +3806,31 @@ function sheetLabDetail(id) {
   const ym = UI.grid ? UI.ym : UI.date.slice(0, 7);
   const m = labStats(id, ym);
   const a = labStats(id);
+  const g = l.g ? gangOf(l.g) : null;
+  if (g && g.pm !== 'member') {
+    // his money goes to the contractor, in the gang's one account: here only his hajri, to check
+    const ov = openSheet(
+      l.n,
+      '<div class="kpis"><div class="kpi"><div class="l">' +
+        fmtYM(ym) +
+        ' હાજરી</div><div class="v num">' +
+        num(m.days) +
+        '</div></div><div class="kpi"><div class="l">એની હાજરીની રકમ</div><div class="v num">' +
+        money(m.earned) +
+        '</div></div></div><div class="note">' +
+        esc(l.n) +
+        ' "' +
+        esc(g.n) +
+        '" ગેંગમાં છે — એના પૈસા ઠેકેદારને, ગેંગના એક ખાતામાં ગણાય. ઉપાડ / હિસાબ ગેંગના પાના પરથી. bhav: ₹' +
+        NF.format(curRate(l)) +
+        ' / દિવસ</div><div class="chipwrap"><button class="chip" data-act="lab-edit" data-l="' +
+        id +
+        '">Edit / bhav</button></div>',
+      '',
+    );
+    ov.kind = 'labdetail';
+    return;
+  }
   const prev = a.baki - m.baki;
   const lim = upadLimit(id);
   const rows = [];
@@ -2850,6 +3918,8 @@ function sheetTx(init, editId) {
       c: '',
       pt: '',
       l: '',
+      g: '',
+      rt: '',
       n: '',
       s: UI.site || (fs[0] || {}).id || '',
       p2: (ps[1] || ps[0] || {}).id || '',
@@ -2886,11 +3956,13 @@ function sheetTx(init, editId) {
           c: ex.c || '',
           pt: ex.pt || '',
           l: ex.l || '',
+          g: ex.g || '',
+          rt: ex.rt != null ? String(ex.rt) : '',
           n: ex.n || '',
           s: ex.s || '',
           p2: ex.p2 || '',
           m2: ex.m2 || 'cash',
-          q: ex.br ? '' : ex.q || '',
+          q: ex.br ? '' : ex.q != null && ex.q !== '' ? String(ex.q) : '',
           qu: ex.br ? '' : ex.qu || '',
           it: ex.it || '',
           q2: ex.q2 && !(ex.qu2 === 'kg' && ex.q2 === ex.wn) ? ex.q2 : '',
@@ -2940,8 +4012,10 @@ function sheetTx(init, editId) {
         o.D = D;
         renderTxBody(o);
         o.addEventListener('input', (e) => {
-          if ((o.D.t !== 'bill' && o.D.t !== 'inc') || !e.target.closest('#txb')) return;
+          if ((o.D.t !== 'bill' && o.D.t !== 'inc' && o.D.t !== 'mapa') || !e.target.closest('#txb')) return;
           readTxForm(o);
+          const mc = $('#mp-calc', o);
+          if (mc) mc.innerHTML = mapaCalc(o.D);
           const c = $('#m-calc', o);
           if (c) c.innerHTML = matCalcHtml(o.D);
           const rc = $('#r-calc', o);
@@ -2997,7 +4071,7 @@ function sheetTxView(r, why) {
 function renderTxBody(ov) {
   const D = ov.D;
   const T = TYPES[D.t];
-  const ps = payers();
+  const ps = payersForSite(D.s, D.p);
   const pts = parties();
   const labs = labsAll().filter((l) => l.act !== false || l.id === D.l);
   const amtN = evalAmt(D.a);
@@ -3030,8 +4104,19 @@ function renderTxBody(ov) {
         ? '<div class="small mut num">= ' + money(amtN) + '</div>'
         : '') +
     '</div>';
+  if (D.t === 'mapa')
+    sec.amt =
+      '<div class="fld"><label>માપ (કેટલું કામ) · unit</label><div class="row"><input class="inp amt num grow" id="t-q" inputmode="decimal" value="' +
+      esc(D.q) +
+      '" placeholder="1200" autofocus><select class="inp" id="t-qu" style="max-width:110px">' +
+      MAPA_U.map((u) => '<option' + ((D.qu || 'sqft') === u ? ' selected' : '') + '>' + u + '</option>').join('') +
+      '</select></div></div><div class="fld"><label>ભાવ ₹ / unit</label><input class="inp num" id="t-rt" inputmode="decimal" value="' +
+      esc(D.rt || '') +
+      '" placeholder="18"></div><div class="matcalc" id="mp-calc">' +
+      mapaCalc(D) +
+      '</div>';
   sec.mat = bill ? matSection(D) : '';
-  sec.ra = D.t === 'inc' && !isMember() ? raSection(D) : '';
+  sec.ra = D.t === 'inc' ? raSection(D) : '';
   sec.date =
     '<div class="fld"><label>તારીખ</label><div class="row"><button class="chip' +
     (D.d === todayISO() ? ' on' : '') +
@@ -3052,10 +4137,23 @@ function renderTxBody(ov) {
     '</div>';
   sec.lab = '';
   if (T.lab) {
-    const lim = D.l && isOwner() ? upadLimit(D.l) : null;
+    // a gang paid through its contractor gets the money as one; a labourer of a gang paid one by one, or of no gang, his own
+    const crewSite = (x) => !D.s || !x.s || x.s === D.s;
+    const gs = gangsAll().filter((g) => crewSite(g) && g.pm !== 'member' && (g.act !== false || D.g === g.id));
+    const ls = D.t === 'mapa' ? [] : labs.filter((l) => crewSite(l) && (!l.g || !gangOf(l.g) || gangOf(l.g).pm === 'member' || D.l === l.id));
+    const who = D.g ? 'g:' + D.g : D.l ? 'l:' + D.l : '';
+    const lim = (D.g || D.l) && D.t !== 'mapa' && (isOwner() || can('upad')) ? upadLimit(D.g || D.l) : null;
     sec.lab =
-      '<div class="fld"><label>મજૂર</label><select class="inp" id="t-l"><option value="">— પસંદ કરો —</option>' +
-      labs.map((l) => '<option value="' + l.id + '"' + (D.l === l.id ? ' selected' : '') + '>' + esc(l.n) + '</option>').join('') +
+      '<div class="fld"><label>' +
+      (gs.length ? 'ગેંગ / મજૂર' : 'મજૂર') +
+      '</label><select class="inp" id="t-l"><option value="">— પસંદ કરો —</option>' +
+      (gs.length
+        ? '<optgroup label="ગેંગ (ઠેકેદારને)">' +
+          gs.map((g) => '<option value="g:' + g.id + '"' + (who === 'g:' + g.id ? ' selected' : '') + '>' + esc(g.n) + ' · ' + esc(wkLabel(g.wk)) + '</option>').join('') +
+          '</optgroup><optgroup label="મજૂર">'
+        : '') +
+      ls.map((l) => '<option value="l:' + l.id + '"' + (who === 'l:' + l.id ? ' selected' : '') + '>' + esc(l.n) + (l.g && gangOf(l.g) ? ' · ' + esc(gangOf(l.g).n) : '') + '</option>').join('') +
+      (gs.length ? '</optgroup>' : '') +
       '</select>' +
       (lim ? '<div class="small mut num">કુલ બાકી ' + money(lim.baki) + ' · ઉપાડ limit ' + money(lim.limit) + '</div>' : '') +
       (lim && D.t === 'upad' && amtN > lim.limit
@@ -3075,7 +4173,7 @@ function renderTxBody(ov) {
   sec.party = '';
   if (T.party) {
     const kinds = D.t === 'inc' ? null : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
-    const popt = T.party === 'opt' || isMember();
+    const popt = T.party === 'opt' || (isMember() && D.t !== 'pay');
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
@@ -3093,12 +4191,14 @@ function renderTxBody(ov) {
             .join('') +
           '</optgroup>'
         : '') +
-      '</select><button class="btn sm" data-act="party-new" data-k="' +
-      (kinds ? kinds[0] : 'client') +
-      '">+ નવી</button></div></div>';
+      '</select>' +
+      (!isMember() || (kinds && kinds.includes('vendor')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
+      '</div></div>';
   }
   sec.site = '';
-  if (!isMember())
+  // a site picked at the top is not asked again; only an entry of another site (or with none) shows the list
+  if (UI.site && D.s === UI.site) sec.site = '';
+  else if (!isMember())
     sec.site =
       '<div class="fld"><label>Site' +
       (T.site || D.s ? '' : ' (optional)') +
@@ -3127,7 +4227,7 @@ function renderTxBody(ov) {
         '</div></div>';
     } else if (isMember())
       sec.pay =
-        '<div class="fld"><label>કેવી રીતે ચૂકવ્યા</label><div class="chipwrap">' +
+        '<div class="fld"><label>' + (T.sign > 0 ? 'કેવી રીતે મળ્યા' : 'કેવી રીતે ચૂકવ્યા') + '</label><div class="chipwrap">' +
         MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
         '</div></div>';
     else
@@ -3136,7 +4236,7 @@ function renderTxBody(ov) {
         (T.sign < 0 ? 'કોણે આપ્યા' : 'કોના ખાતે') +
         '</label><div class="chipwrap">' +
         ps.map((p) => '<button class="chip' + (D.p === p.id ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
-        '<button class="chip sm" data-act="payer-new">+</button></div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap">' +
+        '</div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap">' +
         MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
         '</div></div>';
   }
@@ -3162,7 +4262,11 @@ function readTxForm(ov) {
   const n = $('#t-n', ov);
   if (n) D.n = n.value.trim();
   const l = $('#t-l', ov);
-  if (l) D.l = l.value;
+  if (l) {
+    const v = l.value || '';
+    D.g = v.startsWith('g:') ? v.slice(2) : '';
+    D.l = v.startsWith('l:') ? v.slice(2) : v && !v.includes(':') ? v : '';
+  }
   const pt = $('#t-pt', ov);
   if (pt) D.pt = pt.value;
   const s = $('#t-s', ov);
@@ -3171,6 +4275,8 @@ function readTxForm(ov) {
   if (q) D.q = q.value;
   const qu = $('#t-qu', ov);
   if (qu) D.qu = qu.value.trim();
+  const rt = $('#t-rt', ov);
+  if (rt) D.rt = rt.value;
   if (D.t === 'bill') readMatForm(ov);
   if (D.t === 'inc') readRaForm(ov);
 }
@@ -3194,6 +4300,16 @@ function saveTx(editId, more) {
     cnt = D.t === 'cnt';
   const prev = editId ? Object.assign({}, S.rec.get(editId)) : null;
   if (mem && prev && memberBlock(prev)) return void (err.textContent = BLOCK_WHY[memberBlock(prev)]);
+  const mapa = D.t === 'mapa';
+  let mq = 0,
+    mr = 0;
+  if (mapa) {
+    mq = evalAmt(D.q);
+    mr = evalAmt(D.rt);
+    if (!(mq > 0)) return void (err.textContent = 'માપ (જથ્થો) લખો');
+    if (!(mr >= 0)) return void (err.textContent = 'ભાવ લખો');
+    D.a = String(Math.round(mq * mr * 100) / 100);
+  }
   const q = bill ? evalAmt(D.q) || 0 : 0;
   if (D.t === 'inc' && raNet(D) && String(D.a).trim() === '') D.a = String(raNet(D).net); // gross − deductions = what came in
   const a = (bill || cnt) && String(D.a).trim() === '' ? 0 : evalAmt(D.a);
@@ -3210,11 +4326,11 @@ function saveTx(editId, more) {
     return;
   }
   if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
-  if (T.lab && !D.l) {
-    err.textContent = 'મજૂર પસંદ કરો';
+  if (T.lab && !D.l && !D.g) {
+    err.textContent = 'ગેંગ કે મજૂર પસંદ કરો';
     return;
   }
-  if (T.party === true && !D.pt && !mem) {
+  if (T.party === true && !D.pt && (!mem || D.t === 'pay')) {
     err.textContent = 'પાર્ટી પસંદ કરો';
     return;
   }
@@ -3226,8 +4342,8 @@ function saveTx(editId, more) {
     err.textContent = 'ક્યાંથી અને ક્યાં અલગ હોવા જોઈએ';
     return;
   }
-  if (D.t === 'upad' && !D.confirm && !mem) {
-    const lim = upadLimit(D.l);
+  if (D.t === 'upad' && !D.confirm && (!mem || can('upad'))) {
+    const lim = upadLimit(D.g || D.l);
     if (a > lim.limit) {
       D.confirm = true;
       renderTxBody(ov);
@@ -3247,7 +4363,15 @@ function saveTx(editId, more) {
   r.m = T.cash ? D.m : cnt ? 'cash' : '';
   r.c = T.cat ? D.c : '';
   r.pt = T.party ? D.pt : '';
-  r.l = T.lab ? D.l : '';
+  r.l = T.lab && !D.g ? D.l : '';
+  if (T.lab && D.g) r.g = D.g;
+  else delete r.g;
+  if (mapa) {
+    r.q = mq;
+    r.qu = D.qu || 'sqft';
+    r.rt = mr;
+    if (!r.g) return void (err.textContent = 'ગેંગ પસંદ કરો');
+  } else delete r.rt;
   if (D.t === 'xfer') {
     r.p2 = D.p2;
     r.m2 = D.m2;
@@ -3294,6 +4418,16 @@ function delTx(id) {
     putLocal(prev);
     toast('પાછું આવ્યું');
   });
+}
+
+function mapaCalc(D) {
+  const q = evalAmt(D.q),
+    r = evalAmt(D.rt);
+  const g = D.g ? gangOf(D.g) : null;
+  // a bill on a day the gang is paid by hajri is kept to compare, never added (one way per day)
+  const note = g && D.d && gangBasisOn(g, D.d) !== 'mapa' ? '<div class="warn">' + esc(g.n) + ' નો હિસાબ આ તારીખે હાજરી પ્રમાણે છે — આ માપ બિલ ફક્ત સરખામણી માટે, બાકીમાં નહીં ગણાય.</div>' : '';
+  if (!(q > 0) || !(r >= 0)) return '<span class="mut">માપ × ભાવ = રકમ</span>' + note;
+  return num(q) + ' ' + esc(D.qu || 'sqft') + ' × ₹' + num(r) + ' = <b>' + money(Math.round(q * r * 100) / 100) + '</b>' + note;
 }
 
 /* ---------- material receipts (માલ આવક): details, checks, register ---------- */
@@ -4213,16 +5347,23 @@ function sheetUpad(labId) {
   if (!l) return;
   sheetTx({ t: 'upad', l: labId, d: UI.view === 'hajri' && !UI.grid ? UI.date : todayISO(), s: UI.site || l.s });
 }
-function sheetKharchi() {
+/** One amount of kharchi to many labourers at once: the members of a gang paid one by one, or the labourers in no gang. */
+function sheetKharchi(scope) {
   const site = curSite();
   if (!site) return;
-  const labs = labsForSite(site.id);
+  const labs = (scope === LOOSE ? labsForSite(site.id).filter((l) => !l.g || !gangOf(l.g)) : gangMembers(scope)).filter((l) => l.act !== false);
   const d = UI.date;
-  const ps = payers();
+  const ps = payersForSite(site.id);
+  const p0 = myPool() || (ps[0] || {}).id;
+  const anyIn = labs.some((l) => attHajri(attOn(l.id, d)) > 0);
   const body =
-    '<div class="fld"><label>દરેકને રકમ ₹</label><input class="inp amt num" id="k-a" inputmode="decimal" value="1000" autofocus></div><div class="fld"><label>કોણે આપ્યા</label><div class="chipwrap" id="k-p">' +
-    ps.map((p, i) => '<button class="chip' + (i === 0 ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
-    '</div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap" id="k-m">' +
+    '<div class="fld"><label>દરેકને રકમ ₹</label><input class="inp amt num" id="k-a" inputmode="decimal" value="" placeholder="500" autofocus></div>' +
+    (isMember()
+      ? ''
+      : '<div class="fld"><label>કોણે આપ્યા</label><div class="chipwrap" id="k-p">' +
+        ps.map((p) => '<button class="chip' + (p.id === p0 ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
+        '</div></div>') +
+    '<div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap" id="k-m">' +
     MODES.map((m, i) => '<button class="chip' + (i === 0 ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
     '</div></div>' +
     '<div class="fld"><label>કોને (' +
@@ -4230,23 +5371,22 @@ function sheetKharchi() {
     ')</label><div class="list">' +
     labs
       .map((l) => {
-        const a = attOn(l.id, d);
-        const on = a && a.v > 0;
+        const h = attHajri(attOn(l.id, d));
         return (
           '<label class="it" style="cursor:pointer"><input type="checkbox" data-l="' +
           l.id +
           '"' +
-          (on || !a ? ' checked' : '') +
+          (h > 0 || !anyIn ? ' checked' : '') +
           ' style="width:24px;height:24px"><div class="main"><div class="t1">' +
           esc(l.n) +
           '</div><div class="t2">' +
-          (a ? 'હાજરી ' + num(a.v) : 'હાજરી ભરાઈ નથી') +
+          (h > 0 ? 'હાજરી ' + num(h) : 'ગેરહાજર') +
           '</div></div></label>'
         );
       })
       .join('') +
     '</div></div><div class="err" id="k-err"></div>';
-  openSheet('બધાને kharchi', body, '<button class="btn pri grow" data-act="kharchi-save">Save</button>', {
+  openSheet('બધાને ખર્ચી', body, '<button class="btn pri grow" data-act="kharchi-save">Save</button>', {
     onMount(ov) {
       ov.addEventListener('click', (e) => {
         const p = e.target.closest('[data-p]');
@@ -4278,13 +5418,13 @@ function saveKharchi() {
   }
   const made = [];
   for (const l of ids) {
-    const r = { id: newId('t'), t: 'upad', d: UI.date, a, s: UI.site, p, m, l, n: 'kharchi' };
+    const r = { id: newId('t'), t: 'upad', d: UI.date, a, s: UI.site, p, m, l, n: 'ખર્ચી' };
     putLocal(r, { silent: true });
     made.push(r);
   }
   closeSheet();
   render();
-  toast(ids.length + ' મજૂરને ' + money(a) + ' kharchi નોંધી', () => {
+  toast(ids.length + ' મજૂરને ' + money(a) + ' ખર્ચી નોંધી', () => {
     for (const r of made) putLocal(Object.assign({}, r, { x: true }), { silent: true });
     render();
     toast('Undo થયું');
@@ -4355,7 +5495,6 @@ function saveParty(id) {
 /* settings */
 function sheetSettings() {
   const st = settings();
-  const ps = payers();
   const cloud = Sync.cfg();
   const cloudLine =
     '<button data-act="cloud"><div class="grow"><div>☁ Cloud — ' +
@@ -4400,17 +5539,24 @@ function sheetSettings() {
   const body =
     '<div class="menu">' +
     cloudLine +
-    '<button data-act="users"><div class="grow"><div>Users — supervisor / partner</div><div class="sub">કોને કઈ site, શું કરી શકે; invite link</div></div><span>›</span></button>' +
+    '<button data-act="users"><div class="grow"><div>Users — partner / manager / supervisor</div><div class="sub">કોને કઈ site, શું કરી શકે (✓); invite link</div></div><span>›</span></button>' +
     '<button data-act="sites"><div class="grow"><div>Sites (' +
     sites(true).length +
     ')</div><div class="sub">ઉમેરો, રંગ/code બદલો, બંધ કરો</div></div><span>›</span></button>' +
-    '<button data-act="payers"><div class="grow"><div>પૈસા કોના — payers (' +
-    ps.map((p) => esc(p.n)).join(', ') +
-    ')</div><div class="sub">Darvin / Ankur / supervisor નો site cash…</div></div><span>›</span></button>' +
+    '<button data-act="works"><div class="grow"><div>કામના પ્રકાર (હાજરીના tabs)</div><div class="sub">' +
+    esc(
+      workCats()
+        .map((w) => w.l)
+        .join(', '),
+    ) +
+    '</div></div><span>›</span></button>' +
     '<button data-act="cats"><div class="grow"><div>Categories</div><div class="sub">' +
     (st.cats || []).length +
     ' custom</div></div><span>›</span></button>' +
     '</div>' +
+    '<div class="fld"><label>1 હાજરી = કેટલા કલાક (OT કલાક ÷ આ = હાજરી)</label><input class="inp num" id="st-hpd" inputmode="decimal" value="' +
+    esc(hpd()) +
+    '"><div class="small mut">બદલશો તો જૂની OT પણ નવા કલાક પ્રમાણે ગણાશે.</div></div>' +
     '<div class="fld"><label>ઉપાડ limit divisor (બાકી ÷ આ = limit; 2.5 = 40%)</label><input class="inp num" id="st-div" inputmode="decimal" value="' +
     esc(st.div || 2.5) +
     '"></div>' +
@@ -4447,31 +5593,46 @@ function saveSettings() {
   const st = Object.assign({}, settings());
   const dv = evalAmt($('#st-div', ov).value);
   if (dv > 0) st.div = dv;
+  const h = evalAmt($('#st-hpd', ov).value);
+  if (!(h > 0 && h <= 24)) return void toast('1 હાજરી = 1 થી 24 કલાક લખો');
+  st.hpd = h;
   putLocal(st, { silent: true });
   closeSheet();
   render();
   toast('Settings save');
 }
-function sheetPayers() {
-  const ps = payers();
+/** Kinds of work = the first row of tabs in હાજરી (only kinds that have a gang show there). Built-in names can be changed. */
+function sheetWorks() {
   openSheet(
-    'Payers — પૈસા કોના',
-    '<div class="list">' +
-      ps.map((p) => '<div class="it"><input class="inp grow" data-pid="' + p.id + '" value="' + esc(p.n) + '"></div>').join('') +
-      '</div><div class="row"><input class="inp grow" id="py-new" placeholder="નવું નામ (દા.ત. Office)"><button class="btn" data-act="payer-add">+</button></div><div class="note">Payer = કોના પૈસા વપરાયા. દરેક payer નું cash / bank / UPI balance રિપોર્ટમાં દેખાય છે.</div>',
-    '<button class="btn pri grow" data-act="payers-save">Save</button>',
+    'કામના પ્રકાર',
+    '<div class="note">હાજરીમાં ઉપરના tabs આ નામે દેખાય — ફક્ત જે કામની ગેંગ હોય એ જ.</div><div class="list">' +
+      workCats()
+        .map((w) => '<div class="it"><input class="inp grow" data-wk="' + esc(w.k) + '" value="' + esc(w.l) + '"></div>')
+        .join('') +
+      '</div><div class="row"><input class="inp grow" id="wk-new" placeholder="નવું કામ (દા.ત. કલર)"><button class="btn" data-act="wk-add">+</button></div>',
+    '<button class="btn pri grow" data-act="wk-save">Save</button>',
   );
 }
-function savePayers() {
-  const ov = topSheet();
-  for (const i of $$('[data-pid]', ov)) {
-    const p = S.rec.get(i.dataset.pid);
-    const n = i.value.trim();
-    if (p && n && n !== p.n) putLocal(Object.assign({}, p, { n }), { silent: true });
+function saveWorks(ov, more) {
+  const st = Object.assign({}, settings());
+  const own = new Map((st.wk || []).filter((x) => x && x.k).map((x) => [x.k, x.l]));
+  const seen = new Set();
+  for (const i of $$('[data-wk]', ov)) {
+    const k = i.dataset.wk;
+    const l = i.value.trim() || workCats().find((x) => x.k === k).l;
+    if (seen.has(l)) return void toast('"' + l + '" બે વાર છે');
+    seen.add(l);
+    const def = (WORKS.find((x) => x[0] === k) || [])[1];
+    if (def && l === def) own.delete(k); // back to the built-in name
+    else own.set(k, l);
   }
-  closeSheet();
-  render();
-  toast('Payers save');
+  if (more) {
+    if (seen.has(more)) return void toast('આ કામ પહેલેથી છે');
+    own.set('w_' + Date.now().toString(36), more);
+  }
+  st.wk = [...own].map(([k, l]) => ({ k, l }));
+  putLocal(st, { silent: true });
+  return true;
 }
 function sheetCats() {
   const st = settings();
@@ -4512,12 +5673,7 @@ function saveCats() {
 }
 
 /* ---------- cloud (own Google Sheet), users, invite links ---------- */
-const PERM_L = [
-  ['exp', 'ખર્ચ ની entry'],
-  ['mat', 'Material (માલ આવ્યો) ની entry'],
-  ['att', 'હાજરી + મજૂર ઉમેરવા'],
-  ['upad', 'મજૂર ને ઉપાડ આપવો'],
-];
+const PERM_L = PERMS;
 function fmtAgo(ms) {
   if (!ms) return 'ક્યારેય નહીં';
   const m = Math.round((Date.now() - ms) / 60000);
@@ -4634,7 +5790,7 @@ async function sheetUsers() {
       .map((u) => {
         const st = (u.sites || []).map((id) => (siteOf(id) ? siteOf(id).code || siteOf(id).n : '?')).join(', ');
         const pm = PERM_L.filter((p) => (u.perms || {})[p[0]])
-          .map((p) => p[1].split(' ')[0])
+          .map((p) => p[1].split(/[ ,(]/)[0])
           .join(' · ');
         return (
           '<button class="it" data-act="user-edit" data-uid="' +
@@ -4644,7 +5800,7 @@ async function sheetUsers() {
           ' <span class="tag ' +
           (u.role === 'owner' ? 'inc' : u.active ? 'neu' : 'exp') +
           '">' +
-          (u.role === 'owner' ? 'owner' : u.active ? 'supervisor' : 'બંધ') +
+          (u.role === 'owner' ? 'owner' : !u.active ? 'બંધ' : PERM_SETS.man.every((k) => (u.perms || {})[k]) ? 'manager' : 'user') +
           '</span></div><div class="t2">' +
           (u.role === 'owner' ? 'બધું જોઈ અને કરી શકે' : 'Sites: ' + esc(st || '—') + ' · ' + esc(pm || 'કોઈ છૂટ નથી')) +
           '</div><div class="t2">છેલ્લે દેખાયા: ' +
@@ -4656,14 +5812,14 @@ async function sheetUsers() {
     $('#us-b', ov).innerHTML =
       '<div class="list">' +
       body +
-      '</div><div class="note">Supervisor ને ફક્ત આપેલી site ની પોતાની ખર્ચ/માલ entry, હાજરી અને પોતાના ખાતાનો હિસાબ (મળેલા advance, હાથ પરની રોકડ) દેખાય છે. આવક, ઉછીના, પાર્ટી ના હિસાબ, bhav, રિપોર્ટ અને બીજી sites એના phone સુધી જતા જ નથી.</div>';
+      '</div><div class="note">Owner ફક્ત તમે. બીજા દરેકને ફક્ત તમે આપેલી sites અને તમે ટીક કરેલાં કામ દેખાય. "રિપોર્ટ" ટીક ન હોય તો બીજાની entry, આવક અને bhav એના phone સુધી જતાં જ નથી; ઉછીના, Transfer અને બીજી sites ક્યારેય નહીં.</div>';
   } catch (e) {
     $('#us-b', ov).innerHTML = '<div class="err">Users મળ્યા નહીં: ' + esc(e.message) + ' (net જોઈએ)</div>';
   }
 }
 function sheetUser(u) {
   const isNew = !u;
-  u = u || { name: '', sites: UI.site ? [UI.site] : [], perms: { exp: true, mat: true, att: true }, payer: '__new__', days: 7, active: true, role: 'member' };
+  u = u || { name: '', sites: UI.site ? [UI.site] : [], perms: { att: true, exp: true, mat: true }, payer: '__new__', days: 7, active: true, role: 'member' };
   const own = u.role === 'owner';
   let body = '<div class="fld"><label>નામ</label><input class="inp" id="u-n" value="' + esc(u.name) + '" placeholder="દા.ત. Ramesh (Sankhari)" autofocus></div>';
   if (!own) {
@@ -4672,13 +5828,9 @@ function sheetUser(u) {
       sites(true)
         .map((s) => '<button class="chip' + ((u.sites || []).includes(s.id) ? ' on' : '') + '" data-usite="' + s.id + '">' + esc(s.code || s.n) + ' · ' + esc(s.n) + '</button>')
         .join('') +
-      '</div></div><div class="fld"><label>શું કરી શકે</label>' +
+      '</div></div><div class="fld"><label>શું કરી શકે</label><div class="chipwrap" style="margin-bottom:6px"><button class="chip sm" data-act="user-preset" data-set="sup">Supervisor: હાજરી, ખર્ચ, માલ</button><button class="chip sm" data-act="user-preset" data-set="man">Manager: બધું (એની sites)</button></div>' +
       PERM_L.map((p) => '<div class="tog"><span>' + p[1] + '</span><button class="sw' + ((u.perms || {})[p[0]] ? ' on' : '') + '" data-uperm="' + p[0] + '"></button></div>').join('') +
-      '</div><div class="fld"><label>એનો ખર્ચ કયા ખાતામાંથી ગણવો</label><select class="inp" id="u-payer"><option value="__new__">+ નવું ખાતું: "(નામ) site cash"</option>' +
-      payers()
-        .map((p) => '<option value="' + p.id + '"' + (u.payer === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>')
-        .join('') +
-      '</select><div class="small mut">એને રોકડા આપો ત્યારે + → Transfer (Darvin → એનું ખાતું) કરો; રિપોર્ટમાં એની પાસે કેટલા હોવા જોઈએ તે દેખાશે.</div></div>' +
+      '</div><div class="note">"કોણે આપ્યા" માં એનું પોતાનું ખાતું આપમેળે બને છે (એનું નામ), અને ફક્ત એને આપેલી sites પર દેખાય છે. એને રોકડા આપો ત્યારે + → Transfer (તમે → એ).</div>' +
       '<div class="fld"><label>કેટલા દિવસ જૂની entry કરી/સુધારી શકે</label><div class="chipwrap" id="u-days">' +
       [1, 3, 7, 15, 30, 0].map((d) => '<button class="chip' + ((u.days || 0) === d ? ' on' : '') + '" data-udays="' + d + '">' + (d ? d + ' દિવસ' : 'ગમે તેટલી') + '</button>').join('') +
       '</div></div>' +
@@ -4703,7 +5855,13 @@ function sheetUser(u) {
           if (a) a.classList.toggle('on');
           const d = e.target.closest('[data-udays]');
           if (d) $$('[data-udays]', ov).forEach((x) => x.classList.toggle('on', x === d));
+          const ps = e.target.closest('[data-act="user-preset"]');
+          if (ps) {
+            const set = PERM_SETS[ps.dataset.set] || [];
+            $$('[data-uperm]', ov).forEach((x) => x.classList.toggle('on', set.includes(x.dataset.uperm)));
+          }
         });
+        ov.payer = u.payer && u.payer !== '__new__' ? u.payer : '';
       },
     },
   );
@@ -4722,20 +5880,24 @@ async function saveUser(uid, btn) {
     user.days = Number(($('[data-udays].on', ov) || { dataset: { udays: 7 } }).dataset.udays);
     const act = $('#u-act', ov);
     if (act) user.active = act.classList.contains('on');
-    user.payer = $('#u-payer', ov).value;
+    user.payer = uid ? (ov.payer || '__new__') : '__new__'; // every user has his own pool
   }
   try {
     btn.disabled = true;
     err.textContent = 'Save થાય છે…';
     if (user.payer === '__new__') {
-      const p = putLocal({ id: newId(), t: 'payer', n: name + ' site cash', o: payers().length + 1 }, { silent: true });
+      const p = putLocal({ id: newId(), t: 'payer', n: name, o: payers().length + 1 }, { silent: true });
       user.payer = p.id;
-      await Sync.run(); // the new pool must reach the Sheet before the supervisor's first entry points to it
+      await Sync.run(); // the new pool must reach the Sheet before the user's first entry points to it
+    } else {
+      const py = S.rec.get(user.payer);
+      if (py && py.t === 'payer' && py.n !== name && !py.x) putLocal(Object.assign({}, py, { n: name }), { silent: true }); // his pool carries his name
     }
     const j = await Sync.call('userSave', { user }, 60000);
     const py = j.user.payer ? S.rec.get(j.user.payer) : null;
     if (py && py.t === 'payer' && py.sv !== j.user.uid) putLocal(Object.assign({}, py, { sv: j.user.uid }), { silent: true }); // whose pool it is, for the report
     S.meta.users = Object.assign({}, S.meta.users, { [j.user.uid]: j.user.name });
+    if (j.user.role !== 'owner') S.meta.us = (S.meta.us || []).filter((x) => x.uid !== j.user.uid).concat([j.user]); // who may pay at which site, right away
     if (j.user.role === 'owner' && S.meta.me) S.meta.me.name = j.user.name;
     persistMeta();
     closeAllSheets();
@@ -4989,9 +6151,11 @@ async function exportXlsx() {
         ToMode: r.m2 ? md(r.m2) : '',
         Category: r.c ? catLabel(r.c) : '',
         Party: r.pt ? nameOf(r.pt) : '',
-        Labourer: r.l ? nameOf(r.l) : '',
+        Labourer: r.g ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : '',
         Qty: r.q || '',
         Unit: r.qu || '',
+        Rate: r.t === 'mapa' ? r.rt || 0 : '',
+        Counted: r.t === 'mapa' ? (earnCounts(r) ? 'Y' : 'N (એ દિવસે હાજરી પ્રમાણે)') : '',
         Note: r.n || '',
         EntryBy: userName(r.by) || r.by || '',
         Status: [r.vf ? 'Verified' : '', r.ak ? 'Received' : '', r.rel ? 'Retention back' : ''].filter(Boolean).join(', '),
@@ -5052,9 +6216,25 @@ async function exportXlsx() {
     wb,
     X.utils.json_to_sheet(
       att.map((r) => {
-        const l = S.rec.get(r.l);
-        const rt = rateOn(l, r.d);
-        return { Date: r.d, Site: sn(r.s), Labourer: nameOf(r.l), Hajri: r.v, Rate: rt, Earned: Math.round((r.v || 0) * rt) };
+        const g = crewGang(r);
+        const cnt = r.g && r.c;
+        return {
+          Date: r.d,
+          Site: sn(r.s),
+          Gang: g ? g.n : '',
+          Labourer: r.l ? nameOf(r.l) : '',
+          Hajri: cnt ? '' : r.v,
+          OTHours: cnt ? attKeys(r).reduce((t, k) => t + (Number(r.oh && r.oh[k]) || 0), 0) || '' : r.oh || '',
+          Heads: cnt
+            ? attKeys(r)
+                .map((k) => (gangSkills(g).find((x) => x.k === k) || { l: k }).l + ' ' + (r.c[k] || 0))
+                .join(', ')
+            : '',
+          TotalHajri: attHajri(r),
+          Rate: cnt ? '' : rateOn(S.rec.get(r.l), r.d),
+          Earned: attEarn(r),
+          Counted: earnCounts(r) ? 'Y' : 'N (એ દિવસે માપ પ્રમાણે)',
+        };
       }),
     ),
     'Attendance',
@@ -5064,9 +6244,11 @@ async function exportXlsx() {
     X.utils.json_to_sheet(
       labsAll().map((l) => {
         const a = labStats(l.id);
+        const g = l.g ? gangOf(l.g) : null;
         return {
           Name: l.n,
           Kind: l.k === 'G' ? 'Gang' : 'Labour',
+          Gang: g ? g.n + (g.pm !== 'member' ? ' (પૈસા ઠેકેદારને)' : '') : '',
           Site: sn(l.s),
           Rate: curRate(l),
           Active: l.act !== false ? 'Y' : 'N',
@@ -5081,6 +6263,35 @@ async function exportXlsx() {
     ),
     'Labour',
   );
+  const gangs = gangsAll();
+  if (gangs.length)
+    X.utils.book_append_sheet(
+      wb,
+      X.utils.json_to_sheet(
+        gangs.map((g) => {
+          const a = gangStats(g.id);
+          return {
+            Name: g.n,
+            Work: wkLabel(g.wk),
+            Site: sn(g.s),
+            Counted: g.md === 'count' ? 'ગણતરીથી' : 'નામથી',
+            PaidTo: g.pm === 'member' ? 'દરેક મજૂરને' : 'ઠેકેદારને',
+            Basis: a.basis === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે',
+            Contractor: g.pt ? nameOf(g.pt) : '',
+            Hajri: a.days,
+            Earned: a.earned,
+            ByHajri: a.byAtt,
+            ByMeasure: a.byMapa,
+            Upad: a.upad,
+            Settled: a.settle,
+            Baki: a.baki,
+            LastSettled: a.lastSettle,
+            Active: g.act !== false ? 'Y' : 'N',
+          };
+        }),
+      ),
+      'Gangs',
+    );
   X.utils.book_append_sheet(
     wb,
     X.utils.json_to_sheet(
@@ -5124,22 +6335,18 @@ async function exportGrid() {
   }
   const site = curSite();
   const ym = UI.ym;
-  const n = daysInMonth(ym);
-  const rows = [];
-  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id));
-  for (const l of labs) {
-    const row = { Name: l.n, Rate: curRate(l) };
-    for (let i = 1; i <= n; i++) {
-      const a = attOn(l.id, ym + '-' + String(i).padStart(2, '0'));
-      row[String(i)] = a ? a.v : '';
-    }
-    const st = labStats(l.id, ym);
-    row.Days = st.days;
-    row.Earned = Math.round(st.earned);
-    row.Upad = Math.round(st.paid);
-    row.Baki = Math.round(labStats(l.id).baki);
-    rows.push(row);
-  }
+  const scope = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
+  const G = gridRows(site, ym, scope);
+  const rows = G.rows.map((r) => {
+    const row = { Name: r.n };
+    r.cells.forEach((v, i) => (row[String(i + 1)] = v == null ? '' : v));
+    row.Days = r.days;
+    row.Earned = r.earned;
+    row.Paid = r.paid == null ? 'ગેંગ ખાતામાં' : r.paid;
+    row.Baki = r.baki == null ? '' : r.baki;
+    return row;
+  });
+  rows.push({ Name: 'કુલ', Days: G.tot.days, Earned: G.tot.earned, Paid: G.tot.paid, Baki: Math.round((G.tot.earned - G.tot.paid) * 100) / 100 });
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows), ym);
   const out = X.write(wb, { type: 'array', bookType: 'xlsx' });
@@ -5191,7 +6398,7 @@ function attClosed(site, d) {
   if (isMember() && isLockedDay(site.id, d)) return toast(BLOCK_WHY.locked), true;
   return false;
 }
-function setAtt(labId, v) {
+function setAtt(labId, v, oh) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
@@ -5199,16 +6406,52 @@ function setAtt(labId, v) {
   const id = labId + '_' + d;
   const ex = S.rec.get(id);
   const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', l: labId }, { s: site.id, d, v, x: false });
+  if (oh !== undefined) {
+    if (oh > 0) r.oh = oh;
+    else delete r.oh; // OT hours stay as they were when only P / ½ changes
+  }
   putLocal(r);
 }
-function allPresent() {
+/** A gang counted by heads: how many of each skill came, and their OT hours in all ({kar: 3}, {kar: 6}). */
+function setGangAtt(gid, c, oh) {
+  const site = curSite();
+  if (!site) return;
+  const d = UI.date;
+  if (attClosed(site, d)) return;
+  const id = gid + '_' + d;
+  const ex = S.rec.get(id);
+  const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: gid }, { s: site.id, d, c, x: false });
+  if (oh && Object.keys(oh).length) r.oh = oh;
+  else delete r.oh;
+  putLocal(r);
+}
+function gangAttOn(gid, d) {
+  const r = S.rec.get(gid + '_' + d);
+  return r && r.t === 'att' && !r.x ? r : null;
+}
+/** "✓ બધા હાજર": P for every labourer of the open gang (or of the site) not marked yet; a head-count gang gets the
+ *  counts of its last day (within a week). */
+function allPresent(scope) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
   if (attClosed(site, d)) return;
   const made = [];
-  for (const l of labsForSite(site.id)) {
+  const gangs = scope === '_loose' ? [] : gangsForSite(site.id).filter((g) => g.act !== false && (!scope || g.id === scope));
+  const labs = labsForSite(site.id).filter((l) => (scope === '_loose' ? !l.g || !gangOf(l.g) : !scope ? true : l.g === scope));
+  for (const g of gangs) {
+    if (g.md !== 'count' || gangAttOn(g.id, d)) continue;
+    let last = null;
+    for (let i = 1; i <= 7 && !last; i++) last = gangAttOn(g.id, addDays(d, -i));
+    if (!last || !last.c) continue;
+    const id = g.id + '_' + d;
+    const ex = S.rec.get(id);
+    made.push({ id, prev: ex ? Object.assign({}, ex) : null });
+    putLocal(Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: g.id }, { s: site.id, d, c: Object.assign({}, last.c), x: false }), { silent: true });
+  }
+  for (const l of labs) {
     if (attOn(l.id, d)) continue;
+    if (l.g && gangOf(l.g) && (gangOf(l.g).md === 'count' || gangOf(l.g).act === false)) continue; // counted by heads, or a gang that is not working
     let v = 1;
     if (l.k === 'G') {
       for (let i = 1; i <= 7; i++) {
@@ -5226,7 +6469,7 @@ function allPresent() {
   }
   render();
   if (made.length)
-    toast(made.length + ' મજૂર હાજર (P)', () => {
+    toast(made.length + ' હાજરી ભરાઈ', () => {
       for (const m of made) {
         if (m.prev) putLocal(m.prev, { silent: true });
         else {
@@ -5255,11 +6498,37 @@ function sheetAttNum(labId) {
 
 /* ---------- events ---------- */
 const OWNER_ACTS = new Set(
-  'site-new site-edit site-save site-del payers payer-add payer-new payers-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del mirror resync own-link lab-del settle party-open party-edit party-del party-back tx-verify tx-hist day-verify unv pool-share pool-verify'.split(
+  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
     ' ',
   ),
 );
-const PERM_ACTS = { att: 'att', attot: 'att', attstep: 'att', attnum: 'att', 'attnum-save': 'att', allpresent: 'att', 'lab-new': 'att', 'lab-save': 'att', 'lab-edit': 'att', upad: 'upad', kharchi: 'upad', 'kharchi-save': 'upad' };
+const PERM_ACTS = {
+  att: 'att',
+  attot: 'att',
+  attstep: 'att',
+  attnum: 'att',
+  'attnum-save': 'att',
+  allpresent: 'att',
+  'lab-new': 'att',
+  'lab-save': 'att',
+  'lab-edit': 'att',
+  atth: 'att',
+  'atth-save': 'att',
+  gcnt: 'att',
+  gcntnum: 'att',
+  got: 'att',
+  'gcnt-save': 'att',
+  'gang-new': 'att',
+  'gang-edit': 'att',
+  'gang-save': 'att',
+  upad: 'upad',
+  settle: 'upad',
+  gupad: 'upad',
+  gsettle: 'upad',
+  gmapa: 'upad',
+  kharchi: 'upad',
+  'kharchi-save': 'upad',
+};
 document.addEventListener('click', async (e) => {
   if (!S.loaded || S.stale) return; // nothing is acted on before the stored data is in, or in a copy that was replaced by a newer window
   const el = e.target.closest('[data-act],[data-t],[data-c],[data-p],[data-m],[data-p2],[data-m2],[data-d]');
@@ -5285,6 +6554,7 @@ document.addEventListener('click', async (e) => {
   if (!act) return;
   // a member's app never offers these, and the server refuses them anyway
   if (isMember() && (OWNER_ACTS.has(act) || (PERM_ACTS[act] && !can(PERM_ACTS[act])))) return;
+  if (ov && ov.kind === 'pick' && act !== 'sheet-close') closeAllSheets(); // the "+" picker hands over to what was picked
   switch (act) {
     case 'sites':
       sheetSites();
@@ -5308,6 +6578,10 @@ document.addEventListener('click', async (e) => {
     case 'site-del': {
       const s = S.rec.get(el.dataset.id);
       if (!s) break;
+      if (usedBy(s.id)) {
+        toast('આ site માં ' + usedBy(s.id) + ' entry / મજૂર છે — Delete ને બદલે site "બંધ (closed)" કરો; હિસાબ સચવાઈ રહેશે.');
+        break;
+      }
       if (!el.dataset.sure) {
         el.dataset.sure = '1';
         el.textContent = 'ચોક્કસ delete?';
@@ -5335,28 +6609,22 @@ document.addEventListener('click', async (e) => {
     case 'settings-save':
       saveSettings();
       break;
-    case 'payers':
-      sheetPayers();
+    case 'works':
+      sheetWorks();
       break;
-    case 'payer-add': {
-      const i = $('#py-new', ov);
-      const n = i.value.trim();
-      if (!n) break;
-      putLocal({ id: newId(), t: 'payer', n, o: payers().length + 1 }, { silent: true });
-      closeSheet();
-      sheetPayers();
-      break;
-    }
-    case 'payer-new': {
-      if (ov && ov.D) readTxForm(ov);
-      sheetPayers();
+    case 'wk-add': {
+      const n = $('#wk-new', ov).value.trim();
+      if (n && saveWorks(ov, n)) {
+        closeSheet();
+        sheetWorks();
+      }
       break;
     }
-    case 'payers-save':
-      savePayers();
-      {
-        const t = topSheet();
-        if (t && t.D) renderTxBody(t);
+    case 'wk-save':
+      if (saveWorks(ov)) {
+        closeSheet();
+        render();
+        toast('કામના પ્રકાર save');
       }
       break;
     case 'cats':
@@ -5442,12 +6710,32 @@ document.addEventListener('click', async (e) => {
       }
       break;
     case 'fab':
-      if (UI.view === 'hajri') sheetLab('');
-      else if (UI.view === 'party') sheetParty('', 'vendor');
-      else sheetTx();
+      sheetNew();
       break;
     case 'tx-new':
-      sheetTx({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' });
+      closeAllSheets();
+      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
+      break;
+    case 'kt':
+      UI.kt = el.dataset.k || '';
+      UI.kc = '';
+      render();
+      break;
+    case 'kc':
+      UI.kc = el.dataset.k || '';
+      render();
+      break;
+    case 'pk':
+      UI.pk = el.dataset.k || '';
+      render();
+      break;
+    case 'rs':
+      UI.rs = el.dataset.k || '';
+      render();
+      break;
+    case 'new-hajri':
+      closeAllSheets();
+      location.hash = '#hajri';
       break;
     case 'tx-edit':
       sheetTx(null, el.dataset.id);
@@ -5620,10 +6908,78 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'allpresent':
-      allPresent();
+      allPresent(el.dataset.scope || '');
       break;
+    case 'hw':
+      UI.hw = el.dataset.w || '';
+      UI.hg = '';
+      UI.grid = false;
+      render();
+      break;
+    case 'hg':
+      UI.hw = el.dataset.w || UI.hw;
+      UI.hg = el.dataset.g || '';
+      UI.grid = false;
+      render();
+      break;
+    case 'gang-new':
+      sheetGang('', el.dataset.w || '');
+      break;
+    case 'gang-edit':
+      sheetGang(el.dataset.g);
+      break;
+    case 'gang-save':
+      saveGang(el.dataset.g);
+      break;
+    case 'gang-del':
+      delGang(el.dataset.g, el);
+      break;
+    case 'gang-wk-add':
+      addWorkKind(ov);
+      break;
+    case 'gang-sk-add':
+      $('#g-sk', ov).insertAdjacentHTML('beforeend', '<div class="row skrow" data-k=""><input class="inp grow" data-skl placeholder="દા.ત. ફોરમેન"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" placeholder="ભાવ"></div>');
+      break;
+    case 'atth':
+      sheetOt(el.dataset.l);
+      break;
+    case 'atth-save': {
+      const h = evalAmt($('#ot-h', ov).value || '0');
+      if (!(h >= 0 && h <= 24)) break;
+      closeSheet();
+      const a = attOn(el.dataset.l, UI.date);
+      setAtt(el.dataset.l, a ? a.v : 1, h);
+      break;
+    }
+    case 'gcnt':
+      stepGang(el.dataset.g, el.dataset.k, Number(el.dataset.dv));
+      break;
+    case 'gcntnum':
+      sheetGangNum(el.dataset.g, el.dataset.k, false);
+      break;
+    case 'got':
+      sheetGangNum(el.dataset.g, el.dataset.k, true);
+      break;
+    case 'gcnt-save': {
+      const v = evalAmt($('#gn-v', ov).value || '0');
+      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) break;
+      closeSheet();
+      stepGang(el.dataset.g, el.dataset.k, 0, v, !!el.dataset.ot);
+      break;
+    }
+    case 'gupad':
+      sheetTx({ t: 'upad', g: el.dataset.g, s: UI.site });
+      break;
+    case 'gmapa':
+      sheetTx({ t: 'mapa', g: el.dataset.g, s: UI.site, qu: 'sqft' });
+      break;
+    case 'gsettle': {
+      const st = gangStats(el.dataset.g);
+      sheetTx({ t: 'settle', g: el.dataset.g, s: UI.site, a: st.baki > 0 ? String(st.baki) : '' });
+      break;
+    }
     case 'kharchi':
-      sheetKharchi();
+      sheetKharchi(el.dataset.scope);
       break;
     case 'kharchi-save':
       saveKharchi();
@@ -5637,7 +6993,7 @@ document.addEventListener('click', async (e) => {
       sheetSettle(el.dataset.l);
       break;
     case 'lab-new':
-      sheetLab('');
+      sheetLab('', el.dataset.g || (UI.hw && UI.hw !== LOOSE ? UI.hg : ''));
       break;
     case 'lab-edit':
       closeSheet();
@@ -5652,6 +7008,10 @@ document.addEventListener('click', async (e) => {
     case 'lab-del': {
       const l = S.rec.get(el.dataset.id);
       if (!l) break;
+      if (usedBy(l.id)) {
+        toast('આ મજૂરની ' + usedBy(l.id) + ' entry (હાજરી / ઉપાડ) છે — Delete ને બદલે "ચાલુ" બંધ કરો; એનો હિસાબ સચવાઈ રહેશે.');
+        break;
+      }
       if (!el.dataset.sure) {
         el.dataset.sure = '1';
         el.textContent = 'ચોક્કસ delete?';
@@ -5660,7 +7020,7 @@ document.addEventListener('click', async (e) => {
       putLocal(Object.assign({}, l, { x: true }), { silent: true });
       closeAllSheets();
       render();
-      toast('મજૂર delete (હાજરી/ઉપાડ data રહે છે)');
+      toast('મજૂર delete');
       break;
     }
     case 'range':
@@ -5700,6 +7060,10 @@ document.addEventListener('click', async (e) => {
     case 'party-del': {
       const p = S.rec.get(el.dataset.id);
       if (!p) break;
+      if (usedBy(p.id) || gangsAll().some((g) => g.pt === p.id)) {
+        toast('આ પાર્ટીની entries / ગેંગ છે — પહેલાં એ entries બીજી પાર્ટીમાં ફેરવો કે delete કરો; પછી પાર્ટી delete થશે.');
+        break;
+      }
       if (!el.dataset.sure) {
         el.dataset.sure = '1';
         el.textContent = 'ચોક્કસ delete?';

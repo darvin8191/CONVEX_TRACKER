@@ -21,6 +21,14 @@ class Sheet {
   getMaxColumns() {
     return this.maxCols;
   }
+  getLastColumn() {
+    let w = 0;
+    for (const row of this.rows) if (row) for (let j = row.length - 1; j >= 0; j--) if (row[j] !== '' && row[j] != null) { w = Math.max(w, j + 1); break; }
+    return w;
+  }
+  getIndex() {
+    return this.index ? this.index() : 1;
+  }
   deleteColumns(start, n) {
     if (start < 1 || start + n - 1 > this.maxCols || n >= this.maxCols) throw new Error('Those columns are out of bounds.');
     this.maxCols -= n;
@@ -121,13 +129,21 @@ function makeEnv() {
   };
   const ss = {
     getSheetByName: (n) => sheets.find((s) => s.name === n) || null,
-    insertSheet: (n) => {
+    insertSheet: (n, at) => {
+      if (sheets.some((x) => x.name === n)) throw new Error('A sheet with the name "' + n + '" already exists.');
       const s = new Sheet(n);
       s.onWrite = () => {
         stats.dirtySinceFlush = true;
       };
-      sheets.push(s);
+      s.index = () => sheets.indexOf(s) + 1;
+      if (typeof at === 'number') sheets.splice(at, 0, s);
+      else sheets.push(s);
       return s;
+    },
+    deleteSheet: (sh) => {
+      const i = sheets.indexOf(sh);
+      if (i < 0) throw new Error('no such sheet');
+      sheets.splice(i, 1);
     },
     getUrl: () => 'https://docs.google.com/spreadsheets/d/MOCK/edit',
     getName: () => 'CONVEX_TRACKER Data',

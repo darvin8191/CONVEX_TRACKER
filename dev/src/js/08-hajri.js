@@ -11,230 +11,134 @@ function needSite() {
 function labsForSite(sid) {
   return labsAll().filter((l) => l.act !== false && (!l.s || l.s === sid));
 }
-function viewHajri() {
-  const site = curSite();
-  if (!site)
-    return sites().length
-      ? '<div class="card"><div class="empty"><b>હાજરી માટે એક site પસંદ કરો</b><button class="btn pri" data-act="sites">Site પસંદ કરો</button></div></div>'
-      : needSite();
-  if (UI.grid) return viewGrid(site);
-  const d = UI.date;
-  const labs = labsForSite(site.id);
-  const others = isMember() ? [] : labsAll().filter((l) => l.act !== false && l.s && l.s !== site.id);
-  const mem = isMember(),
-    cAtt = can('att'),
-    cUp = can('upad');
-  let present = 0,
-    headDays = 0,
-    upToday = 0,
-    marked = 0;
-  for (const r of S.rec.values()) if (!r.x && r.t === 'upad' && r.d === d && r.s === site.id) upToday += r.a || 0;
-  const rows = labs
-    .map((l) => {
-      const a = attOn(l.id, d);
-      const v = a ? a.v : null;
-      if (v != null) marked++;
-      if (v > 0) {
-        present++;
-        headDays += v;
-      }
-      let up = 0;
-      for (const r of S.rec.values()) if (!r.x && r.t === 'upad' && r.d === d && r.l === l.id) up += r.a || 0;
-      const rate = rateOn(l, d);
-      let ctl;
-      if (!cAtt) ctl = '<div class="pill" style="background:var(--soft)">' + (v == null ? '–' : num(v)) + '</div>';
-      else if (l.k === 'G')
-        ctl =
-          '<div class="step"><button data-act="attstep" data-l="' +
-          l.id +
-          '" data-dv="-0.5" aria-label="ઘટાડો">−</button><button class="v' +
-          (v ? '' : ' z') +
-          '" data-act="attnum" data-l="' +
-          l.id +
-          '">' +
-          (v == null ? '–' : num(v)) +
-          '</button><button data-act="attstep" data-l="' +
-          l.id +
-          '" data-dv="0.5" aria-label="વધારો">+</button></div>';
-      else
-        ctl =
-          '<div class="seg"><button class="' +
-          (v === 0 ? 'a' : '') +
-          '" data-act="att" data-l="' +
-          l.id +
-          '" data-v="0">A</button><button class="' +
-          (v === 0.5 ? 'h' : '') +
-          '" data-act="att" data-l="' +
-          l.id +
-          '" data-v="0.5">½</button><button class="' +
-          (v === 1 ? 'p' : '') +
-          '" data-act="att" data-l="' +
-          l.id +
-          '" data-v="1">P</button><button class="' +
-          (v > 1 ? 'o' : '') +
-          '" data-act="attot" data-l="' +
-          l.id +
-          '">' +
-          (v > 1 ? 'OT ' + num(v) : 'OT') +
-          '</button></div>';
-      return (
-        '<div class="lab"><button class="nm" data-act="lab-detail" data-l="' +
-        l.id +
-        '"><b>' +
-        esc(l.n) +
-        '</b><span class="num">' +
-        (mem
-          ? l.k === 'G'
-            ? 'ગેંગ (head-count)'
-            : 'મજૂર'
-          : (l.k === 'G' ? 'ગેંગ · ' : '') + (rate ? '₹' + NF.format(rate) + (l.k === 'G' ? '/head' : '/દિવસ') : '<b class="exp">⚠ bhav બાકી</b>')) +
-        (a && a.s !== site.id ? ' · બીજી site' : '') +
-        (a && a.rj ? ' · <b class="exp">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[a.rj] || a.rj) + '</b>' : '') +
-        '</span></button>' +
-        (cUp ? '<button class="upbtn' + (up ? ' has' : '') + '" data-act="upad" data-l="' + l.id + '">' + (up ? 'ઉપાડ<br>' + money(up) : 'ઉપાડ') + '</button>' : '') +
-        ctl +
-        '</div>'
-      );
-    })
-    .join('');
-  const dt = parseISO(d);
-  const isToday = d === todayISO();
-  return (
-    '<div class="datebar"><button class="nav" data-act="date" data-n="-1" aria-label="આગલો દિવસ">‹</button><button class="d" data-act="datepick">' +
-    GDAY[dt.getDay()] +
-    ' ' +
-    fmtD(d, { year: true }) +
-    '</button><button class="nav" data-act="date" data-n="1" aria-label="પછીનો દિવસ">›</button></div>' +
-    (isLockedDay(site.id, d) ? '<div class="note">🔒 આ દિવસનો હિસાબ બંધ છે' + (mem ? ' — ફેરફાર owner જ કરી શકે' : ' — supervisor બદલી નહીં શકે') + '</div>' : '') +
-    '<div class="chips">' +
-    (isToday ? '' : '<button class="chip" data-act="datetoday">આજે</button>') +
-    (cAtt ? '<button class="chip" data-act="allpresent">✓ બધા હાજર</button>' : '') +
-    (cUp ? '<button class="chip" data-act="kharchi">બધાને kharchi</button>' : '') +
-    '<button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' +
-    '<div class="kpis"><div class="kpi"><div class="l">હાજર / કુલ</div><div class="v num">' +
-    present +
-    ' / ' +
-    labs.length +
-    '</div></div><div class="kpi"><div class="l">હાજરી (head-days)</div><div class="v num">' +
-    num(headDays) +
-    '</div></div>' +
-    (cUp ? '<div class="kpi"><div class="l">આજનો ઉપાડ</div><div class="v num upad">' + money(upToday) + '</div></div>' : '') +
-    '</div>' +
-    (labs.length
-      ? '<div class="list">' + rows + '</div>'
-      : '<div class="card"><div class="empty"><b>હજી કોઈ મજૂર નથી</b><div>' +
-        (mem ? 'નામ નાખો' : 'નામ અને bhav નાખો') +
-        ' — પછી રોજ A / ½ / P tap કરો.</div>' +
-        (cAtt ? '<button class="btn pri" data-act="lab-new">+ મજૂર ઉમેરો</button>' : '') +
-        '</div></div>') +
-    (labs.length && cAtt ? '<button class="btn wide" data-act="lab-new">+ મજૂર ઉમેરો</button>' : '') +
-    (others.length
-      ? '<details class="card"><summary style="cursor:pointer;font-weight:600">બીજી site ના મજૂરો (' +
-        others.length +
-        ')</summary><div class="list" style="margin-top:8px">' +
-        others
-          .map(
-            (l) =>
-              '<button class="it" data-act="lab-detail" data-l="' +
-              l.id +
-              '"><div class="main"><div class="t1">' +
-              esc(l.n) +
-              '</div><div class="t2">' +
-              esc(nameOf(l.s)) +
-              '</div></div><span class="small mut">edit →</span></button>',
-          )
-          .join('') +
-        '</div></details>'
-      : '')
-  );
+/**
+ * The month grid of one site, as rows: every labourer (his hajri day by day) and every gang that has one account (paid
+ * through its contractor, or counted by heads). Money is counted once: a labourer of such a gang shows what his hajri
+ * makes, and the gang row carries the account (with measurement bills and the contractor's advances).
+ */
+function gridRows(site, ym, scope) {
+  const n = daysInMonth(ym);
+  const days = [];
+  for (let i = 1; i <= n; i++) days.push(ym + '-' + String(i).padStart(2, '0'));
+  const inScope = (l) => (scope === LOOSE ? !l.g || !gangOf(l.g) : !scope || l.g === scope);
+  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id) && inScope(l));
+  for (const r of S.rec.values())
+    if (!r.x && r.t === 'att' && r.l && r.s === site.id && r.d.startsWith(ym) && !labs.some((l) => l.id === r.l)) {
+      const l = S.rec.get(r.l);
+      if (l && inScope(l)) labs.push(l);
+    }
+  const rows = [];
+  for (const l of labs) {
+    const g = l.g ? gangOf(l.g) : null;
+    const st = labStats(l.id, ym);
+    const own = !(g && g.pm !== 'member'); // paid himself (no gang, or a gang paid one by one)
+    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
+  }
+  const gs = gangsForSite(site.id).filter((g) => (g.md === 'count' || g.pm !== 'member') && scope !== LOOSE && (!scope || g.id === scope) && (g.act !== false || gangStats(g.id, { ym }).days));
+  for (const g of gs) {
+    const st = gangStats(g.id, { ym });
+    const cnt = g.md === 'count';
+    rows.push({
+      kind: 'gang',
+      id: g.id,
+      wk: g.wk || 'chut',
+      n: g.n + (cnt ? ' (ગેંગ)' : ' — ગેંગ ખાતું'),
+      cells: days.map((d) => {
+        const t = gangToday(g, d);
+        return t.marked ? t.h : null;
+      }),
+      days: st.days,
+      earned: st.earned,
+      paid: st.paid,
+      baki: st.baki,
+      sum: true,
+      sumDays: cnt, // a gang by names: its days are already in its members' rows
+      mapa: st.byMapa,
+    });
+  }
+  const tot = { days: 0, earned: 0, paid: 0 };
+  for (const r of rows) {
+    if (r.sumDays) tot.days += r.days;
+    if (r.sum) {
+      tot.earned += r.earned;
+      tot.paid += r.paid;
+    }
+  }
+  tot.days = Math.round(tot.days * 1000) / 1000;
+  tot.earned = Math.round(tot.earned * 100) / 100;
+  return { days, rows, tot };
 }
 function viewGrid(site) {
   const ym = UI.ym;
-  const n = daysInMonth(ym);
-  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id));
-  const extra = new Set();
-  for (const r of S.rec.values()) if (!r.x && r.t === 'att' && r.s === site.id && r.d.startsWith(ym)) extra.add(r.l);
-  const all = labs.slice();
-  for (const id of extra) if (!all.find((l) => l.id === id) && S.rec.get(id)) all.push(S.rec.get(id));
-  let head = '<tr><th class="nm">મજૂર</th>';
-  for (let i = 1; i <= n; i++) {
-    const dow = parseISO(ym + '-' + String(i).padStart(2, '0')).getDay();
-    head += '<th' + (dow === 0 ? ' class="sun"' : '') + '>' + i + '</th>';
-  }
+  // the open gang only (its members, or its head counts), else every labourer and gang of the site
+  const scope = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
+  const G = gridRows(site, ym, scope);
   const mem = isMember();
+  let head = '<tr><th class="nm">મજૂર</th>';
+  for (const d of G.days) head += '<th' + (parseISO(d).getDay() === 0 ? ' class="sun"' : '') + '>' + Number(d.slice(8)) + '</th>';
   head += '<th>દિવસ</th>' + (mem ? '' : '<th>કમાણી</th><th>ઉપાડ</th><th>બાકી</th>') + '</tr>';
-  let body = '',
-    tDays = 0,
-    tE = 0,
-    tU = 0;
-  for (const l of all) {
-    const st = labStats(l.id, ym);
-    tDays += st.days;
-    tE += st.earned;
-    tU += st.paid;
+  let body = '';
+  for (const r of G.rows) {
     let row =
-      '<tr><td class="nm"><button data-act="lab-detail" data-l="' + l.id + '" style="font-weight:600;text-align:left">' + esc(l.n) + '</button></td>';
-    for (let i = 1; i <= n; i++) {
-      const d = ym + '-' + String(i).padStart(2, '0');
-      const a = attOn(l.id, d);
-      const v = a ? a.v : null;
-      const dow = parseISO(d).getDay();
-      let cls = v == null ? (dow === 0 ? 'sun' : '') : v === 0 ? 'a' : v === 0.5 ? 'h' : v > 1 ? 'o' : 'p';
+      '<tr><td class="nm"><button ' +
+      (r.kind === 'lab' ? 'data-act="lab-detail" data-l="' + r.id + '"' : 'data-act="hg" data-g="' + r.id + '" data-w="' + esc(r.wk) + '"') +
+      ' style="font-weight:600;text-align:left">' +
+      esc(r.n) +
+      '</button></td>';
+    r.cells.forEach((v, i) => {
+      const dow = parseISO(G.days[i]).getDay();
+      const cls = v == null ? (dow === 0 ? 'sun' : '') : v === 0 ? 'a' : v === 0.5 ? 'h' : v > 1 && r.kind === 'lab' ? 'o' : 'p';
       row +=
         '<td class="' +
         cls +
         '"><button data-act="gridday" data-d="' +
-        d +
+        G.days[i] +
         '" style="width:100%;min-height:28px">' +
-        (v == null ? '·' : v === 0 ? '0' : v === 0.5 ? '½' : num(v)) +
+        (v == null ? '·' : v === 0.5 ? '½' : num(v)) +
         '</button></td>';
-    }
-    if (mem) {
-      body += row + '<td class="num">' + num(st.days) + '</td></tr>';
-      continue;
-    }
-    row +=
-      '<td class="num">' +
-      num(st.days) +
-      '</td><td class="num">' +
-      money(st.earned) +
-      '</td><td class="num upad">' +
-      money(st.paid) +
-      '</td><td class="num ' +
-      (st.baki >= 0 ? 'inc' : 'exp') +
-      '">' +
-      money(st.baki) +
-      '</td></tr>';
-    body += row;
+    });
+    row += '<td class="num">' + num(r.days) + '</td>';
+    if (!mem)
+      row +=
+        '<td class="num' +
+        (r.sum ? '' : ' mut') +
+        '">' +
+        money(r.earned) +
+        '</td>' +
+        (r.paid == null
+          ? '<td class="mut" colspan="2">ગેંગ ખાતામાં</td>'
+          : '<td class="num upad">' + money(r.paid) + '</td><td class="num ' + (r.baki >= 0 ? 'inc' : 'exp') + '">' + money(r.baki) + '</td>');
+    body += row + '</tr>';
   }
+  const T = G.tot;
   return (
     '<div class="datebar"><button class="nav" data-act="ym" data-n="-1">‹</button><div class="d">' +
     fmtYM(ym) +
     ' · ' +
-    esc(site.n) +
+    esc(scope && scope !== LOOSE && gangOf(scope) ? gangOf(scope).n : site.n) +
     '</div><button class="nav" data-act="ym" data-n="1">›</button></div>' +
     '<div class="chips"><button class="chip on" data-act="grid">✓ દિવસ view</button>' +
     (mem ? '' : '<button class="chip" data-act="export-grid">Excel</button>') +
     '</div>' +
     '<div class="kpis"><div class="kpi"><div class="l">કુલ હાજરી</div><div class="v num">' +
-    num(tDays) +
+    num(T.days) +
     '</div></div>' +
     (mem
       ? ''
       : '<div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
-        money(tE) +
+        money(T.earned) +
         '</div></div><div class="kpi"><div class="l">ચૂકવ્યું</div><div class="v num upad">' +
-        money(tU) +
-        '</div></div><div class="kpi"><div class="l">બાકી</div><div class="v num ' +
-        (tE - tU >= 0 ? 'inc' : 'exp') +
+        money(T.paid) +
+        '</div></div><div class="kpi"><div class="l">આ મહિનાનું બાકી</div><div class="v num ' +
+        (T.earned - T.paid >= 0 ? 'inc' : 'exp') +
         '">' +
-        money(tE - tU) +
+        money(T.earned - T.paid) +
         '</div></div>') +
     '</div>' +
     '<div class="scrollx"><table class="grid"><thead>' +
     head +
     '</thead><tbody>' +
     body +
-    '</tbody></table></div><div class="note">cell tap → તે દિવસ ખુલે. P = 1, ½ = અડધો, OT = 1.5 / 2, 0 = ગેરહાજર, · = ભરાયું નથી.</div>'
+    '</tbody></table></div><div class="note">cell tap → તે દિવસ ખુલે. P = 1, ½ = અડધો, 1½ / 2 = વધારે (OT કલાક ઉમેરાઈને), · = ભરી નથી = ગેરહાજર. ઠેકેદારને પૈસા જતા હોય એ ગેંગના મજૂરની કમાણી ફક્ત જોવા માટે — ગણતરી "ગેંગ ખાતું" લાઇનમાં (માપ બિલ સાથે).</div>'
   );
 }

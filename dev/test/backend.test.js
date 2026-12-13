@@ -28,7 +28,7 @@ run('setup()');
 ok('setup is idempotent (no second key)', env.logs.length === 1 && !/sh_[0-9a-f]{40}/.test(env.logs[0]));
 ok('setup puts the Sheet on India time and locale', env.ss.tz === 'Asia/Kolkata' && env.ss.locale === 'en_IN', { tz: env.ss.tz, locale: env.ss.locale });
 ok('log tabs are hidden, readable tabs exist', env.sheet('_tx').hidden && !!env.sheet('Transactions') && !!env.sheet('Attendance'));
-ok('tabs are trimmed to the columns they use', env.sheet('_tx').maxCols === 3 && env.sheet('Transactions').maxCols === 18 && env.sheet('Material').maxCols === 26 && env.sheet('Attendance').maxCols === 8);
+ok('tabs are trimmed to the columns they use', env.sheet('_tx').maxCols === 3 && env.sheet('Transactions').maxCols === 25 && env.sheet('Material').maxCols === 26 && env.sheet('Attendance').maxCols === 13 && env.sheet('Gangs').maxCols === 12);
 
 // ---- auth
 ok('wrong key is refused', call({ k: 'sh_' + '0'.repeat(40), op: 'hello' }).err === 'auth');
@@ -262,9 +262,9 @@ ok('mirror runs', call({ k: OWNER, op: 'mirror' }).done === true);
 const txRows = env.sheet('Transactions').rows.slice(1);
 ok('Transactions tab filled with names', txRows.some((x) => x[2] === 'Sankhari 66kV' && x[9] === 'Steel Traders'), txRows.length);
 ok('formula text was neutralised, not executed', txRows.some((x) => String(x[13]).startsWith('=HYPERLINK')));
-ok('Entry by shows the member name', txRows.some((x) => x[14] === 'Ramesh'));
-ok('Attendance tab has one row per labourer-day (updated in place)', env.sheet('Attendance').rows.slice(1).filter((x) => x[0] === 'L1_' + today).length === 1 && env.sheet('Attendance').rows.slice(1).find((x) => x[0] === 'L1_' + today)[4] === 0.5);
-ok('Labourers tab shows current bhav', env.sheet('Labourers').rows.slice(1).find((x) => x[0] === 'L1')[4] === 800 && env.sheet('Labourers').rows.slice(1).find((x) => x[0] === 'L1')[1] === 'Vinod Meena');
+ok('Entry by shows the member name', txRows.some((x) => x[21] === 'Ramesh'));
+ok('Attendance tab has one row per labourer-day (updated in place)', env.sheet('Attendance').rows.slice(1).filter((x) => x[0] === 'L1_' + today).length === 1 && env.sheet('Attendance').rows.slice(1).find((x) => x[0] === 'L1_' + today)[5] === 0.5);
+ok('Labourers tab shows current bhav', env.sheet('Labourers').rows.slice(1).find((x) => x[0] === 'L1')[5] === 800 && env.sheet('Labourers').rows.slice(1).find((x) => x[0] === 'L1')[1] === 'Vinod Meena');
 ok('mirror is idempotent', call({ k: OWNER, op: 'mirror' }).done === true && env.sheet('Transactions').rows.slice(1).filter((x) => x[0] === 'o-exp1').length === 1);
 
 // ---- access change, paging, epoch, removal

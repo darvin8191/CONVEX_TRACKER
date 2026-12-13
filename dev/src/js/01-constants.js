@@ -6,6 +6,7 @@ const TYPES = {
   pay: { l: 'પાર્ટીને ચૂકવ્યા', sign: -1, cls: 'exp', cash: true, site: true, party: true },
   upad: { l: 'ઉપાડ', sign: -1, cls: 'upad', cash: true, site: true, lab: true },
   settle: { l: 'મજૂર હિસાબ ચૂકવ્યો', sign: -1, cls: 'upad', cash: true, site: true, lab: true },
+  mapa: { l: 'માપ બિલ (ઠેકો)', sign: 0, cls: 'upad', cash: false, site: true, lab: true }, // a contractor earned by measurement: no cash moves
   lin: { l: 'ઉછીના લીધા', sign: 1, cls: 'lin', cash: true, party: true },
   lrep: { l: 'ઉછીના પાછા આપ્યા', sign: -1, cls: 'lout', cash: true, party: true },
   lout: { l: 'ઉછીના આપ્યા', sign: -1, cls: 'lin', cash: true, party: true },
@@ -17,7 +18,7 @@ const TYPES = {
 const TYPE_GROUPS = [
   ['exp', 'inc', 'upad', 'bill', 'pay'],
   ['lin', 'lrep', 'lout', 'lrec'],
-  ['settle', 'xfer', 'open', 'cnt'],
+  ['settle', 'mapa', 'xfer', 'open', 'cnt'],
 ];
 const CATS = [
   ['mat', 'મટીરીયલ'],
@@ -35,6 +36,44 @@ const CATS = [
   ['off', 'ઓફિસ / મોબાઇલ'],
   ['oth', 'અન્ય'],
 ];
+/** Kinds of work a gang does (the owner can add his own in settings). The keys are the same in the Sheet script. */
+const WORKS = [
+  ['sent', 'સેન્ટિંગ'],
+  ['bhar', 'ભરાઈ'],
+  ['chan', 'ચણતર'],
+  ['sal', 'સળિયા'],
+  ['khod', 'ખોદકામ'],
+  ['plas', 'પ્લાસ્ટર'],
+  ['chut', 'છૂટક મજૂર'],
+];
+/** Skills of a gang that is counted by heads (the owner can add his own on the gang). */
+const SKILLS = [
+  ['kar', 'કારીગર'],
+  ['maj', 'મજૂર'],
+  ['bai', 'બાઈ'],
+];
+/** Hajri buttons of a labourer: absent, half, present, one and a half, double. OT hours are added on top. */
+const HAJRI_V = [
+  [0, 'A'],
+  [0.5, '½'],
+  [1, 'P'],
+  [1.5, '1½'],
+  [2, '2'],
+];
+/** One checkbox each, for every user other than the owner. */
+const PERMS = [
+  ['att', 'હાજરી, ગેંગ અને મજૂર'],
+  ['exp', 'ખર્ચ'],
+  ['mat', 'માલ આવ્યો'],
+  ['upad', 'ઉપાડ / મજૂર હિસાબ'],
+  ['pay', 'પાર્ટીને ચૂકવણી'],
+  ['inc', 'આવક (RA બિલ)'],
+  ['rep', 'એની sites નો રિપોર્ટ'],
+];
+const PERM_SETS = {
+  sup: ['att', 'exp', 'mat'],
+  man: ['att', 'exp', 'mat', 'upad', 'pay', 'inc', 'rep'],
+};
 const MODES = [
   ['cash', 'Cash'],
   ['bank', 'Bank'],
@@ -57,7 +96,9 @@ const SITE_COLS = [
   ['#1C1E21', '#FFFFFF'],
 ];
 const MASTER = new Set(['site', 'lab', 'party', 'payer', 'set']);
-const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', cnt: 'રોકડ ગણી' };
+const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ', pay: 'પાર્ટીને ચૂકવ્યા', inc: 'આવક', cnt: 'રોકડ ગણી' };
+/** Units of a measurement bill. */
+const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'નંગ', 'કામ'];
 const UNITS = ['નંગ', 'થેલી', 'બંડલ', 'ટ્રીપ', 'brass', 'ton', 'kg', 'm³', 'cft', 'ltr', 'ટેન્કર', 'કલાક', 'sqft', 'rmt'];
 /*
  * Material items. u1/u2 = usual units for quantity-1 and quantity-2; roy = needs a royalty pass (Gujarat: mineral

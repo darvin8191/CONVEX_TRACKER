@@ -165,6 +165,7 @@ const Sync = {
         S.meta.bv = j.v || '1.0'; // version of the Sheet's script
         const old = S.meta.me;
         S.meta.me = j.me;
+        if (Array.isArray(j.us)) S.meta.us = j.us; // owner: every user's sites and pool ("કોણે આપ્યા" shows only the people of a site)
         const accNow = new Set((j.res && j.res.acc) || []);
         for (const id of accNow) {
           const r = S.rec.get(id);

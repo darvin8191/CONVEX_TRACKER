@@ -1,7 +1,6 @@
 /* settings */
 function sheetSettings() {
   const st = settings();
-  const ps = payers();
   const cloud = Sync.cfg();
   const cloudLine =
     '<button data-act="cloud"><div class="grow"><div>☁ Cloud — ' +
@@ -46,17 +45,24 @@ function sheetSettings() {
   const body =
     '<div class="menu">' +
     cloudLine +
-    '<button data-act="users"><div class="grow"><div>Users — supervisor / partner</div><div class="sub">કોને કઈ site, શું કરી શકે; invite link</div></div><span>›</span></button>' +
+    '<button data-act="users"><div class="grow"><div>Users — partner / manager / supervisor</div><div class="sub">કોને કઈ site, શું કરી શકે (✓); invite link</div></div><span>›</span></button>' +
     '<button data-act="sites"><div class="grow"><div>Sites (' +
     sites(true).length +
     ')</div><div class="sub">ઉમેરો, રંગ/code બદલો, બંધ કરો</div></div><span>›</span></button>' +
-    '<button data-act="payers"><div class="grow"><div>પૈસા કોના — payers (' +
-    ps.map((p) => esc(p.n)).join(', ') +
-    ')</div><div class="sub">Darvin / Ankur / supervisor નો site cash…</div></div><span>›</span></button>' +
+    '<button data-act="works"><div class="grow"><div>કામના પ્રકાર (હાજરીના tabs)</div><div class="sub">' +
+    esc(
+      workCats()
+        .map((w) => w.l)
+        .join(', '),
+    ) +
+    '</div></div><span>›</span></button>' +
     '<button data-act="cats"><div class="grow"><div>Categories</div><div class="sub">' +
     (st.cats || []).length +
     ' custom</div></div><span>›</span></button>' +
     '</div>' +
+    '<div class="fld"><label>1 હાજરી = કેટલા કલાક (OT કલાક ÷ આ = હાજરી)</label><input class="inp num" id="st-hpd" inputmode="decimal" value="' +
+    esc(hpd()) +
+    '"><div class="small mut">બદલશો તો જૂની OT પણ નવા કલાક પ્રમાણે ગણાશે.</div></div>' +
     '<div class="fld"><label>ઉપાડ limit divisor (બાકી ÷ આ = limit; 2.5 = 40%)</label><input class="inp num" id="st-div" inputmode="decimal" value="' +
     esc(st.div || 2.5) +
     '"></div>' +
@@ -93,31 +99,46 @@ function saveSettings() {
   const st = Object.assign({}, settings());
   const dv = evalAmt($('#st-div', ov).value);
   if (dv > 0) st.div = dv;
+  const h = evalAmt($('#st-hpd', ov).value);
+  if (!(h > 0 && h <= 24)) return void toast('1 હાજરી = 1 થી 24 કલાક લખો');
+  st.hpd = h;
   putLocal(st, { silent: true });
   closeSheet();
   render();
   toast('Settings save');
 }
-function sheetPayers() {
-  const ps = payers();
+/** Kinds of work = the first row of tabs in હાજરી (only kinds that have a gang show there). Built-in names can be changed. */
+function sheetWorks() {
   openSheet(
-    'Payers — પૈસા કોના',
-    '<div class="list">' +
-      ps.map((p) => '<div class="it"><input class="inp grow" data-pid="' + p.id + '" value="' + esc(p.n) + '"></div>').join('') +
-      '</div><div class="row"><input class="inp grow" id="py-new" placeholder="નવું નામ (દા.ત. Office)"><button class="btn" data-act="payer-add">+</button></div><div class="note">Payer = કોના પૈસા વપરાયા. દરેક payer નું cash / bank / UPI balance રિપોર્ટમાં દેખાય છે.</div>',
-    '<button class="btn pri grow" data-act="payers-save">Save</button>',
+    'કામના પ્રકાર',
+    '<div class="note">હાજરીમાં ઉપરના tabs આ નામે દેખાય — ફક્ત જે કામની ગેંગ હોય એ જ.</div><div class="list">' +
+      workCats()
+        .map((w) => '<div class="it"><input class="inp grow" data-wk="' + esc(w.k) + '" value="' + esc(w.l) + '"></div>')
+        .join('') +
+      '</div><div class="row"><input class="inp grow" id="wk-new" placeholder="નવું કામ (દા.ત. કલર)"><button class="btn" data-act="wk-add">+</button></div>',
+    '<button class="btn pri grow" data-act="wk-save">Save</button>',
   );
 }
-function savePayers() {
-  const ov = topSheet();
-  for (const i of $$('[data-pid]', ov)) {
-    const p = S.rec.get(i.dataset.pid);
-    const n = i.value.trim();
-    if (p && n && n !== p.n) putLocal(Object.assign({}, p, { n }), { silent: true });
+function saveWorks(ov, more) {
+  const st = Object.assign({}, settings());
+  const own = new Map((st.wk || []).filter((x) => x && x.k).map((x) => [x.k, x.l]));
+  const seen = new Set();
+  for (const i of $$('[data-wk]', ov)) {
+    const k = i.dataset.wk;
+    const l = i.value.trim() || workCats().find((x) => x.k === k).l;
+    if (seen.has(l)) return void toast('"' + l + '" બે વાર છે');
+    seen.add(l);
+    const def = (WORKS.find((x) => x[0] === k) || [])[1];
+    if (def && l === def) own.delete(k); // back to the built-in name
+    else own.set(k, l);
   }
-  closeSheet();
-  render();
-  toast('Payers save');
+  if (more) {
+    if (seen.has(more)) return void toast('આ કામ પહેલેથી છે');
+    own.set('w_' + Date.now().toString(36), more);
+  }
+  st.wk = [...own].map(([k, l]) => ({ k, l }));
+  putLocal(st, { silent: true });
+  return true;
 }
 function sheetCats() {
   const st = settings();

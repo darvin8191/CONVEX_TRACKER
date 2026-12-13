@@ -224,7 +224,7 @@ const m1 = mat.find((x) => x[0] === mid('t', 'mat0001'));
 ok('Material tab: one row per receipt with every detail', mat.length === 3 && m1[3] === 'સળિયા (TMT)' && m1[4] === 'Steel Traders' && m1[9] === 'GJ02AB1234' && m1[15] === '12:100 16:20' && m1[16] === 1444.8 && m1[18] === 'હા' && m1[22] === 'Ramesh', m1);
 ok('challan "0045" and note "1-2" stay text, not 45 / a date', m1[10] === '0045' && m1[20] === '1-2', [m1[10], m1[20]]);
 const tx = env.sheet('Transactions').rows.slice(1);
-ok('Transactions tab: status of verified / confirmed entries', tx.find((x) => x[0] === mid('t', 'exp0001'))[15] === '✔ ચકાસ્યું' && tx.find((x) => x[0] === 'X1')[15] === 'મળ્યા ✔', tx.find((x) => x[0] === 'X1'));
+ok('Transactions tab: status of verified / confirmed entries', tx.find((x) => x[0] === mid('t', 'exp0001'))[22] === '✔ ચકાસ્યું' && tx.find((x) => x[0] === 'X1')[22] === 'મળ્યા ✔', tx.find((x) => x[0] === 'X1'));
 ok('cash count listed with its name and no effect sign', tx.find((x) => x[0] === mid('t', 'cnt0001'))[3] === 'રોકડ ગણતરી' && tx.find((x) => x[0] === mid('t', 'cnt0001'))[5] === 0);
 ok('Sites tab shows the closing date', env.sheet('Sites').rows.slice(1).find((x) => x[0] === 'S1')[5] === daysAgo(1));
 ok('mirror idempotent', call({ k: OWNER, op: 'mirror' }).done === true && env.sheet('Material').rows.slice(1).length === 3);

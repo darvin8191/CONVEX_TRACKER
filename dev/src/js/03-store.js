@@ -113,8 +113,10 @@ function memberTypes() {
   const out = [];
   if (can('exp')) out.push('exp');
   if (can('mat')) out.push('bill');
-  if (can('upad')) out.push('upad');
-  if ((can('exp') || can('upad')) && myPool()) out.push('cnt');
+  if (can('upad')) out.push('upad', 'settle', 'mapa');
+  if (can('pay')) out.push('pay');
+  if (can('inc')) out.push('inc');
+  if ((can('exp') || can('upad') || can('pay') || can('inc')) && myPool()) out.push('cnt');
   return out;
 }
 /** The cash pool a supervisor works from ('' for the owner). */
@@ -248,12 +250,80 @@ function nameOf(id) {
   const r = S.rec.get(id);
   return r ? r.n || '' : '';
 }
-function rateOn(lab, iso) {
-  if (!lab) return 0;
+function rateOnList(rates, iso) {
   let r = 0;
-  const rs = (lab.rates || []).slice().sort((a, b) => (a.f < b.f ? -1 : 1));
-  for (const e of rs) if (e.f <= iso) r = e.r;
+  const rs = (rates || []).slice().sort((a, b) => (a.f < b.f ? -1 : 1));
+  for (const e of rs) if (e && e.f <= iso) r = Number(e.r) || 0;
   return r;
+}
+function rateOn(lab, iso) {
+  return lab ? rateOnList(lab.rates, iso) : 0;
+}
+/* ---------- gangs: a contractor's crew at one site, counted by name or by heads ---------- */
+function gangsAll() {
+  return recs('gang').sort(byName);
+}
+function gangsForSite(sid) {
+  return gangsAll().filter((g) => g.s === sid);
+}
+function gangOf(id) {
+  const g = S.rec.get(id);
+  return g && g.t === 'gang' && !g.x ? g : null;
+}
+/**
+ * Live entries that point to a site / party / labourer / gang / pool. A master that is in use is never deleted (its
+ * money would drop out of some totals and stay in others); it is switched off or closed instead.
+ */
+function usedBy(id) {
+  let n = 0;
+  for (const r of S.rec.values()) {
+    if (r.x || r.id === id || r.t === 'pbal') continue;
+    if (r.s === id || r.pt === id || r.l === id || r.g === id || r.p === id || r.p2 === id) n++;
+  }
+  return n;
+}
+/** The work kinds: the app's defaults and the owner's own (settings.wk), each {k, l}. */
+function workCats() {
+  const m = new Map(WORKS);
+  for (const x of settings().wk || []) if (x && x.k) m.set(x.k, x.l || x.k);
+  return [...m].map(([k, l]) => ({ k, l }));
+}
+function wkLabel(k) {
+  const w = workCats().find((x) => x.k === k);
+  return w ? w.l : k || 'બીજું';
+}
+/** Hours that make one hajri (OT hours are counted as hours ÷ this). */
+function hpd() {
+  const h = Number(settings().hpd);
+  return h > 0 && h <= 24 ? h : 8;
+}
+/** Skills of a head-count gang, each {k, l, rates}: its own list, else the defaults. */
+function gangSkills(g) {
+  const own = (g && Array.isArray(g.sk) && g.sk.length ? g.sk : SKILLS.map(([k, l]) => ({ k, l, rates: [] }))).filter((x) => x && x.k);
+  return own.map((x) => ({ k: x.k, l: x.l || (SKILLS.find((s) => s[0] === x.k) || [0, x.k])[1], rates: x.rates || [] }));
+}
+function skillRateOn(g, k, iso) {
+  const sk = gangSkills(g).find((x) => x.k === k);
+  return sk ? rateOnList(sk.rates, iso) : 0;
+}
+/**
+ * "કોણે આપ્યા": the owner's own pools, and the pool of each user who has access to this site (the owner gives a user
+ * his sites; a user who is not given this site is not shown here). `keep` = a pool already on the entry.
+ */
+function payersForSite(sid, keep) {
+  const us = (S.meta.us || []).filter((u) => u.role !== 'owner' && u.payer);
+  const byPool = new Map(us.map((u) => [u.payer, u]));
+  const list = payers().filter((p) => {
+    const u = byPool.get(p.id);
+    if (u) return u.active !== false && (!sid || (u.sites || []).includes(sid));
+    return !p.sv; // a pool of a user this device does not know (yet): not offered
+  });
+  if (keep && !list.some((p) => p.id === keep) && S.rec.get(keep)) list.push(S.rec.get(keep));
+  return list;
+}
+/** Members of a gang (labourers with g = gang). */
+function gangMembers(gid) {
+  return labsAll().filter((l) => l.g === gid);
 }
 function curRate(lab) {
   return rateOn(lab, todayISO());

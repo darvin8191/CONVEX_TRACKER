@@ -110,6 +110,7 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .seg button.h{background:var(--upad-bg);color:var(--upad);border-color:var(--upad)}
 .seg button.p{background:var(--inc-bg);color:var(--inc);border-color:var(--inc)}
 .seg button.o{background:var(--lin-bg);color:var(--lin);border-color:var(--lin)}
+.seg button.a0{color:var(--exp);border-color:var(--exp);border-style:dashed}
 .upbtn{min-height:52px;min-width:64px;padding:0 10px;border-radius:11px;border:var(--bw) dashed var(--upad);color:var(--upad);font-weight:700;font-size:14px;line-height:1.15}
 .upbtn.has{border-style:solid;background:var(--upad-bg)}
 .step{display:flex;align-items:center;gap:4px}
@@ -195,3 +196,24 @@ table.rep tr:last-child td{border-bottom:0}
 table.rep tr[data-act]{cursor:pointer}
 .it .t1 .tag+.tag{margin-left:2px}
 .it .t2.exp{color:var(--exp)} .it .t2.inc{color:var(--inc)} .it .t2.upad{color:var(--upad)}
+/* v1.2: two rows of tabs (kind → gang, type → category), gang page, OT hours */
+.tabs1 .chip{min-height:44px;font-size:16px}
+.tabs2{margin-top:-4px}
+.tabs2 .chip{min-height:38px;font-size:14px;background:var(--soft)}
+.tabs2 .chip.on{background:var(--accent-bg)}
+.chip .cnt{font-size:12px;font-weight:700;color:var(--mut);background:var(--soft);border-radius:999px;padding:0 7px;min-width:20px;text-align:center}
+.chip.on .cnt{background:var(--card);color:var(--accent)}
+.chip.add{border-style:dashed;color:var(--accent)}
+.sub{font-size:13px;font-weight:700;color:var(--mut);letter-spacing:.02em;margin:6px 2px -4px}
+.gcard{display:flex;flex-direction:column;gap:10px}
+.gcard .gh{display:flex;align-items:flex-start;gap:8px}
+.gcard .big{font-size:19px}
+.seg5{flex-wrap:nowrap}
+.seg5 button{min-width:0;padding:0 4px}
+.seg5 .ot,.step .ot{flex:0 0 auto;min-width:64px;width:auto;font-size:13px;font-weight:700;border:var(--bw) dashed var(--lin);color:var(--lin);background:var(--card);border-radius:11px;min-height:52px;padding:0 8px}
+.seg5 .ot.on,.step .ot.on{background:var(--lin-bg);border-style:solid}
+.step .ot{height:52px;margin-left:6px}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pick button{min-height:84px;border-radius:14px;border:var(--bw) solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:14px;line-height:1.2;padding:6px 4px;text-align:center}
+.pick .ic{font-size:24px;line-height:1}
+.pick .exp .ic{color:var(--exp)} .pick .inc .ic{color:var(--inc)} .pick .upad .ic{color:var(--upad)} .pick .lin .ic{color:var(--lin)} .pick .neu .ic{color:var(--fg)}

@@ -57,6 +57,11 @@ const ok = (name, cond, extra) => {
     await page.waitForFunction(() => typeof S !== 'undefined' && S.loaded);
     return { ctx, page };
   };
+  // the one "+" opens the picker; its first money button (ખર્ચ, or માલ આવ્યો) opens the entry form with every type chip
+  const plus = async (page) => {
+    await page.click('#fab');
+    await page.click('.ov .pick [data-act="tx-new"]');
+  };
   const synced = (page) => page.waitForFunction(() => Sync.state === 'ok' && Sync.dirty.size === 0 && !Sync.busy, null, { timeout: 20000 });
   const sync = async (page) => {
     await page.evaluate(() => Sync.run());
@@ -119,7 +124,7 @@ const ok = (name, cond, extra) => {
 
   // ---- owner gives him ₹10,000 cash
   await go(a, 'kharch');
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="xfer"]');
   await a.fill('#t-a', '10000');
   await a.click('[data-p="darvin"]');
@@ -148,7 +153,7 @@ const ok = (name, cond, extra) => {
   ok('…and the question is gone from his card', !/મળ્યા\?/.test(card));
 
   // ---- a steel delivery with the full detail
-  await b.click('#fab');
+  await plus(b);
   await b.click('[data-t="bill"]');
   await b.click('[data-act="mat-it"][data-v="stl"]');
   await b.fill('[data-dia="12"]', '100');
@@ -169,7 +174,7 @@ const ok = (name, cond, extra) => {
   ok('the receipt reached the Sheet with every detail', !!steel && steel.q === 120 && steel.wn === 1440 && steel.q2 === 1440 && steel.qu2 === 'kg' && steel.veh === 'GJ02AB1234' && steel.ch === '0045' && steel.ok === 1 && steel.br[12] === 100, steel);
 
   // ---- the same challan again: warned once, saved on the second tap
-  await b.click('#fab');
+  await plus(b);
   await b.click('[data-t="bill"]');
   await b.click('[data-act="mat-it"][data-v="stl"]');
   await b.fill('[data-dia="8"]', '50');
@@ -183,7 +188,7 @@ const ok = (name, cond, extra) => {
   await synced(b);
 
   // ---- sand without a royalty pass
-  await b.click('#fab');
+  await plus(b);
   await b.click('[data-t="bill"]');
   await b.click('[data-act="mat-it"][data-v="snd"]');
   await b.fill('#t-q', '1');
@@ -196,7 +201,7 @@ const ok = (name, cond, extra) => {
   await synced(b);
 
   // ---- an expense and a cash count
-  await b.click('#fab');
+  await plus(b);
   await b.fill('#t-a', '300');
   await b.click('[data-c="food"]');
   await b.click('[data-act="tx-save"]');
@@ -218,7 +223,7 @@ const ok = (name, cond, extra) => {
   // ================= owner: warnings, review, register =================
   await sync(a);
   await go(a, 'kharch');
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="lin"]');
   await a.selectOption('#t-pt', { label: 'Narsinh dada' });
   await a.fill('#t-a', '2000000');
@@ -229,8 +234,11 @@ const ok = (name, cond, extra) => {
   await a.click('[data-act="tx-save"]');
   ok('…paid through bank it saves on the next tap', (await a.$('#t-a')) === null || !(await a.isVisible('#t-a')));
   await go(a, 'report');
-  const rep = await a.innerText('#vc');
-  ok('report: supervisor pool with cash in hand and count difference', /Supervisor ખાતાં/.test(rep) && /Ramesh site cash/.test(rep) && /₹9,700/.test(rep) && /ફરક −₹200/.test(rep), rep.match(/Supervisor ખાતાં[\s\S]{0,200}/));
+  await a.click('[data-act="rs"][data-k="cash"]');
+  let rep = await a.innerText('#vc');
+  await a.click('[data-act="rs"][data-k="mat"]');
+  rep += '\n' + (await a.innerText('#vc'));
+  ok('report: supervisor pool with cash in hand and count difference', /Supervisor ખાતાં/.test(rep) && /Ramesh/.test(rep) && /₹9,700/.test(rep) && /ફરક −₹200/.test(rep), rep.match(/Supervisor ખાતાં[\s\S]{0,200}/));
   ok('report: material register with items, parties and flags', /માલ રજિસ્ટર/.test(rep) && /સળિયા \(TMT\)/.test(rep) && /રેતી/.test(rep) && /રોયલ્ટી પાસ નથી/.test(rep) && /ચલણ 0045 બે વાર/.test(rep), rep.match(/માલ રજિસ્ટર[\s\S]{0,600}/));
   await shot(a, 'v11-owner-report');
   await shotEl(a, '.card:has-text("Supervisor ખાતાં")', 'v11-owner-supervisors');
@@ -279,7 +287,7 @@ const ok = (name, cond, extra) => {
   // ---- a client RA bill: gross, deductions, net; later the retention comes back
   await a.evaluate(() => putLocal({ id: newId(), t: 'party', n: 'GETCO', k: 'client' }));
   await go(a, 'kharch');
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="inc"]');
   await a.click('[data-act="mat-tog"][data-v="showRa"]');
   await a.fill('#r-ra', 'RA-3');
@@ -294,7 +302,7 @@ const ok = (name, cond, extra) => {
   await a.click('[data-act="tx-save"]');
   const inc = await a.evaluate(() => [...S.rec.values()].find((r) => r.t === 'inc' && r.ra === 'RA-3'));
   ok('…saved with net as the amount and every deduction', inc && inc.a === 910000 && inc.gs === 1000000 && inc.dd.ret === 50000 && inc.dd.tds === 20000, inc);
-  await a.click('#fab');
+  await plus(a);
   await a.click('[data-t="inc"]');
   await a.fill('#t-a', '50000');
   await a.click('[data-act="mat-tog"][data-v="showRa"]');
@@ -309,6 +317,7 @@ const ok = (name, cond, extra) => {
   ok('client ledger: gross, net received, deductions; retention back to zero', /₹10,00,000/.test(led) && /₹9,60,000/.test(led) && /TDS ₹20,000/.test(led) && !/Retention \/ SD બાકી/.test(led), led.slice(0, 300));
   await a.click('[data-act="party-back"]');
   await go(a, 'report');
+  await a.click('[data-act="rs"][data-k=""]');
   ok('report: TDS deducted this financial year', /TDS \/ GST-TDS કપાયા/.test(await a.innerText('#vc')));
   await sync(a);
 

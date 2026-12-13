@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.1';
+var VERSION = '1.2';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -29,8 +29,15 @@ function dict_(o) {
   for (var k in o) m[k] = o[k];
   return m;
 }
-var MASTER_T = dict_({ site: 1, lab: 1, party: 1, payer: 1, set: 1 });
-var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1 });
+var MASTER_T = dict_({ site: 1, lab: 1, gang: 1, party: 1, payer: 1, set: 1 });
+/** What the owner can allow a user, one checkbox each. */
+var PERM_KEYS = ['att', 'exp', 'mat', 'upad', 'pay', 'inc', 'rep'];
+/** Money entries a user may make, by type (see memberTypes_ for which checkbox opens which). */
+var MEMBER_TX = dict_({ exp: 1, bill: 1, upad: 1, settle: 1, mapa: 1, pay: 1, inc: 1, cnt: 1 });
+/** Entry types a user with "રિપોર્ટ" receives for his sites (loans, transfers and openings stay the owner's). */
+var REP_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, cnt: 1 });
+var RA_DED = ['tds', 'gst', 'ret', 'roy', 'oth'];
+var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1 });
 /** How each money entry moves the balance of the pool in its `p` (a transfer moves two pools; bills and cash counts move none). */
 var POOL_SIGN = dict_({ exp: -1, inc: 1, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, open: 1 });
 /** Nominal mass of TMT bars, kg per metre (IS 1786), for the "bars x 12 m" weight check. */
@@ -207,7 +214,10 @@ function opUserSave_(d) {
   if (u.role !== 'owner') {
     var p = d.perms || {};
     u.sites = cleanIds_(d.sites);
-    u.perms = { exp: !!p.exp, mat: !!p.mat, att: !!p.att, upad: !!p.upad };
+    u.perms = {};
+    PERM_KEYS.forEach(function (k) {
+      u.perms[k] = !!p[k];
+    });
     u.payer = String(d.payer || '').slice(0, 80);
     var days = Math.floor(Number(d.days));
     u.days = isFinite(days) && days >= 0 && days <= 365 ? days : 7;
@@ -437,10 +447,10 @@ function checkOwner_(me, r) {
  * When the owner's change was made on a copy from before the supervisor's change, keep both instead of losing one.
  */
 function mergeLab_(r, st) {
-  if (!st || st.t !== 'lab' || st.mb === undefined || r.x || st.x) return r;
+  if (!st || (st.t !== 'lab' && st.t !== 'gang') || st.t !== r.t || st.mb === undefined || r.x || st.x) return r;
   if (!(r.u <= st.u && r.u > st.mb)) return r;
   var m = JSON.parse(JSON.stringify(r));
-  ['n', 'ph', 'act'].forEach(function (k) {
+  (st.t === 'lab' ? ['n', 'ph', 'act', 'g'] : ['n', 'act']).forEach(function (k) {
     if (st[k] !== undefined) m[k] = st[k];
   });
   m.u = st.u + 1;
@@ -451,9 +461,68 @@ function memberTypes_(me) {
     t = Object.create(null);
   if (p.exp) t.exp = 1;
   if (p.mat) t.bill = 1;
-  if (p.upad) t.upad = 1;
-  if ((p.exp || p.upad) && me.payer) t.cnt = 1; // whoever handles cash can note a cash count of his own pool
+  if (p.upad) {
+    t.upad = 1;
+    t.settle = 1; // "ઉપાડ / હિસાબ": the advance and the final payment of the same labourer or gang
+    t.mapa = 1; // and what a contractor earned by measurement (sqft x rate)
+  }
+  if (p.pay) t.pay = 1;
+  if (p.inc) t.inc = 1;
+  if ((p.exp || p.upad || p.pay || p.inc) && me.payer) t.cnt = 1; // whoever handles cash can note a cash count of his own pool
   return t;
+}
+/** A labourer or gang of one of his sites (for attendance and for advances / payments). */
+function crewOk_(me, M, x, t) {
+  return !!(x && x.t === t && !x.x && inSites_(me, x.s));
+}
+function num_(v, max) {
+  var n = Number(v);
+  return v != null && v !== '' && isFinite(n) && n >= 0 && n <= max ? Math.round(n * 1000) / 1000 : null;
+}
+/** Head counts or OT hours by skill: {kar: 3, maj: 5}. Unknown shapes give null. */
+function countMap_(o, max) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  var out = {},
+    n = 0;
+  for (var k in o) {
+    if (!/^[a-z0-9_]{1,12}$/.test(k) || n >= 12) continue;
+    var v = num_(o[k], max);
+    if (v !== null) {
+      out[k] = v;
+      n++;
+    }
+  }
+  return out;
+}
+/** Skills of a gang that works by head count: [{k, l, rates:[{f, r}]}]; the rates only when `withRates`. */
+function skills_(a, withRates) {
+  var out = [];
+  (Array.isArray(a) ? a : []).slice(0, 8).forEach(function (x) {
+    if (!x || !/^[a-z0-9_]{1,12}$/.test(String(x.k || ''))) return;
+    var o = { k: String(x.k), l: str_(x.l, 20) };
+    o.rates = withRates && Array.isArray(x.rates) ? x.rates.slice(0, 50) : [{ f: '2000-01-01', r: 0 }];
+    out.push(o);
+  });
+  return out;
+}
+/** Gross, deductions and RA number of a client bill, cleaned. */
+function raFields_(r, rec) {
+  if (r.ra) rec.ra = str_(r.ra, 20);
+  var g = num_(r.gs, 1e10);
+  if (g) rec.gs = g;
+  if (r.dd && typeof r.dd === 'object') {
+    var dd = {},
+      n = 0;
+    RA_DED.forEach(function (k) {
+      var v = num_(r.dd[k], 1e10);
+      if (v) {
+        dd[k] = v;
+        n++;
+      }
+    });
+    if (n) rec.dd = dd;
+  }
+  if (r.rel === true) rec.rel = true;
 }
 /** Has the owner closed this day for this site? Up to and including `lk`, a member changes nothing there. */
 function lockedOn_(M, s, d) {
@@ -529,7 +598,7 @@ function checkMember_(me, r, M, today, prev, since) {
   var dateOk = function (d) {
     return typeof d === 'string' && ISO_RE.test(d) && addDays_(d, 0) === d && d >= minD && d <= maxD; // a real calendar day
   };
-  if (r.t === 'exp' || r.t === 'bill' || r.t === 'upad' || r.t === 'cnt') {
+  if (MEMBER_TX[r.t]) {
     if (!memberTypes_(me)[r.t]) return { err: 'not_allowed' };
     if (!memberIdOk_(me, r.id, 't')) return { err: 'not_yours' };
     // the version stored NOW must also be one he may touch: no re-dating, moving or re-typing of an entry that is locked for him
@@ -543,26 +612,46 @@ function checkMember_(me, r, M, today, prev, since) {
       q = Number(r.q) || 0;
     if (!isFinite(a) || a < 0 || a > 1e9 || !isFinite(q) || q < 0 || q > 1e9) return { err: 'amount' };
     rec = { id: r.id, t: r.t, s: r.s, d: r.d, a: Math.round(a * 100) / 100, u: u, by: me.uid, w: me.uid };
-    if (r.t !== 'bill') {
+    if (r.t !== 'bill' && r.t !== 'mapa') {
       rec.p = old && old.p ? old.p : me.payer || ''; // the pool the owner assigned to this member - or what the owner put on this entry since
       rec.m = r.t !== 'cnt' && (r.m === 'bank' || r.m === 'upi') ? r.m : 'cash'; // a count is of cash in hand
     }
-    if (r.t === 'upad') {
-      lab = typeof r.l === 'string' ? M[r.l] : null;
-      if (!lab || lab.t !== 'lab' || lab.x || !inSites_(me, lab.s)) return { err: 'labourer' };
-      rec.l = r.l;
+    if (r.t === 'mapa') {
+      // a measurement bill of a gang on contract: quantity x rate is what it earned (no cash moves)
+      if (!r.g || !crewOk_(me, M, typeof r.g === 'string' ? M[r.g] : null, 'gang')) return { err: 'labourer' };
+      var mq = num_(r.q, 1e9),
+        mr = num_(r.rt, 1e7);
+      if (!mq || mr === null) return { err: 'amount' };
+      rec.g = r.g;
+      rec.q = mq;
+      rec.qu = str_(r.qu, 12);
+      rec.rt = mr;
+      rec.a = Math.round(mq * mr * 100) / 100;
+      a = rec.a;
+    } else if (r.t === 'upad' || r.t === 'settle') {
+      // one labourer (paid one by one) or a whole gang (paid through its contractor)
+      if (r.g) {
+        if (!crewOk_(me, M, typeof r.g === 'string' ? M[r.g] : null, 'gang')) return { err: 'labourer' };
+        rec.g = r.g;
+      } else {
+        lab = typeof r.l === 'string' ? M[r.l] : null;
+        if (!crewOk_(me, M, lab, 'lab')) return { err: 'labourer' };
+        rec.l = r.l;
+      }
     } else if (r.t !== 'cnt') {
       rec.c = str_(r.c, 40);
       if (r.pt) {
-        var pt = typeof r.pt === 'string' ? M[r.pt] : null;
-        if (!pt || pt.t !== 'party' || (pt.k !== 'vendor' && pt.k !== 'mukadam')) return { err: 'party' };
+        var pt = typeof r.pt === 'string' ? M[r.pt] : null,
+          kinds = r.t === 'inc' ? { client: 1 } : { vendor: 1, mukadam: 1 };
+        if (!pt || pt.t !== 'party' || pt.x || !kinds[pt.k]) return { err: 'party' };
         rec.pt = r.pt;
-      }
-      if (q > 0) {
+      } else if (r.t === 'pay') return { err: 'party' }; // a payment is always to somebody
+      if (q > 0 && (r.t === 'exp' || r.t === 'bill')) {
         rec.q = q;
         rec.qu = str_(r.qu, 12);
       }
       if (r.t === 'bill') matFields_(r, rec);
+      if (r.t === 'inc') raFields_(r, rec);
     }
     // a material receipt needs some quantity (pieces, weight, bars...), an expense an amount; a cash count may be zero
     if (r.t === 'bill' ? !(a > 0 || q > 0 || rec.q2 > 0 || rec.wn > 0 || rec.br) : r.t !== 'cnt' && !(a > 0)) return { err: 'amount' };
@@ -586,15 +675,30 @@ function checkMember_(me, r, M, today, prev, since) {
   if (r.t === 'att') {
     if (!p.att) return { err: 'not_allowed' };
     if (!dateOk(r.d)) return { err: 'date' };
-    lab = typeof r.l === 'string' ? M[r.l] : null;
-    if (!lab || lab.t !== 'lab' || lab.x || !inSites_(me, lab.s)) return { err: 'labourer' };
-    if (r.id !== r.l + '_' + r.d) return { err: 'bad_id' };
+    var gang = typeof r.g === 'string' && r.g ? M[r.g] : null;
+    lab = !r.g && typeof r.l === 'string' ? M[r.l] : null;
+    if (!(r.g ? crewOk_(me, M, gang, 'gang') : crewOk_(me, M, lab, 'lab'))) return { err: 'labourer' };
+    if (r.id !== (r.g || r.l) + '_' + r.d) return { err: 'bad_id' };
     if (se) return { err: se };
     var oldA = prev(r.id, 'att');
     if (oldA && !inSites_(me, oldA.s)) return { err: 'elsewhere' }; // marked at a site that is not his: not his to replace
-    var v = Number(r.v);
-    if (!isFinite(v) || v < 0 || v > 99) return { err: 'value' };
-    rec = { id: r.id, t: 'att', s: r.s, d: r.d, l: r.l, v: v, u: u, by: me.uid, w: me.uid };
+    rec = { id: r.id, t: 'att', s: r.s, d: r.d, u: u, by: me.uid, w: me.uid };
+    if (r.g) {
+      // a gang by head count: how many of each skill came that day, and their OT hours in all
+      var cm = countMap_(r.c, 999);
+      if (!cm) return { err: 'value' };
+      rec.g = r.g;
+      rec.c = cm;
+      var om = countMap_(r.oh, 9999);
+      if (om && Object.keys(om).length) rec.oh = om;
+    } else {
+      var v = Number(r.v);
+      if (!isFinite(v) || v < 0 || v > 99) return { err: 'value' };
+      rec.l = r.l;
+      rec.v = v;
+      var oh = num_(r.oh, 24);
+      if (oh) rec.oh = oh;
+    }
     if (r.x) rec.x = true;
     return (oldA && lockedOn_(M, oldA.s, oldA.d)) || lockedOn_(M, r.s, r.d) ? { rec: rec, lockErr: 'locked' } : { rec: rec };
   }
@@ -609,6 +713,12 @@ function checkMember_(me, r, M, today, prev, since) {
       if (name) rec.n = name;
       if (r.ph !== undefined) rec.ph = str_(r.ph, 20);
       if (r.act !== undefined) rec.act = r.act !== false;
+      if (r.g !== undefined) {
+        var g2 = typeof r.g === 'string' && r.g ? M[r.g] : null;
+        if (r.g && !(crewOk_(me, M, g2, 'gang') && g2.s === cur.s)) return { err: 'labourer' };
+        if (r.g) rec.g = r.g;
+        else delete rec.g;
+      }
       rec.u = Math.max(u, (cur.u || 0) + 1);
       rec.mb = cur.mb !== undefined ? cur.mb : cur.u || 0; // the owner's version this change sits on
       rec.w = me.uid;
@@ -617,12 +727,39 @@ function checkMember_(me, r, M, today, prev, since) {
     if (!memberIdOk_(me, r.id, 'l')) return { err: 'not_allowed' }; // same answer as for an existing foreign id
     if (!name) return { err: 'name' };
     if (se) return { err: se };
+    var nl = { id: r.id, t: 'lab', n: name, k: r.k === 'G' ? 'G' : 'L', s: r.s, ph: str_(r.ph, 20), act: true, rates: [{ f: '2000-01-01', r: 0 }], u: u, by: me.uid, w: me.uid, mb: 0 };
+    if (r.g) {
+      var g1 = typeof r.g === 'string' ? M[r.g] : null;
+      if (!(crewOk_(me, M, g1, 'gang') && g1.s === r.s)) return { err: 'labourer' };
+      nl.g = r.g;
+    }
+    return { rec: nl };
+  }
+  if (r.t === 'gang') {
+    // a contractor's gang at his site: he may start one and fix its name / active; rates, contractor and the way it is
+    // counted or paid are the owner's
+    if (!p.att) return { err: 'not_allowed' };
+    var gnm = str_(r.n, 60).trim();
+    if (cur) {
+      if (cur.t !== 'gang' || !inSites_(me, cur.s)) return { err: 'not_allowed' };
+      if (siteErr_(me, M, cur.s)) return { err: siteErr_(me, M, cur.s) };
+      rec = JSON.parse(JSON.stringify(cur));
+      if (gnm) rec.n = gnm;
+      if (r.act !== undefined) rec.act = r.act !== false;
+      rec.u = Math.max(u, (cur.u || 0) + 1);
+      rec.mb = cur.mb !== undefined ? cur.mb : cur.u || 0;
+      rec.w = me.uid;
+      return { rec: rec };
+    }
+    if (!memberIdOk_(me, r.id, 'g')) return { err: 'not_allowed' };
+    if (!gnm) return { err: 'name' };
+    if (se) return { err: se };
     return {
-      rec: { id: r.id, t: 'lab', n: name, k: r.k === 'G' ? 'G' : 'L', s: r.s, ph: str_(r.ph, 20), act: true, rates: [{ f: '2000-01-01', r: 0 }], u: u, by: me.uid, w: me.uid, mb: 0 }
+      rec: { id: r.id, t: 'gang', n: gnm, wk: str_(r.wk, 20), s: r.s, md: r.md === 'count' ? 'count' : 'names', pm: r.pm === 'member' ? 'member' : 'gang', bsl: [{ f: '2000-01-01', b: 'att' }], sk: skills_(r.sk, false), act: true, u: u, by: me.uid, w: me.uid, mb: 0 }
     };
   }
   if (r.t === 'party') {
-    if (!p.mat && !p.exp) return { err: 'not_allowed' };
+    if (!p.mat && !p.exp && !p.pay) return { err: 'not_allowed' };
     if (!memberIdOk_(me, r.id, 'p')) return { err: 'not_yours' };
     if (cur && (cur.t !== 'party' || cur.k !== 'vendor')) return { err: 'bad_id' };
     var pn = str_(r.n, 80).trim();
@@ -650,34 +787,53 @@ function pick_(r, keys) {
   return o;
 }
 /** Fields of his own money entries / material receipts that a member receives. */
-var OWN_F = ['id', 't', 's', 'd', 'a', 'p', 'm', 'c', 'pt', 'l', 'n', 'q', 'qu', 'q2', 'qu2', 'it', 'veh', 'ch', 'roy', 'wg', 'wt', 'wn', 'br', 'gr', 'ok', 'rm', 'drv', 'u', 'by', 'x', 'vf'];
+var OWN_F = ['id', 't', 's', 'd', 'a', 'p', 'm', 'c', 'pt', 'l', 'g', 'n', 'q', 'qu', 'rt', 'q2', 'qu2', 'it', 'veh', 'ch', 'roy', 'wg', 'wt', 'wn', 'br', 'gr', 'ok', 'rm', 'drv', 'ra', 'gs', 'dd', 'rel', 'u', 'by', 'x', 'vf'];
+/** Advances and payments to the labourers / gangs of his sites, by anybody: what he needs to show what each one is owed. */
+var CREW_PAY_F = ['id', 't', 's', 'd', 'a', 'l', 'g', 'n', 'q', 'qu', 'rt', 'u', 'by', 'x'];
 /** Fields of other entries on his cash pool (advances to him, what was noted as paid from his cash): the money only. */
 var POOL_F = ['id', 't', 'd', 'a', 'p', 'm', 'p2', 'm2', 'n', 'c', 'u', 'x', 'ak', 'vf'];
 /** Every field a member receives is named here. Whatever is not listed never leaves the Sheet for his phone. */
 function viewFor_(me, r, minD) {
   if (me.role === 'owner') return r;
   var p = me.perms || {},
-    money = p.exp || p.mat || p.upad;
+    money = p.exp || p.mat || p.upad || p.pay || p.inc || p.rep,
+    rates = p.upad || p.rep, // whoever pays labour, or reads the reports, sees what labour earns
+    crew = p.att || p.upad || p.rep;
   if (!(me.sites || []).length || !(money || p.att)) return null; // no site or no permission: nothing at all
   switch (r.t) {
     case 'site':
       return inSites_(me, r.id) ? pick_(r, ['id', 't', 'n', 'code', 'col', 'st', 'lk', 'u', 'x']) : null;
     case 'lab':
-      return (p.att || p.upad) && inSites_(me, r.s) ? pick_(r, ['id', 't', 'n', 'k', 's', 'ph', 'act', 'u', 'x']) : null; // no rates
+      return crew && inSites_(me, r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
+    case 'gang':
+      if (!crew || !inSites_(me, r.s)) return null;
+      var gv = pick_(r, ['id', 't', 'n', 'wk', 's', 'md', 'pm', 'pt', 'bsl', 'act', 'u', 'x']);
+      gv.sk = skills_(r.sk, rates); // without rates the bhav of each skill reads 0
+      return gv;
     case 'party':
-      return (p.exp || p.mat) && (r.k === 'vendor' || r.k === 'mukadam') ? pick_(r, ['id', 't', 'n', 'k', 'u', 'x']) : null; // names only, to pick a supplier
+      // names only, to pick one: suppliers / contractors for whoever enters or pays for material, labour or expenses,
+      // clients for whoever notes income or reads reports. Lenders stay the owner's.
+      if ((r.k === 'vendor' || r.k === 'mukadam') && (p.exp || p.mat || p.pay || p.upad || p.rep)) return pick_(r, ['id', 't', 'n', 'k', 'u', 'x']);
+      if (r.k === 'client' && (p.inc || p.rep)) return pick_(r, ['id', 't', 'n', 'k', 'u', 'x']);
+      return null;
     case 'payer':
-      return (p.exp || p.upad) && r.id === me.payer ? pick_(r, ['id', 't', 'n', 'u', 'x']) : null;
+      return money && r.id === me.payer ? pick_(r, ['id', 't', 'n', 'u', 'x']) : null;
     case 'set':
-      return p.exp || p.mat ? pick_(r, ['id', 't', 'cats', 'u']) : null;
+      var sv = pick_(r, ['id', 't', 'cats', 'wk', 'hpd', 'u']);
+      if (rates && r.div !== undefined) sv.div = r.div; // the advance limit is used by whoever gives advances
+      return sv;
     case 'att':
-      return p.att && inSites_(me, r.s) && typeof r.d === 'string' && r.d >= minD ? pick_(r, ['id', 't', 's', 'd', 'l', 'v', 'u', 'x']) : null;
+      return crew && inSites_(me, r.s) && typeof r.d === 'string' && r.d >= minD ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
     default:
       if (!TX_T[r.t] || typeof r.d !== 'string' || r.d < minD) return null;
       // money entries: the ones he entered himself, of the kinds he is allowed, for his sites
       if (memberTypes_(me)[r.t] && String(r.id).indexOf(me.uid + '-t') === 0 && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings)
+      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // advances and payments to the labour of his sites, so what each one is owed is right on his phone too
+      if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) return pick_(r, CREW_PAY_F);
       // and whatever moves the money of his own pool, so he can see what he received and what he should have in hand
-      if (me.payer && (p.exp || p.upad) && (r.p === me.payer || r.p2 === me.payer)) {
+      if (me.payer && money && (r.p === me.payer || r.p2 === me.payer)) {
         var o = pick_(r, POOL_F);
         if (inSites_(me, r.s)) o.s = r.s;
         return o;
@@ -732,7 +888,8 @@ function push_(me, recs) {
       if (!X[name]) X[name] = tabState_(name);
       return X[name][id];
     },
-    left = M ? rowsLeft_(me) : Infinity;
+    left = M ? rowsLeft_(me) : Infinity,
+    renamed = false;
   // masters first, so a labourer created in this batch exists before his attendance is checked
   var sorted = recs.slice().sort(function (a, b) {
     return (a && MASTER_T[a.t] ? 0 : 1) - (b && MASTER_T[b.t] ? 0 : 1);
@@ -743,9 +900,10 @@ function push_(me, recs) {
       if (M) v = checkMember_(me, r, M, today, prev, since);
       else {
         v = checkOwner_(me, r);
-        if (!v.err && v.rec.t === 'lab') {
+        if (!v.err && (v.rec.t === 'lab' || v.rec.t === 'gang')) {
           OM = OM || mastersState_();
-          v.rec = mergeLab_(v.rec, OM[v.rec.id]);
+          v.was = OM[v.rec.id] || null; // the stored version, before this change (to see what changed)
+          v.rec = mergeLab_(v.rec, v.was || undefined);
           OM[v.rec.id] = v.rec;
         }
       }
@@ -783,6 +941,13 @@ function push_(me, recs) {
     }
     if (left <= 0) return rej.push({ id: v.rec.id, why: 'quota' });
     left--;
+    if (name === 'm') {
+      // a renamed site / gang / labourer / party / payer, or a changed rate, way of counting or hours-per-hajri: these are
+      // written into many rows of the readable tabs (names, earnings), so every row is read again
+      var before = M ? M[v.rec.id] : v.was !== undefined ? v.was : (OM = OM || mastersState_())[v.rec.id];
+      if (before && MIRROR_KEYS.some(function (k) { return JSON.stringify(before[k]) !== JSON.stringify(v.rec[k]); })) renamed = true;
+      if (!M) OM[v.rec.id] = v.rec;
+    }
     rows[name].push(v.rec);
     if (M && name === 'm') M[v.rec.id] = v.rec;
     if (X[name]) X[name][v.rec.id] = v.rec;
@@ -792,6 +957,7 @@ function push_(me, recs) {
     if (rows[name].length) appendRecs_(name, rows[name], me.name);
   });
   if (M) rowsUsed_(me, rows.m.length + rows.tx.length + rows.att.length);
+  if (renamed) props_().setProperty('MR', '1'); // the next mirror run reads every row again, so every tab shows the new name
   return fix.length ? { acc: acc, rej: rej, fix: fix } : { acc: acc, rej: rej };
 }
 
@@ -852,7 +1018,7 @@ function pullMemberFull_(me, req, minD) {
       if (v) all.push(v);
     }
     // his phone receives only the last ~2 months: what his pool held before that arrives as one opening figure
-    if (name === 'tx' && me.payer && (pm.exp || pm.upad) && (me.sites || []).length)
+    if (name === 'tx' && me.payer && (pm.exp || pm.upad || pm.pay || pm.inc || pm.mat || pm.rep) && (me.sites || []).length)
       all.push({ id: 'pb_' + me.uid, t: 'pbal', p: me.payer, d: minD, pb: poolOpening_(me, st, minD), u: Date.now() });
   });
   // pages are "after this id" in a fixed order: a numeric offset skips records when the list changes between two pages
@@ -908,6 +1074,10 @@ function opSync_(me, req) {
     out.pullErr = me.role === 'owner' ? String((e && e.message) || e).slice(0, 200) : '1';
     delete out.reset;
   }
+  if (me.role === 'owner')
+    out.us = listUsers_().map(function (u) {
+      return { uid: u.uid, name: u.name, role: u.role, sites: u.sites, perms: u.perms, payer: u.payer, active: u.active };
+    });
   touchSeen_(me);
   try {
     maybeMirror_();
@@ -918,10 +1088,15 @@ function opSync_(me, req) {
 /* ---------------- readable tabs (one-way mirror of the logs) ---------------- */
 // `text`: columns (1-based) kept as plain text, so "0045" stays "0045" and "1-2" never becomes a date
 var MIRROR = {
-  tx: { tab: 'Transactions', head: ['id', 'તારીખ', 'Site', 'પ્રકાર', 'રકમ', 'Sign', 'ખાતું (કોણે)', 'Mode', 'Category', 'પાર્ટી', 'મજૂર', 'જથ્થો', 'Unit', 'Note', 'Entry by', 'Status', 'Updated', 'Deleted'], text: [1, 2, 13, 14] },
-  att: { tab: 'Attendance', head: ['id', 'તારીખ', 'Site', 'મજૂર', 'હાજરી', 'Entry by', 'Updated', 'Deleted'], text: [1, 2] },
+  tx: {
+    tab: 'Transactions',
+    head: ['id', 'તારીખ', 'Site', 'પ્રકાર', 'રકમ', 'Sign', 'ખાતું (કોણે)', 'Mode', 'Category', 'પાર્ટી', 'મજૂર / ગેંગ', 'જથ્થો', 'Unit', 'Note', 'RA નં.', 'Gross', 'TDS', 'GST-TDS', 'Retention / SD', 'Royalty', 'બીજી કપાત', 'Entry by', 'Status', 'Updated', 'Deleted'],
+    text: [1, 2, 13, 14, 15]
+  },
+  att: { tab: 'Attendance', head: ['id', 'તારીખ', 'Site', 'ગેંગ', 'મજૂર', 'હાજરી', 'OT કલાક', 'ગણતરી', 'કુલ હાજરી', 'કમાણી ₹', 'Entry by', 'Updated', 'Deleted'], text: [1, 2, 8] },
   site: { tab: 'Sites', head: ['id', 'નામ', 'Code', 'Client', 'Status', 'હિસાબ બંધ તારીખ', 'Updated', 'Deleted'], text: [1, 3, 6] },
-  lab: { tab: 'Labourers', head: ['id', 'નામ', 'પ્રકાર', 'Site', 'Bhav (હાલ)', 'Active', 'Phone', 'Updated', 'Deleted'], text: [1, 7] },
+  lab: { tab: 'Labourers', head: ['id', 'નામ', 'પ્રકાર', 'Site', 'ગેંગ', 'Bhav (હાલ)', 'Active', 'Phone', 'Updated', 'Deleted'], text: [1, 8] },
+  gang: { tab: 'Gangs', head: ['id', 'નામ', 'કામ', 'Site', 'હાજરીની રીત', 'પૈસા કોને', 'હિસાબ', 'ઠેકેદાર', 'ભાવ (હાલ)', 'Active', 'Updated', 'Deleted'], text: [1, 7, 9] },
   party: { tab: 'Parties', head: ['id', 'નામ', 'પ્રકાર', 'Phone', 'Updated', 'Deleted'], text: [1, 4] },
   payer: { tab: 'Payers', head: ['id', 'નામ', 'Updated', 'Deleted'], text: [1] },
   mat: {
@@ -931,11 +1106,17 @@ var MIRROR = {
     row: matRow_
   }
 };
-var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી' };
-var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0 };
+var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ (ઠેકો)', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી' };
+var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, mapa: 0, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0 };
 var ITEM_L = { cem: 'સિમેન્ટ', stl: 'સળિયા (TMT)', snd: 'રેતી', kap: 'કપચી', grt: 'ગ્રીટ', met: 'મેટલ', mur: 'મુરમ', gsb: 'GSB', brk: 'ઈંટ', fab: 'Fly-ash ઈંટ', aac: 'AAC block', rmc: 'RMC', wat: 'પાણી ટેન્કર', dsl: 'ડીઝલ', shu: 'સેન્ટિંગ / plywood', hw: 'હાર્ડવેર', ele: 'ઇલેક્ટ્રિક', plm: 'પ્લમ્બિંગ' };
 var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', oth: 'અન્ય' };
 var KIND_L = { vendor: 'દુકાન / સપ્લાયર', mukadam: 'મુકાદમ / પેટા-કોન્ટ્રાક્ટર', client: 'ક્લાયન્ટ / આવક', lender: 'ઉછીના (લેણ-દેણ)' };
+/** Kinds of work a gang does (the app's defaults; the owner can add his own in settings). */
+var WK_L = { sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', sal: 'સળિયા', khod: 'ખોદકામ', plas: 'પ્લાસ્ટર', chut: 'છૂટક મજૂર' };
+var SK_L = { kar: 'કારીગર', maj: 'મજૂર', bai: 'બાઈ' };
+/** Fields of a master (or of the settings) that other rows of the readable tabs are made from: names, rates, a labourer's
+ *  gang, a gang's skills and way of payment, hours per hajri, work and category names. A change re-reads every row. */
+var MIRROR_KEYS = ['n', 'rates', 'g', 'sk', 'bsl', 'hpd', 'wk', 'cats'];
 
 MIRROR = dict_(MIRROR);
 ITEM_L = dict_(ITEM_L);
@@ -943,6 +1124,8 @@ TYPE_L = dict_(TYPE_L);
 TYPE_SIGN = dict_(TYPE_SIGN);
 CAT_L = dict_(CAT_L);
 KIND_L = dict_(KIND_L);
+WK_L = dict_(WK_L);
+SK_L = dict_(SK_L);
 /** Only numbers, booleans, valid dates and escaped text ever reach a readable tab. */
 function isDate_(v) {
   return Object.prototype.toString.call(v) === '[object Date]';
@@ -965,6 +1148,93 @@ function rateNow_(lab) {
     }
   });
   return r;
+}
+/** Bhav on a day from an effective-dated list [{f, r}]. */
+function rateOn_(rates, d) {
+  var best = '',
+    r = 0;
+  (Array.isArray(rates) ? rates : []).forEach(function (e) {
+    if (e && e.f <= d && e.f >= best) {
+      best = e.f;
+      r = Number(e.r) || 0;
+    }
+  });
+  return r;
+}
+/** Hours that make one hajri (settings, 8 if not set). */
+function hpd_(M) {
+  var h = Number(M.settings && M.settings.hpd);
+  return isFinite(h) && h > 0 && h <= 24 ? h : 8;
+}
+function wkName_(M, k) {
+  if (!k) return '';
+  var own = (M.settings && Array.isArray(M.settings.wk) && M.settings.wk) || [];
+  for (var i = 0; i < own.length; i++) if (own[i] && own[i].k === k) return own[i].l || k;
+  return WK_L[k] || k;
+}
+function skName_(g, k) {
+  var sk = (g && Array.isArray(g.sk) && g.sk) || [];
+  for (var i = 0; i < sk.length; i++) if (sk[i] && sk[i].k === k) return sk[i].l || SK_L[k] || k;
+  return SK_L[k] || k;
+}
+/** How a gang is paid on a day: 'att' (hajri x bhav) or 'mapa' (measurement bills), from its dated list. */
+function basisOn_(g, d) {
+  var b = 'att',
+    f = '';
+  ((g && Array.isArray(g.bsl) && g.bsl) || []).forEach(function (x) {
+    if (x && typeof x.f === 'string' && x.f <= d && x.f >= f) {
+      f = x.f;
+      b = x.b === 'mapa' ? 'mapa' : 'att';
+    }
+  });
+  return b;
+}
+/** One attendance record: hajri (with OT hours turned into hajri), what it earns, and the head counts as text. */
+function attCalc_(r, M) {
+  var h = hpd_(M),
+    out = { base: '', ot: '', cnt: '', tot: 0, earn: 0 };
+  if (r.g && r.c && typeof r.c === 'object') {
+    var g = M[r.g],
+      parts = [],
+      otAll = 0,
+      keys = Object.keys(r.c);
+    if (r.oh && typeof r.oh === 'object')
+      Object.keys(r.oh).forEach(function (k) {
+        if (keys.indexOf(k) < 0) keys.push(k);
+      });
+    keys.forEach(function (k) {
+      var n = Number(r.c[k]) || 0,
+        o = Number(r.oh && r.oh[k]) || 0,
+        rate = 0;
+      ((g && g.sk) || []).forEach(function (x) {
+        if (x && x.k === k) rate = rateOn_(x.rates, r.d || '');
+      });
+      out.tot += n + o / h;
+      out.earn += (n + o / h) * rate;
+      otAll += o;
+      if (n || o) parts.push(skName_(g, k) + ' ' + n + (o ? ' + OT ' + o + ' ક.' : ''));
+    });
+    out.cnt = parts.join(' · ');
+    out.ot = otAll || '';
+  } else {
+    var v = Number(r.v) || 0,
+      oh = Number(r.oh) || 0,
+      lab = r.l ? M[r.l] : null;
+    out.base = v;
+    out.ot = oh || '';
+    out.tot = v + oh / h;
+    out.earn = out.tot * (lab ? rateOn_(lab.rates, r.d || '') : 0);
+  }
+  out.tot = Math.round(out.tot * 1000) / 1000;
+  out.earn = Math.round(out.earn * 100) / 100;
+  // a day its gang is paid by measurement: the hajri is kept to compare, and earns nothing here (the measurement bill does)
+  var lb = r.l ? M[r.l] : null,
+    gb = r.g ? M[r.g] : lb && lb.g ? M[lb.g] : null;
+  if (gb && gb.t === 'gang' && basisOn_(gb, r.d || '') === 'mapa') {
+    out.cnt = (out.cnt ? out.cnt + ' · ' : '') + 'માપ પ્રમાણે ઠેકો — હાજરીથી ₹' + out.earn + ' થાત, ગણાતું નથી';
+    out.earn = '';
+  }
+  return out;
 }
 function catName_(M, id) {
   if (!id) return '';
@@ -1037,19 +1307,42 @@ function rowFor_(r, M, U) {
     return x ? x.n || '' : '';
   };
   var by = r.by ? U[r.by] || r.by : '',
-    upd = new Date(r.u || 0),
+    upd = r.u > 1e12 ? new Date(r.u) : '', // a built-in record (u = 1) has no real "updated" time
     del = r.x ? 'હા' : '';
   switch (r.t) {
     case 'site':
       return [r.id, r.n || '', r.code || '', r.cl || '', r.st === 'closed' ? 'closed' : 'active', typeof r.lk === 'string' ? r.lk : '', upd, del];
     case 'lab':
-      return [r.id, r.n || '', r.k === 'G' ? 'ગેંગ' : 'મજૂર', nm(r.s), rateNow_(r), r.act === false ? 'ના' : 'હા', r.ph || '', upd, del];
+      return [r.id, r.n || '', r.k === 'G' ? 'ગેંગ' : 'મજૂર', nm(r.s), nm(r.g), rateNow_(r), r.act === false ? 'ના' : 'હા', r.ph || '', upd, del];
+    case 'gang':
+      var today = todayIST_(),
+        bhav =
+          r.md === 'count'
+            ? ((Array.isArray(r.sk) && r.sk) || [])
+                .map(function (x) {
+                  return (x.l || SK_L[x.k] || x.k) + ' ₹' + rateOn_(x.rates, today);
+                })
+                .join(' · ')
+            : 'નામ પ્રમાણે';
+      var bsl = (Array.isArray(r.bsl) && r.bsl.length ? r.bsl : [{ f: '2000-01-01', b: 'att' }])
+        .slice()
+        .sort(function (a, b) {
+          return a.f < b.f ? -1 : 1;
+        });
+      var basis = bsl
+        .map(function (x) {
+          return (x.b === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે') + (x.f > '2000-01-01' ? ' (' + x.f + ' થી)' : '');
+        })
+        .join(' → ');
+      return [r.id, r.n || '', wkName_(M, r.wk), nm(r.s), r.md === 'count' ? 'ગણતરી' : 'નામ', r.pm === 'member' ? 'દરેક મજૂરને' : 'ઠેકેદારને', basis, nm(r.pt), bhav, r.act === false ? 'ના' : 'હા', upd, del];
     case 'party':
       return [r.id, r.n || '', KIND_L[r.k] || r.k || '', r.ph || '', upd, del];
     case 'payer':
       return [r.id, r.n || '', upd, del];
     case 'att':
-      return [r.id, r.d || '', nm(r.s), nm(r.l), Number(r.v) || 0, by, upd, del];
+      var ac = attCalc_(r, M),
+        lb = r.l ? M[r.l] : null;
+      return [r.id, r.d || '', nm(r.s), nm(r.g || (lb && lb.g)), nm(r.l), ac.base, ac.ot, ac.cnt, ac.tot, ac.earn, by, upd, del];
     case 'set':
       return null;
     default:
@@ -1065,12 +1358,19 @@ function rowFor_(r, M, U) {
         x ? (r.m || '') + ' → ' + (r.m2 || '') : r.m || '',
         catName_(M, r.c),
         nm(r.pt),
-        nm(r.l),
+        r.g ? 'ગેંગ: ' + nm(r.g) : nm(r.l),
         r.q || '',
-        r.qu || '',
+        (r.qu || '') + (r.t === 'mapa' && r.rt ? ' × ₹' + r.rt : ''),
         r.n || '',
+        r.ra || '',
+        Number(r.gs) || '',
+        Number(r.dd && r.dd.tds) || '',
+        Number(r.dd && r.dd.gst) || '',
+        Number(r.dd && r.dd.ret) || '',
+        Number(r.dd && r.dd.roy) || '',
+        Number(r.dd && r.dd.oth) || '',
         by,
-        status_(r),
+        status_(r) + (r.t === 'mapa' && basisOn_(M[r.g], r.d || '') !== 'mapa' ? (r.vf || r.ak ? ' · ' : '') + 'ગણાતું નથી (એ દિવસે હાજરી પ્રમાણે)' : ''),
         upd,
         del
       ];
@@ -1113,13 +1413,62 @@ function upsertMirror_(def, recs, M, U) {
     for (i = 0; i < vals.length; i++) {
       var nw = upd[minR + i];
       var oldU = isDate_(vals[i][uIdx]) ? vals[i][uIdx].getTime() : 0;
-      vals[i] = nw && isDate_(nw[uIdx]) && nw[uIdx].getTime() >= oldU ? nw : vals[i].map(safe_); // untouched rows are re-escaped before writing back
+      vals[i] = nw && (isDate_(nw[uIdx]) ? nw[uIdx].getTime() : 0) >= oldU ? nw : vals[i].map(safe_); // untouched rows are re-escaped before writing back
     }
     rng.setValues(vals);
   }
   if (app.length) appendRows_(sh, app, def.text);
 }
+/** The columns of every readable tab, as one string: when a new version changes them, the tabs are rebuilt. */
+function mirrorSig_() {
+  var a = [];
+  for (var k in MIRROR) a.push(MIRROR[k].tab + ':' + MIRROR[k].head.join('|'));
+  return a.sort().join('\n');
+}
+/** A readable tab with the columns of this version: an old one is replaced (it holds no data of its own). */
+function freshTab_(ss, def) {
+  var sh = ss.getSheetByName(def.tab),
+    idx = null;
+  if (sh) {
+    var w = sh.getLastColumn(),
+      head = w ? sh.getRange(1, 1, 1, w).getValues()[0].map(String) : [];
+    if (head.join('|') === def.head.map(safe_).join('|')) return false; // already this version
+    idx = sh.getIndex();
+    ss.deleteSheet(sh);
+  }
+  sh = idx ? ss.insertSheet(def.tab, idx - 1) : ss.insertSheet(def.tab);
+  sh.getRange(1, 1, 1, def.head.length).setValues([def.head.map(safe_)]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  try {
+    if (sh.getMaxColumns() > def.head.length) sh.deleteColumns(def.head.length + 1, sh.getMaxColumns() - def.head.length);
+  } catch (e) {}
+  (def.text || [1]).forEach(function (c) {
+    try {
+      sh.getRange(1, c, sh.getMaxRows(), 1).setNumberFormat('@');
+    } catch (e) {}
+  });
+  try {
+    sh.protect().setWarningOnly(true);
+  } catch (e) {}
+  return true;
+}
+/** Once after an update that changed columns: rebuild the readable tabs from the logs (the logs are never touched). */
+function ensureMirrorSchema_() {
+  var P = props_(),
+    sig = mirrorSig_();
+  if (P.getProperty('MS') === sig) return;
+  var ss = ss_(),
+    changed = false;
+  for (var k in MIRROR) if (freshTab_(ss, MIRROR[k])) changed = true;
+  if (changed) P.deleteProperty('MP'); // read every log row again into the new tabs
+  P.setProperty('MS', sig);
+}
 function refreshMirror_(maxMs) {
+  ensureMirrorSchema_();
+  if (props_().getProperty('MR')) {
+    props_().deleteProperty('MP');
+    props_().deleteProperty('MR');
+  }
   var t0 = Date.now(),
     P = props_(),
     pos = JSON.parse(P.getProperty('MP') || '{}'),
