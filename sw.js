@@ -1,9 +1,25 @@
 // CONVEX_TRACKER service worker: keeps the app itself on the device so it opens with no internet.
 // Data never passes through here — records live in IndexedDB and sync calls go straight to the network.
-const VERSION = 'convex-tracker-54961baa72';
+const VERSION = 'convex-tracker-25fc21c298';
 const ASSETS = ['./', './index.html', './manifest.json', './xlsx.full.min.js', './qrcode.js', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)));
+  e.waitUntil(
+    (async () => {
+      // straight from the server (not the browser's copy), and only when the page really is this version: right after
+      // an upload GitHub can serve the new sw.js before the new index.html for a few minutes. A failed install is tried
+      // again the next time the app opens; the old version keeps working meanwhile.
+      const got = await Promise.all(
+        ASSETS.map(async (u) => {
+          const r = await fetch(new Request(u, { cache: 'reload' }));
+          if (!r.ok) throw new Error(u + ' ' + r.status);
+          return [u, r];
+        }),
+      );
+      for (const [u, r] of got) if ((u === './' || u === './index.html') && !(await r.clone().text()).includes(VERSION)) throw new Error(u + ' is not ' + VERSION + ' yet');
+      const c = await caches.open(VERSION);
+      await Promise.all(got.map(([u, r]) => c.put(u, r)));
+    })(),
+  );
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))));

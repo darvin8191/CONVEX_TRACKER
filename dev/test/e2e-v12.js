@@ -100,6 +100,7 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
     await a.fill('#s-code', c);
     await save(a, 'site-save');
   }
+  await a.waitForFunction(() => sites().length === 2 && !UI.sheets.length);
   const SA = await a.evaluate(() => sites().find((s) => s.code === 'TSA').id);
   const SB = await a.evaluate(() => sites().find((s) => s.code === 'TSB').id);
   await a.evaluate((s) => {

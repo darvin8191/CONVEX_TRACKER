@@ -163,7 +163,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 
 ## Update
 
-- **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે.
+- **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે (upload પછી GitHub ને થોડી મિનિટ લાગે; ત્યાં સુધી જૂનું version ચાલે). Settings ના નીચે version અને build દેખાય છે.
 - Cloud screen માં "Sheet script v…" દેખાય છે; app કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો.
 - **Backend (Code.gs):** Apps Script માં નવો code paste → Save → **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. *"New deployment" ક્યારેય નહીં* — URL બદલાઈ જશે અને બધા devices માં ફરી નાખવો પડશે.
 
@@ -205,6 +205,7 @@ node dev/test/v12.test.js      # v1.2 rules: gangs, head counts, OT, one checkbo
 node dev/test/v12b.test.js     # v1.2: measurement bills, dated way of payment, rows that follow every change
 node dev/test/e2e-v12.js       # v1.2 screens: tabs, gangs, OT, the one "+", measurement bills, shadow figures
 node dev/test/e2e-fixes.js     # fixes found on the live dummy site
+node dev/test/e2e-sw.js        # the offline copy never installs half-updated (new sw.js before the new page)
 ```
 
 Excel export uses SheetJS (`xlsx.full.min.js`, Apache-2.0, see `xlsx.LICENSE.txt`). QR codes use qrcode-generator by Kazuhiko Arase (`qrcode.js`, MIT, see `qrcode.LICENSE.txt`).

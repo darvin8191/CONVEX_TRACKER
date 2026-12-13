@@ -74,6 +74,8 @@ def main():
                 h.update(name.encode() + f.read())
     version = 'convex-tracker-' + h.hexdigest()[:10]
     write(read(SRC, 'static', 'sw.js').replace('__VERSION__', version), DIST, 'sw.js')
+    # the page carries its own version, so the service worker installs a version only with its own index.html
+    write(html.replace('__BUILD__', version), DIST, 'index.html')
     write('', DIST, '.nojekyll')
     write(read(ROOT, 'apps-script', 'part1.js') + read(ROOT, 'apps-script', 'part2.js'), DIST, 'apps-script', 'Code.gs')
     print('built', version, '- index.html', len(html.encode('utf-8')), 'bytes')

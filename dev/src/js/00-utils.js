@@ -6,6 +6,7 @@
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
 const APP_VER = '1.2';
+const BUILD = '__BUILD__'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>

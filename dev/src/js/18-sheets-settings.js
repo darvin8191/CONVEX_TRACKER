@@ -10,7 +10,7 @@ function sheetSettings() {
     '</div></div><span>›</span></button>';
   const outdoor =
     '<div class="tog"><span>☀ Outdoor mode (તડકામાં વાંચવા)</span><button class="sw' + (UI.outdoor ? ' on' : '') + '" data-act="outdoor"></button></div>';
-  const foot = '<div class="small mut">CONVEX_TRACKER v' + APP_VER + ' · records ' + S.rec.size + (me() ? ' · ' + esc(me().name) : ' · આ device પર જ') + '</div>';
+  const foot = '<div class="small mut">CONVEX_TRACKER v' + APP_VER + ' (' + BUILD.slice(-6) + ') · records ' + S.rec.size + (me() ? ' · ' + esc(me().name) : ' · આ device પર જ') + '</div>';
   if (isMember()) {
     const m = me();
     openSheet(
