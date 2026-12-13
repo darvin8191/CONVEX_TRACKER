@@ -120,7 +120,8 @@ function clientCard(pid) {
     '</div></div><div class="kpi"><div class="l">ચોખ્ખા મળ્યા</div><div class="v num inc">' +
     money(c.net) +
     '</div></div>' +
-    (Math.round(c.retDue) ? '<div class="kpi"><div class="l">Retention / SD બાકી</div><div class="v num upad">' + money(c.retDue) + '</div></div>' : '') +
+    (Math.round(c.retDue) ? '<div class="kpi"><div class="l">Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(c.retDue) + '</div></div>' : '') +
+    (Math.round(partyBal(pid).depDue) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) બાકી</div><div class="v num lout">' + money(partyBal(pid).depDue) + '</div></div>' : '') +
     '</div>' +
     (ded ? '<div class="small mut" style="margin-top:6px">કપાત: ' + ded + '</div>' : '') +
     '</div>'

@@ -14,11 +14,22 @@ const TYPES = {
   xfer: { l: 'Transfer', sign: 0, cls: 'neu', cash: true },
   open: { l: 'Opening balance', sign: 1, cls: 'neu', cash: true },
   cnt: { l: 'રોકડ ગણતરી', sign: 0, cls: 'neu', cash: false, site: true, count: true }, // a note of cash counted in hand: moves no money
+  // money held by the client (EMD, security deposit, FDR / BG margin): out of the pool, not an expense; it comes back
+  dep: { l: 'ડિપોઝિટ આપી (EMD / SD)', sign: -1, cls: 'lout', cash: true, site: true, party: true, dk: true },
+  depr: { l: 'ડિપોઝિટ પાછી મળી', sign: 1, cls: 'lin', cash: true, site: true, party: true, dk: true },
 };
+/** What a deposit is for (stored in `c`). */
+const DEP_KINDS = [
+  ['emd', 'EMD'],
+  ['sd', 'Security Deposit'],
+  ['fdr', 'FDR / BG margin'],
+  ['oth', 'બીજી'],
+];
 const TYPE_GROUPS = [
   ['exp', 'inc', 'upad', 'bill', 'pay'],
   ['lin', 'lrep', 'lout', 'lrec'],
   ['settle', 'mapa', 'xfer', 'open', 'cnt'],
+  ['dep', 'depr'],
 ];
 const CATS = [
   ['mat', 'મટીરીયલ'],
@@ -98,7 +109,7 @@ const SITE_COLS = [
 const MASTER = new Set(['site', 'lab', 'party', 'payer', 'set']);
 const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ', pay: 'પાર્ટીને ચૂકવ્યા', inc: 'આવક', cnt: 'રોકડ ગણી' };
 /** Units of a measurement bill. */
-const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'નંગ', 'કામ'];
+const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'MT', 'kg', 'નંગ', 'કામ']; // MT / kg: bar bending is paid by weight
 const UNITS = ['નંગ', 'થેલી', 'બંડલ', 'ટ્રીપ', 'brass', 'ton', 'kg', 'm³', 'cft', 'ltr', 'ટેન્કર', 'કલાક', 'sqft', 'rmt'];
 /*
  * Material items. u1/u2 = usual units for quantity-1 and quantity-2; roy = needs a royalty pass (Gujarat: mineral

@@ -124,4 +124,19 @@ env.props.set('MV', '1.2');
 mirror();
 ok('a new script version rewrites every row once', env.sheet('Transactions').rows.find((x) => x[0] === 'UP_D')[13] === '');
 
-console.log('\n' + pass + ' v1.2.1 audit-fix checks passed');
+// ---- v1.2.2: deposits (EMD / security deposit) - the owner's alone, out of the pool, never income or expense
+r = own([
+  { id: 'DEP1', t: 'dep', s: 'S1', d: ago(30), a: 150000, p: 'darvin', m: 'bank', pt: 'CL', c: 'emd', n: 'EMD', u: u() },
+  { id: 'DEP2', t: 'dep', s: 'S1', d: ago(20), a: 1200000, p: 'darvin', m: 'bank', pt: 'CL', c: 'sd', u: u() },
+  { id: 'DEPR1', t: 'depr', s: 'S1', d: ago(5), a: 150000, p: 'darvin', m: 'bank', pt: 'CL', c: 'emd', u: u() }
+]);
+ok('deposits given and returned are stored for the owner', r.res.rej.length === 0 && stored('DEP2').c === 'sd' && stored('DEPR1').t === 'depr', r.res.rej);
+r = call({ k: M.key, op: 'sync', epoch: EPOCH, full: true, recs: [{ id: M.user.uid + '-tdep00001', t: 'dep', s: 'S1', d: today, a: 1000, pt: 'CL', m: 'bank', u: u() }] });
+ok('a user (even a manager) cannot write a deposit', (r.res.rej[0] || {}).why === 'not_allowed', r.res.rej);
+ok('…and never receives the owner\'s deposits', !full(M.key).some((x) => x.t === 'dep' || x.t === 'depr'));
+mirror();
+const d1 = row('Transactions', 'DEP2'),
+  d2 = row('Transactions', 'DEPR1');
+ok('Sheet: a deposit given is money out (sign −1) with its kind; returned is in (+1)', d1[3] === 'ડિપોઝિટ આપી (EMD / SD)' && d1[4] === 1200000 && d1[5] === -1 && d1[8] === 'Security Deposit' && d2[3] === 'ડિપોઝિટ પાછી મળી' && d2[5] === 1 && d2[8] === 'EMD', [d1, d2]);
+
+console.log('\n' + pass + ' v1.2.1 / 1.2.2 audit-fix and deposit checks passed');

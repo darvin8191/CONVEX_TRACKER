@@ -75,8 +75,8 @@ function viewLedger(pid) {
       let eff = 0; // +ve = we owe more
       if (r.t === 'bill' || r.t === 'lin') eff = r.a;
       else if (r.t === 'pay' || r.t === 'lrep') eff = -r.a;
-      else if (r.t === 'lout') eff = -r.a;
-      else if (r.t === 'lrec') eff = r.a;
+      else if (r.t === 'lout' || r.t === 'dep') eff = -r.a; // they hold our money
+      else if (r.t === 'lrec' || r.t === 'depr') eff = r.a;
       bal = r2(bal + eff); // paise, so 100.10 + 200.20 − 300.30 is ₹0, not "લેવાના ₹0"
       return (
         '<button class="it" data-act="tx-edit" data-id="' +
@@ -120,7 +120,7 @@ function viewLedger(pid) {
           ['lrec', 'પાછા મળ્યા'],
         ]
       : p.k === 'client'
-        ? [['inc', '+ આવક']]
+        ? [['inc', '+ આવક']].concat(depOk() ? [['dep', '+ ડિપોઝિટ આપી'], ['depr', 'ડિપોઝિટ પાછી મળી']] : [])
         : [
             ['bill', '+ ઉધાર બિલ'],
             ['pay', '+ ચૂકવણી'],

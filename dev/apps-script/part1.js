@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.2.1';
+var VERSION = '1.2.2';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -37,9 +37,9 @@ var MEMBER_TX = dict_({ exp: 1, bill: 1, upad: 1, settle: 1, mapa: 1, pay: 1, in
 /** Entry types a user with "રિપોર્ટ" receives for his sites (loans, transfers and openings stay the owner's). */
 var REP_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, cnt: 1 });
 var RA_DED = ['tds', 'gst', 'ret', 'roy', 'oth'];
-var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1 });
+var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1, dep: 1, depr: 1 });
 /** How each money entry moves the balance of the pool in its `p` (a transfer moves two pools; bills and cash counts move none). */
-var POOL_SIGN = dict_({ exp: -1, inc: 1, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, open: 1 });
+var POOL_SIGN = dict_({ exp: -1, inc: 1, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, open: 1, dep: -1, depr: 1 });
 /** Nominal mass of TMT bars, kg per metre (IS 1786), for the "bars x 12 m" weight check. */
 var KGM = dict_({ 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.58, 20: 2.47, 25: 3.85, 32: 6.31 });
 var DIAS = ['8', '10', '12', '16', '20', '25', '32'];

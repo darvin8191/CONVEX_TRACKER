@@ -3,9 +3,11 @@ const LOOSE = '_loose'; // labourers who are in no gang
 function seeRates() {
   return !isMember() || can('upad') || can('rep');
 }
-/** Work kinds with at least one gang at this site, each with its gangs; labourers in no gang as a last kind. */
+/** Work kinds with at least one gang at this site, each with its gangs; labourers in no gang as a last kind. A stopped
+ *  gang (or labourer) still shows on the days it worked, so an old day reads the same as it did then. */
 function hajriCats(site) {
-  const gs = gangsForSite(site.id).filter((g) => g.act !== false || UI.hg === g.id);
+  const d = UI.date;
+  const gs = gangsForSite(site.id).filter((g) => g.act !== false || UI.hg === g.id || gangToday(g, d).marked);
   const used = new Map();
   for (const g of gs) {
     const k = g.wk || 'chut';
@@ -15,7 +17,11 @@ function hajriCats(site) {
     .filter((w) => used.has(w.k))
     .map((w) => ({ k: w.k, l: w.l, gs: used.get(w.k) }));
   for (const [k, list] of used) if (!out.some((x) => x.k === k)) out.push({ k, l: wkLabel(k), gs: list });
-  const loose = labsForSite(site.id).filter((l) => !l.g || !gangOf(l.g));
+  const worked = (l) => {
+    const a = attOn(l.id, d);
+    return !!a && a.s === site.id;
+  };
+  const loose = labsAll().filter((l) => (!l.g || !gangOf(l.g)) && ((l.act !== false && (!l.s || l.s === site.id)) || worked(l)));
   if (loose.length) out.push({ k: LOOSE, l: 'ગેંગ વગરના', gs: [], loose });
   return out;
 }
@@ -104,16 +110,39 @@ function viewHajri() {
 function hajriOverview(site, cats, d) {
   const gangCats = cats.filter((c) => c.k !== LOOSE);
   const loose = cats.find((c) => c.k === LOOSE);
+  const stopped = gangsForSite(site.id).filter((g) => g.act === false);
+  if (!gangCats.length && !loose && stopped.length)
+    // every gang of this site is stopped and nobody worked on this day: the gangs are still there, with their accounts
+    return (
+      dayKpis(site, d) +
+      '<div class="card"><div class="note">આ દિવસે કોઈ હાજરી નથી. આ site ની બધી ગેંગ બંધ છે — જૂનો હિસાબ જોવા ગેંગ ખોલો (ફરી ચાલુ કરવા: ✏ → ચાલુ).</div><div class="list">' +
+      stopped
+        .map(
+          (g) =>
+            '<button class="it" data-act="hg" data-g="' +
+            g.id +
+            '" data-w="' +
+            esc(g.wk || 'chut') +
+            '"><div class="main"><div class="t1">' +
+            esc(g.n) +
+            ' <span class="tag exp">બંધ</span></div><div class="t2">' +
+            esc(wkLabel(g.wk)) +
+            (seeRates() ? ' · બાકી ' + money(gangStats(g.id).baki) : '') +
+            '</div></div><span class="mut">›</span></button>',
+        )
+        .join('') +
+      '</div></div>'
+    );
   if (!gangCats.length && !loose)
     return (
       '<div class="card"><div class="empty"><b>હજી કોઈ ગેંગ નથી</b><div>દરેક ઠેકેદારની ગેંગ બનાવો (દા.ત. સેન્ટિંગ → મનુભાઈ). ગેંગ નામથી (દરેક મજૂર P / ½) કે ગણતરીથી (કારીગર 3, મજૂર 5) ભરાય.</div>' +
       (can('att') ? '<button class="btn pri" data-act="gang-new">+ ગેંગ બનાવો</button><button class="btn" data-act="lab-new">+ એકલો મજૂર</button>' : '') +
       '</div></div>'
     );
-  if (!gangCats.length) return looseRows(site, loose.loose, d); // no gang at this site yet: its labourers right here
-  let tH = 0,
-    tE = 0,
-    n = 0;
+  if (!gangCats.length && !stopped.length) return looseRows(site, loose.loose, d); // no gang at this site yet: its labourers right here
+  let n = 0;
+  const listed = new Set(gangCats.flatMap((c) => c.gs.map((g) => g.id)));
+  const hidden = stopped.filter((g) => !listed.has(g.id));
   const rows = gangCats
     .map((c) => {
       return (
@@ -125,8 +154,6 @@ function hajriOverview(site, cats, d) {
             const t = gangToday(g, d);
             const st = seeRates() ? gangStats(g.id) : null;
             n++;
-            tH += t.h;
-            tE += t.ec;
             return (
               '<button class="it" data-act="hg" data-g="' +
               g.id +
@@ -151,9 +178,28 @@ function hajriOverview(site, cats, d) {
       );
     })
     .join('');
-  // the KPIs are the whole site's day: every hajri marked here that day (stopped gangs, labourers in no gang included)
-  tH = 0;
-  tE = 0;
+  return (
+    dayKpis(site, d) +
+    (can('att') && n ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="">✓ બધી ગેંગ: ગઈ વખત જેવી / બધા P</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    rows +
+    (loose
+      ? '<div class="sub">ગેંગ વગરના</div><div class="list"><button class="it" data-act="hw" data-w="' +
+        LOOSE +
+        '"><div class="main"><div class="t1">એકલા મજૂર</div><div class="t2">' +
+        loose.loose.length +
+        ' મજૂર — કોઈ ગેંગમાં નથી</div></div><span class="small mut">ખોલો →</span></button></div>'
+      : '') +
+    (hidden.length
+      ? '<div class="sub">બંધ ગેંગ</div><div class="chipwrap">' +
+        hidden.map((g) => '<button class="chip" data-act="hg" data-g="' + g.id + '" data-w="' + esc(g.wk || 'chut') + '">' + esc(g.n) + '</button>').join('') +
+        '</div>'
+      : '')
+  );
+}
+/** The whole site's day: every hajri marked here that day (stopped gangs, labourers in no gang included). */
+function dayKpis(site, d) {
+  let tH = 0,
+    tE = 0;
   for (const r of S.rec.values())
     if (!r.x && r.t === 'att' && r.s === site.id && r.d === d) {
       tH += attHajri(r);
@@ -166,16 +212,7 @@ function hajriOverview(site, cats, d) {
     num(tH) +
     '</div></div>' +
     (seeRates() ? '<div class="kpi"><div class="l">એ દિવસની મજૂરી</div><div class="v num">' + money(tE) + '</div></div>' : '') +
-    '</div><div class="small mut" style="margin:-4px 2px 8px">જેની હાજરી ન ભરી હોય એ ગેરહાજર (A) ગણાય.</div>' +
-    (can('att') && n ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="">✓ બધી ગેંગ: ગઈ વખત જેવી / બધા P</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
-    rows +
-    (loose
-      ? '<div class="sub">ગેંગ વગરના</div><div class="list"><button class="it" data-act="hw" data-w="' +
-        LOOSE +
-        '"><div class="main"><div class="t1">એકલા મજૂર</div><div class="t2">' +
-        loose.loose.length +
-        ' મજૂર — કોઈ ગેંગમાં નથી</div></div><span class="small mut">ખોલો →</span></button></div>'
-      : '')
+    '</div><div class="small mut" style="margin:-4px 2px 8px">જેની હાજરી ન ભરી હોય એ ગેરહાજર (A) ગણાય.</div>'
   );
 }
 function gangPage(g, d) {

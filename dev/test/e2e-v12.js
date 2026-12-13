@@ -28,9 +28,9 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
     .createServer((req, res) => {
       res.setHeader('Access-Control-Allow-Origin', '*');
       if (req.method !== 'POST') return res.writeHead(req.method === 'OPTIONS' ? 405 : 200).end('ok');
-      let body = '';
-      req.on('data', (c) => (body += c));
-      req.on('end', () => setTimeout(() => res.end(env.ctx.doPost({ postData: { contents: body } }).getContent()), 30));
+      const chunks = []; // whole bytes first: a Gujarati letter can be split between two network chunks
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => setTimeout(() => res.end(env.ctx.doPost({ postData: { contents: Buffer.concat(chunks).toString('utf8') } }).getContent()), 30));
     })
     .listen(8791);
   const site = http

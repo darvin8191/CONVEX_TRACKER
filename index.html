@@ -271,8 +271,8 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.2.1';
-const BUILD = 'convex-tracker-cda12fcf3f'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const APP_VER = '1.2.2';
+const BUILD = 'convex-tracker-afbbe5339b'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -417,11 +417,22 @@ const TYPES = {
   xfer: { l: 'Transfer', sign: 0, cls: 'neu', cash: true },
   open: { l: 'Opening balance', sign: 1, cls: 'neu', cash: true },
   cnt: { l: 'રોકડ ગણતરી', sign: 0, cls: 'neu', cash: false, site: true, count: true }, // a note of cash counted in hand: moves no money
+  // money held by the client (EMD, security deposit, FDR / BG margin): out of the pool, not an expense; it comes back
+  dep: { l: 'ડિપોઝિટ આપી (EMD / SD)', sign: -1, cls: 'lout', cash: true, site: true, party: true, dk: true },
+  depr: { l: 'ડિપોઝિટ પાછી મળી', sign: 1, cls: 'lin', cash: true, site: true, party: true, dk: true },
 };
+/** What a deposit is for (stored in `c`). */
+const DEP_KINDS = [
+  ['emd', 'EMD'],
+  ['sd', 'Security Deposit'],
+  ['fdr', 'FDR / BG margin'],
+  ['oth', 'બીજી'],
+];
 const TYPE_GROUPS = [
   ['exp', 'inc', 'upad', 'bill', 'pay'],
   ['lin', 'lrep', 'lout', 'lrec'],
   ['settle', 'mapa', 'xfer', 'open', 'cnt'],
+  ['dep', 'depr'],
 ];
 const CATS = [
   ['mat', 'મટીરીયલ'],
@@ -501,7 +512,7 @@ const SITE_COLS = [
 const MASTER = new Set(['site', 'lab', 'party', 'payer', 'set']);
 const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ', pay: 'પાર્ટીને ચૂકવ્યા', inc: 'આવક', cnt: 'રોકડ ગણી' };
 /** Units of a measurement bill. */
-const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'નંગ', 'કામ'];
+const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'MT', 'kg', 'નંગ', 'કામ']; // MT / kg: bar bending is paid by weight
 const UNITS = ['નંગ', 'થેલી', 'બંડલ', 'ટ્રીપ', 'brass', 'ton', 'kg', 'm³', 'cft', 'ltr', 'ટેન્કર', 'કલાક', 'sqft', 'rmt'];
 /*
  * Material items. u1/u2 = usual units for quantity-1 and quantity-2; roy = needs a royalty pass (Gujarat: mineral
@@ -1272,7 +1283,7 @@ function siteSummary(siteId, ym) {
   return o;
 }
 function partyBal(pid) {
-  const o = { bill: 0, pay: 0, exp: 0, inc: 0, lin: 0, lrep: 0, lout: 0, lrec: 0, n: 0 };
+  const o = { bill: 0, pay: 0, exp: 0, inc: 0, lin: 0, lrep: 0, lout: 0, lrec: 0, dep: 0, depr: 0, n: 0 };
   for (const r of S.rec.values()) {
     if (r.x || r.pt !== pid) continue;
     if (o[r.t] !== undefined) {
@@ -1280,7 +1291,8 @@ function partyBal(pid) {
       o.n++;
     }
   }
-  for (const k of ['bill', 'pay', 'exp', 'inc', 'lin', 'lrep', 'lout', 'lrec']) o[k] = r2(o[k]);
+  for (const k of ['bill', 'pay', 'exp', 'inc', 'lin', 'lrep', 'lout', 'lrec', 'dep', 'depr']) o[k] = r2(o[k]);
+  o.depDue = r2(o.dep - o.depr); // EMD / security deposit still with this party
   o.owe = r2(o.bill - o.pay);
   o.weOwe = r2(o.lin - o.lrep);
   o.theyOwe = r2(o.lout - o.lrec);
@@ -1294,7 +1306,8 @@ function partyBalText(p) {
     if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
     return { t: 'ચોખ્ખું', c: 'mut' };
   }
-  if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc), c: 'inc' };
+  if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc) + (b.depDue ? ' · ડિપોઝિટ બાકી ' + money(b.depDue) : ''), c: 'inc' };
+  if (b.depDue && !b.owe) return { t: 'ડિપોઝિટ પાછી લેવાની ' + money(b.depDue), c: 'lout' };
   if (b.owe > 0) return { t: 'આપવાના બાકી ' + money(b.owe), c: 'exp' };
   if (b.owe < 0) return { t: 'વધારે ચૂકવ્યા ' + money(-b.owe), c: 'inc' };
   return { t: 'ચોખ્ખું · કુલ ' + money(b.exp + b.bill), c: 'mut' };
@@ -1308,6 +1321,32 @@ function loansSummary() {
     theyOwe += Math.max(0, b.theyOwe);
   }
   return { weOwe: r2(weOwe), theyOwe: r2(theyOwe) };
+}
+/** EMD / security deposits given and not yet back, in all (and by kind). */
+function depositsSummary() {
+  const o = { given: 0, back: 0, due: 0, byKind: {} };
+  for (const r of S.rec.values()) {
+    if (r.x || (r.t !== 'dep' && r.t !== 'depr')) continue;
+    const k = r.c || 'oth';
+    const v = r.t === 'dep' ? r.a || 0 : -(r.a || 0);
+    if (r.t === 'dep') o.given += r.a || 0;
+    else o.back += r.a || 0;
+    o.byKind[k] = r2((o.byKind[k] || 0) + v);
+  }
+  o.given = r2(o.given);
+  o.back = r2(o.back);
+  o.due = r2(o.given - o.back);
+  return o;
+}
+/** Deposits need the Sheet script that knows them (1.2.2); a device not connected to a Sheet keeps them itself. */
+function verGE(a, b) {
+  const x = String(a || '0').split('.').map(Number),
+    y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return true;
+}
+function depOk() {
+  return !isMember() && (!Sync.cfg() || verGE(S.meta.bv, '1.2.2'));
 }
 function recentNotes() {
   const seen = new Map();
@@ -1910,6 +1949,7 @@ function sheetNew() {
     if (!mem) {
       add('lin', '⤵', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
       add('neu', '⇆', 'Transfer', 'data-act="tx-new" data-t="xfer"');
+      if (depOk()) add('lin', '🏦', 'ડિપોઝિટ (EMD / SD)', 'data-act="tx-new" data-t="dep"');
     }
     if (memberTypes().includes('cnt') || !mem) add('neu', '🧮', 'રોકડ ગણતરી', mem ? 'data-act="cnt-new"' : 'data-act="tx-new" data-t="cnt"');
   }
@@ -2094,9 +2134,11 @@ const LOOSE = '_loose'; // labourers who are in no gang
 function seeRates() {
   return !isMember() || can('upad') || can('rep');
 }
-/** Work kinds with at least one gang at this site, each with its gangs; labourers in no gang as a last kind. */
+/** Work kinds with at least one gang at this site, each with its gangs; labourers in no gang as a last kind. A stopped
+ *  gang (or labourer) still shows on the days it worked, so an old day reads the same as it did then. */
 function hajriCats(site) {
-  const gs = gangsForSite(site.id).filter((g) => g.act !== false || UI.hg === g.id);
+  const d = UI.date;
+  const gs = gangsForSite(site.id).filter((g) => g.act !== false || UI.hg === g.id || gangToday(g, d).marked);
   const used = new Map();
   for (const g of gs) {
     const k = g.wk || 'chut';
@@ -2106,7 +2148,11 @@ function hajriCats(site) {
     .filter((w) => used.has(w.k))
     .map((w) => ({ k: w.k, l: w.l, gs: used.get(w.k) }));
   for (const [k, list] of used) if (!out.some((x) => x.k === k)) out.push({ k, l: wkLabel(k), gs: list });
-  const loose = labsForSite(site.id).filter((l) => !l.g || !gangOf(l.g));
+  const worked = (l) => {
+    const a = attOn(l.id, d);
+    return !!a && a.s === site.id;
+  };
+  const loose = labsAll().filter((l) => (!l.g || !gangOf(l.g)) && ((l.act !== false && (!l.s || l.s === site.id)) || worked(l)));
   if (loose.length) out.push({ k: LOOSE, l: 'ગેંગ વગરના', gs: [], loose });
   return out;
 }
@@ -2195,16 +2241,39 @@ function viewHajri() {
 function hajriOverview(site, cats, d) {
   const gangCats = cats.filter((c) => c.k !== LOOSE);
   const loose = cats.find((c) => c.k === LOOSE);
+  const stopped = gangsForSite(site.id).filter((g) => g.act === false);
+  if (!gangCats.length && !loose && stopped.length)
+    // every gang of this site is stopped and nobody worked on this day: the gangs are still there, with their accounts
+    return (
+      dayKpis(site, d) +
+      '<div class="card"><div class="note">આ દિવસે કોઈ હાજરી નથી. આ site ની બધી ગેંગ બંધ છે — જૂનો હિસાબ જોવા ગેંગ ખોલો (ફરી ચાલુ કરવા: ✏ → ચાલુ).</div><div class="list">' +
+      stopped
+        .map(
+          (g) =>
+            '<button class="it" data-act="hg" data-g="' +
+            g.id +
+            '" data-w="' +
+            esc(g.wk || 'chut') +
+            '"><div class="main"><div class="t1">' +
+            esc(g.n) +
+            ' <span class="tag exp">બંધ</span></div><div class="t2">' +
+            esc(wkLabel(g.wk)) +
+            (seeRates() ? ' · બાકી ' + money(gangStats(g.id).baki) : '') +
+            '</div></div><span class="mut">›</span></button>',
+        )
+        .join('') +
+      '</div></div>'
+    );
   if (!gangCats.length && !loose)
     return (
       '<div class="card"><div class="empty"><b>હજી કોઈ ગેંગ નથી</b><div>દરેક ઠેકેદારની ગેંગ બનાવો (દા.ત. સેન્ટિંગ → મનુભાઈ). ગેંગ નામથી (દરેક મજૂર P / ½) કે ગણતરીથી (કારીગર 3, મજૂર 5) ભરાય.</div>' +
       (can('att') ? '<button class="btn pri" data-act="gang-new">+ ગેંગ બનાવો</button><button class="btn" data-act="lab-new">+ એકલો મજૂર</button>' : '') +
       '</div></div>'
     );
-  if (!gangCats.length) return looseRows(site, loose.loose, d); // no gang at this site yet: its labourers right here
-  let tH = 0,
-    tE = 0,
-    n = 0;
+  if (!gangCats.length && !stopped.length) return looseRows(site, loose.loose, d); // no gang at this site yet: its labourers right here
+  let n = 0;
+  const listed = new Set(gangCats.flatMap((c) => c.gs.map((g) => g.id)));
+  const hidden = stopped.filter((g) => !listed.has(g.id));
   const rows = gangCats
     .map((c) => {
       return (
@@ -2216,8 +2285,6 @@ function hajriOverview(site, cats, d) {
             const t = gangToday(g, d);
             const st = seeRates() ? gangStats(g.id) : null;
             n++;
-            tH += t.h;
-            tE += t.ec;
             return (
               '<button class="it" data-act="hg" data-g="' +
               g.id +
@@ -2242,9 +2309,28 @@ function hajriOverview(site, cats, d) {
       );
     })
     .join('');
-  // the KPIs are the whole site's day: every hajri marked here that day (stopped gangs, labourers in no gang included)
-  tH = 0;
-  tE = 0;
+  return (
+    dayKpis(site, d) +
+    (can('att') && n ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="">✓ બધી ગેંગ: ગઈ વખત જેવી / બધા P</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    rows +
+    (loose
+      ? '<div class="sub">ગેંગ વગરના</div><div class="list"><button class="it" data-act="hw" data-w="' +
+        LOOSE +
+        '"><div class="main"><div class="t1">એકલા મજૂર</div><div class="t2">' +
+        loose.loose.length +
+        ' મજૂર — કોઈ ગેંગમાં નથી</div></div><span class="small mut">ખોલો →</span></button></div>'
+      : '') +
+    (hidden.length
+      ? '<div class="sub">બંધ ગેંગ</div><div class="chipwrap">' +
+        hidden.map((g) => '<button class="chip" data-act="hg" data-g="' + g.id + '" data-w="' + esc(g.wk || 'chut') + '">' + esc(g.n) + '</button>').join('') +
+        '</div>'
+      : '')
+  );
+}
+/** The whole site's day: every hajri marked here that day (stopped gangs, labourers in no gang included). */
+function dayKpis(site, d) {
+  let tH = 0,
+    tE = 0;
   for (const r of S.rec.values())
     if (!r.x && r.t === 'att' && r.s === site.id && r.d === d) {
       tH += attHajri(r);
@@ -2257,16 +2343,7 @@ function hajriOverview(site, cats, d) {
     num(tH) +
     '</div></div>' +
     (seeRates() ? '<div class="kpi"><div class="l">એ દિવસની મજૂરી</div><div class="v num">' + money(tE) + '</div></div>' : '') +
-    '</div><div class="small mut" style="margin:-4px 2px 8px">જેની હાજરી ન ભરી હોય એ ગેરહાજર (A) ગણાય.</div>' +
-    (can('att') && n ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="">✓ બધી ગેંગ: ગઈ વખત જેવી / બધા P</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
-    rows +
-    (loose
-      ? '<div class="sub">ગેંગ વગરના</div><div class="list"><button class="it" data-act="hw" data-w="' +
-        LOOSE +
-        '"><div class="main"><div class="t1">એકલા મજૂર</div><div class="t2">' +
-        loose.loose.length +
-        ' મજૂર — કોઈ ગેંગમાં નથી</div></div><span class="small mut">ખોલો →</span></button></div>'
-      : '')
+    '</div><div class="small mut" style="margin:-4px 2px 8px">જેની હાજરી ન ભરી હોય એ ગેરહાજર (A) ગણાય.</div>'
   );
 }
 function gangPage(g, d) {
@@ -2823,6 +2900,7 @@ function txLine(r, chMap) {
   if (mat) bits.push(...matBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
+  if (T.dk) bits.push(esc((DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', ''])[1]));
   if (r.n) bits.push(esc(r.n));
   if (r.t === 'mapa') bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + ' × ₹' + num(r.rt) + '</b>');
   else if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
@@ -2885,6 +2963,7 @@ const KTABS = [
   ['pay', 'ચૂકવણી', ['pay']],
   ['inc', 'આવક', ['inc']],
   ['loan', 'ઉછીના', ['lin', 'lrep', 'lout', 'lrec']],
+  ['dep', 'ડિપોઝિટ', ['dep', 'depr']],
   ['oth', 'બીજું', ['xfer', 'open', 'cnt']],
 ];
 /** The second row of tabs: category of an expense, item of material, gang of labour money, party of a payment. */
@@ -2902,6 +2981,8 @@ function kharchSub(kt, r) {
     case 'inc':
     case 'loan':
       return [r.pt || '_', nameOf(r.pt) || '—'];
+    case 'dep':
+      return [r.c || 'oth', (DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', 'બીજી'])[1]];
     case 'oth':
       return [r.t, TYPES[r.t].l];
   }
@@ -2947,19 +3028,25 @@ function viewKharch() {
   let inc = 0,
     out = 0,
     lIn = 0,
-    lOut = 0;
+    lOut = 0,
+    dOut = 0,
+    dIn = 0;
   for (const r of rows) {
     const T = TYPES[r.t];
     if (mem && memberBlock(r) === 'not_yours') continue; // "my entries" figures count his own entries only
     if (r.t === 'inc') inc += r.a;
     else if (r.t === 'lin' || r.t === 'lrec') lIn += r.a;
     else if (r.t === 'lrep' || r.t === 'lout') lOut += r.a;
+    else if (r.t === 'dep') dOut += r.a; // a deposit is held by the client: not spent
+    else if (r.t === 'depr') dIn += r.a; // and it coming back is not income
     else if (T.sign < 0) out += r.a;
   }
   inc = r2(inc);
   out = r2(out);
   lIn = r2(lIn);
   lOut = r2(lOut);
+  dOut = r2(dOut);
+  dIn = r2(dIn);
   let unv = 0;
   if (!mem) for (const r of S.rec.values()) if (needsCheck(r) && (!UI.site || r.s === UI.site)) unv++;
   if (!unv) UI.f.unv = false;
@@ -2981,7 +3068,7 @@ function viewKharch() {
     if (!(mem && memberBlock(x) === 'not_yours')) {
       // same meaning as the tiles above: income, and money spent (exp, pay, upad, settle); loans and openings apart
       if (x.t === 'inc') t.i = r2(t.i + x.a);
-      else if (T.sign < 0 && x.t !== 'lrep' && x.t !== 'lout') t.o = r2(t.o + x.a);
+      else if (T.sign < 0 && x.t !== 'lrep' && x.t !== 'lout' && x.t !== 'dep') t.o = r2(t.o + x.a);
     }
     if (!mem && needsCheck(x)) t.c++;
     dayTot.set(x.d, t);
@@ -3038,6 +3125,13 @@ function viewKharch() {
             money(lIn) +
             '</span> / <span class="lout">' +
             money(lOut) +
+            '</span></div></div>'
+          : '') +
+        (dOut || dIn
+          ? '<div class="kpi"><div class="l">ડિપોઝિટ આપી / પાછી મળી</div><div class="v num"><span class="lout">' +
+            money(dOut) +
+            '</span> / <span class="lin">' +
+            money(dIn) +
             '</span></div></div>'
           : '') +
         '</div>') +
@@ -3126,8 +3220,8 @@ function viewLedger(pid) {
       let eff = 0; // +ve = we owe more
       if (r.t === 'bill' || r.t === 'lin') eff = r.a;
       else if (r.t === 'pay' || r.t === 'lrep') eff = -r.a;
-      else if (r.t === 'lout') eff = -r.a;
-      else if (r.t === 'lrec') eff = r.a;
+      else if (r.t === 'lout' || r.t === 'dep') eff = -r.a; // they hold our money
+      else if (r.t === 'lrec' || r.t === 'depr') eff = r.a;
       bal = r2(bal + eff); // paise, so 100.10 + 200.20 − 300.30 is ₹0, not "લેવાના ₹0"
       return (
         '<button class="it" data-act="tx-edit" data-id="' +
@@ -3171,7 +3265,7 @@ function viewLedger(pid) {
           ['lrec', 'પાછા મળ્યા'],
         ]
       : p.k === 'client'
-        ? [['inc', '+ આવક']]
+        ? [['inc', '+ આવક']].concat(depOk() ? [['dep', '+ ડિપોઝિટ આપી'], ['depr', 'ડિપોઝિટ પાછી મળી']] : [])
         : [
             ['bill', '+ ઉધાર બિલ'],
             ['pay', '+ ચૂકવણી'],
@@ -3424,7 +3518,8 @@ function viewReport() {
         money(ls.theyOwe) +
         '</span></div></div>'
       : '') +
-    (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention / SD બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
+    (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
+    (isOwner() && Math.round(depositsSummary().due) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
@@ -3524,9 +3619,13 @@ function raCard() {
   const all = clientSummary('');
   const yr = clientSummary('', fy);
   return (
-    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention / SD client પાસે બાકી</div><div class="v num upad">' +
+    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
     money(all.retDue || 0) +
-    '</div></div><div class="kpi"><div class="l">TDS (FY ' +
+    '</div></div>' +
+    (isOwner() && Math.round(depositsSummary().due)
+      ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>'
+      : '') +
+    '<div class="kpi"><div class="l">TDS (FY ' +
     fy +
     ')</div><div class="v num">' +
     money(yr.ded.tds || 0) +
@@ -3566,6 +3665,7 @@ function openSheet(title, body, foot, opts) {
   if (f)
     setTimeout(() => {
       try {
+        if (ov.contains(document.activeElement)) return; // already typing in another box of this sheet: keep it there
         f.focus();
       } catch (e) {}
     }, 50);
@@ -4190,7 +4290,7 @@ function renderTxBody(ov) {
   const amtN = evalAmt(D.a);
   const bill = D.t === 'bill',
     cnt = D.t === 'cnt';
-  const types = isMember() ? [memberTypes().filter((k) => k !== 'cnt' || D.t === 'cnt')] : TYPE_GROUPS;
+  const types = isMember() ? [memberTypes().filter((k) => k !== 'cnt' || D.t === 'cnt')] : TYPE_GROUPS.map((g) => g.filter((k) => !TYPES[k].dk || depOk() || D.t === k)).filter((g) => g.length);
   const sec = {};
   sec.type =
     '<div class="fld"><label>પ્રકાર</label>' +
@@ -4283,9 +4383,14 @@ function renderTxBody(ov) {
         .join('') +
       (isMember() ? '' : '<button class="chip sm" data-act="cat-new">+ નવી</button>') +
       '</div></div>';
+  sec.dep = T.dk
+    ? '<div class="fld"><label>શેની ડિપોઝિટ</label><div class="chipwrap">' +
+      DEP_KINDS.map(([k, l]) => '<button class="chip sm' + ((D.c || 'emd') === k ? ' on' : '') + '" data-c="' + k + '">' + l + '</button>').join('') +
+      '</div></div>'
+    : '';
   sec.party = '';
   if (T.party) {
-    const kinds = D.t === 'inc' ? null : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
+    const kinds = D.t === 'inc' || T.dk ? (T.dk ? ['client'] : null) : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
     const popt = T.party === 'opt' || (isMember() && D.t !== 'pay');
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
@@ -4365,7 +4470,7 @@ function renderTxBody(ov) {
       .map((n) => '<option value="' + esc(n) + '">')
       .join('') +
     '</datalist></div><div class="err" id="t-err"></div>';
-  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'party', 'site', 'pay', 'note'];
+  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'dep', 'party', 'site', 'pay', 'note'];
   $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');
 }
 function readTxForm(ov) {
@@ -4476,7 +4581,7 @@ function saveTx(editId, more) {
   }
   r.p = T.cash || cnt ? D.p : '';
   r.m = T.cash ? D.m : cnt ? 'cash' : '';
-  r.c = T.cat ? D.c : '';
+  r.c = T.cat ? D.c : T.dk ? D.c || 'emd' : '';
   r.pt = T.party ? D.pt : '';
   r.l = T.lab && !D.g ? D.l : '';
   if (T.lab && D.g) r.g = D.g;
@@ -5463,7 +5568,8 @@ function clientCard(pid) {
     '</div></div><div class="kpi"><div class="l">ચોખ્ખા મળ્યા</div><div class="v num inc">' +
     money(c.net) +
     '</div></div>' +
-    (Math.round(c.retDue) ? '<div class="kpi"><div class="l">Retention / SD બાકી</div><div class="v num upad">' + money(c.retDue) + '</div></div>' : '') +
+    (Math.round(c.retDue) ? '<div class="kpi"><div class="l">Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(c.retDue) + '</div></div>' : '') +
+    (Math.round(partyBal(pid).depDue) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) બાકી</div><div class="v num lout">' + money(partyBal(pid).depDue) + '</div></div>' : '') +
     '</div>' +
     (ded ? '<div class="small mut" style="margin-top:6px">કપાત: ' + ded + '</div>' : '') +
     '</div>'
@@ -6278,7 +6384,7 @@ async function exportXlsx() {
         Mode: md(r.m),
         ToPayer: r.p2 ? nameOf(r.p2) : '',
         ToMode: r.m2 ? md(r.m2) : '',
-        Category: r.c ? catLabel(r.c) : '',
+        Category: TYPES[r.t].dk ? (DEP_KINDS.find((x) => x[0] === r.c) || ['', r.c || ''])[1] : r.c ? catLabel(r.c) : '',
         Party: r.pt ? nameOf(r.pt) : '',
         Labourer: r.g ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : '',
         Qty: r.q || '',
@@ -6383,10 +6489,11 @@ async function exportXlsx() {
           Rate: curRate(l),
           Active: l.act !== false ? 'Y' : 'N',
           Days: a.days,
-          Earned: Math.round(a.earned),
-          Upad: viaGang ? '' : Math.round(a.upad),
-          Settled: viaGang ? '' : Math.round(a.settle),
-          Baki: viaGang ? 'ગેંગ ખાતામાં' : Math.round(a.baki),
+          // exact to the paisa (like the Gangs sheet), so a column's sum in Excel equals the app's total
+          Earned: a.earned,
+          Upad: viaGang ? '' : a.upad,
+          Settled: viaGang ? '' : a.settle,
+          Baki: viaGang ? 'ગેંગ ખાતામાં' : a.baki,
           Phone: l.ph || '',
         };
       }),
@@ -6438,6 +6545,9 @@ async function exportXlsx() {
           LoanRepaid: b.lrep,
           LoanGiven: b.lout,
           LoanRecovered: b.lrec,
+          DepositGiven: b.dep,
+          DepositBack: b.depr,
+          DepositDue: b.depDue,
           Income: b.inc,
           Phone: p.ph || '',
         };
@@ -6449,7 +6559,7 @@ async function exportXlsx() {
   const pr = [];
   for (const [k, v] of pools) {
     const [p, m] = k.split('|');
-    pr.push({ Payer: nameOf(p) || p, Mode: md(m), Balance: Math.round(v) });
+    pr.push({ Payer: nameOf(p) || p, Mode: md(m), Balance: v }); // exact (poolBalances is paise-rounded)
   }
   X.utils.book_append_sheet(wb, X.utils.json_to_sheet(pr), 'Pools');
   const out = X.write(wb, { type: 'array', bookType: 'xlsx' });

@@ -186,7 +186,8 @@ function viewReport() {
         money(ls.theyOwe) +
         '</span></div></div>'
       : '') +
-    (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention / SD બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
+    (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
+    (isOwner() && Math.round(depositsSummary().due) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
@@ -286,9 +287,13 @@ function raCard() {
   const all = clientSummary('');
   const yr = clientSummary('', fy);
   return (
-    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention / SD client પાસે બાકી</div><div class="v num upad">' +
+    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
     money(all.retDue || 0) +
-    '</div></div><div class="kpi"><div class="l">TDS (FY ' +
+    '</div></div>' +
+    (isOwner() && Math.round(depositsSummary().due)
+      ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>'
+      : '') +
+    '<div class="kpi"><div class="l">TDS (FY ' +
     fy +
     ')</div><div class="v num">' +
     money(yr.ded.tds || 0) +

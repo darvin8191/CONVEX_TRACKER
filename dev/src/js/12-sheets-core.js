@@ -26,6 +26,7 @@ function openSheet(title, body, foot, opts) {
   if (f)
     setTimeout(() => {
       try {
+        if (ov.contains(document.activeElement)) return; // already typing in another box of this sheet: keep it there
         f.focus();
       } catch (e) {}
     }, 50);

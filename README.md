@@ -118,7 +118,9 @@
 
 - ગેંગ પાના પર **બંને આંકડા સામે**: "માપ પ્રમાણે ₹… · હાજરી પ્રમાણે થાય ₹…". ઠેકેદારને ભાવમાં નુકસાન હોય તો app કહે છે.
 - **બાકીમાં એક જ ગણાય:** જે દિવસે જે રીત ચાલુ હોય એ જ — માપ વાળા દિવસે હાજરીની રકમ ફક્ત સરખામણી, હાજરી વાળા દિવસે માપ બિલ ફક્ત સરખામણી ("ફક્ત સરખામણી" લખેલું દેખાય).
-- રીત બદલો ત્યારે **ક્યારથી**: **શરૂઆતથી** (આખો હિસાબ નવી રીતે — દા.ત. નુકસાન હોય તો આખો હિસાબ હાજરી પ્રમાણે) કે **આજથી** (પહેલાંના દિવસ જેમ હતા તેમ).
+- રીત બદલો ત્યારે **ક્યારથી**: **શરૂઆતથી** (આખો હિસાબ નવી રીતે — દા.ત. નુકસાન હોય તો આખો હિસાબ હાજરી પ્રમાણે), **આજથી**, કે કોઈ પણ **તારીખથી** (એ તારીખ પહેલાંના દિવસ જેમ હતા તેમ).
+- માપ ના unit: sqft, sqm, rmt, cum, cft, **MT / kg** (સળિયાનો ઠેકો વજન પ્રમાણે), નંગ, કામ.
+- કામ પૂરું થાય એટલે ગેંગ ✏ → "ગેંગ ચાલુ છે" બંધ કરો: હિસાબ એમનો એમ રહે છે. જૂના દિવસે (જે દિવસે એણે કામ કર્યું) હાજરી tab માં એ ગેંગ દેખાય છે, અને "બંધ ગેંગ" માંથી ગમે ત્યારે ખોલી શકાય.
 
 ### બીજા tabs
 
@@ -127,7 +129,7 @@
 - **રિપોર્ટ:** સારાંશ · પૈસા / રોજમેળ · મજૂરી (દરેક ગેંગ એક લાઇન) · માલ · પાર્ટી · RA / TDS.
 - **Settings:** 1 હાજરી = કેટલા કલાક, કામના પ્રકાર (નામ બદલો / નવું ઉમેરો), ઉપાડ limit.
 
-Google Sheet માં **Gangs** tab (દરેક ગેંગ, રીત, ઠેકેદાર, ભાવ) અને **Attendance** tab માં OT, ગણતરી, કુલ હાજરી, કમાણી — માપ વાળા દિવસે "ગણાતું નથી" લખેલું. Excel export માં પણ Gangs sheet.
+Google Sheet માં **Gangs** tab (દરેક ગેંગ, રીત, ઠેકેદાર, ભાવ) અને **Attendance** tab માં OT, ગણતરી, કુલ હાજરી, કમાણી — માપ વાળા દિવસે "ગણાતું નથી" લખેલું. Excel export માં પણ Gangs sheet. Excel ની દરેક રકમ પૈસા સુધી ચોક્કસ છે — કોઈ column નો સરવાળો app ના કુલ જેટલો જ આવે.
 
 ---
 
@@ -147,8 +149,12 @@ Google Sheet માં **Material** tab માં દરેક ગાડીન�
 
 ## Client RA બિલ (આવક)
 
-+ → **આવક** → **+ RA બિલ / કપાત** → RA નં., Gross, કપાત (TDS, GST-TDS, Retention / SD, Royalty, બીજી) → રકમ ખાલી રાખો તો ચોખ્ખા આપોઆપ નોંધાય. Retention પાછું મળે ત્યારે આવક entry માં "Retention / SD પાછું મળ્યું" ટિક કરો.
-પાર્ટી tab → client: Gross, ચોખ્ખા મળ્યા, કપાત, **Retention / SD બાકી**. રિપોર્ટ: આ FY ના TDS / GST-TDS (26AS સાથે મેળવવા).
++ → **આવક** → **+ RA બિલ / કપાત** → RA નં., Gross, કપાત (TDS, GST-TDS, Retention / SD, Royalty, બીજી) → રકમ ખાલી રાખો તો ચોખ્ખા આપોઆપ નોંધાય. RA માંથી કપાયેલું retention પાછું મળે ત્યારે આવક entry માં "Retention / SD પાછું મળ્યું" ટિક કરો.
+પાર્ટી tab → client: Gross, ચોખ્ખા મળ્યા, કપાત, **Retention (RA કપાત) બાકી**. રિપોર્ટ: આ FY ના TDS / GST-TDS (26AS સાથે મેળવવા).
+
+### ડિપોઝિટ (EMD / Security Deposit / FDR) — ખર્ચ નહીં, આવક નહીં
+
+ટેન્ડર વખતે EMD કે કામ મળે ત્યારે SD / FDR **જાતે ભરેલા** હોય: + → **ડિપોઝિટ (EMD / SD)** → પ્રકાર, client, રકમ, ક્યાંથી (Bank…). પાછી મળે ત્યારે એ જ form માં **ડિપોઝિટ પાછી મળી**. પૈસા ખાતામાંથી ઘટે / વધે, પણ ખર્ચ કે આવકમાં ગણાતા નથી — રિપોર્ટ અને client ના ખાતામાં **"ડિપોઝિટ પાછી લેવાની"** દેખાય છે. (RA બિલમાંથી client કાપે એ retention ઉપર RA ની કપાતમાં જ લખો.)
 
 ## રોકડની income-tax ચેતવણી
 
@@ -209,6 +215,8 @@ node dev/test/v12c.test.js     # v1.2.1: fixes from two independent audits (data
 node dev/test/e2e-v12.js       # v1.2 screens: tabs, gangs, OT, the one "+", measurement bills, shadow figures
 node dev/test/e2e-fixes.js     # fixes found on the live dummy site
 node dev/test/e2e-sw.js        # the offline copy never installs half-updated (new sw.js before the new page)
+python3 dev/test/life/gen.py && node dev/test/life/run.js && python3 dev/test/life/compare.py
+                               # a whole TEST site, tender to the last deposit back, on two phones: every figure vs an independent notebook
 ```
 
 Excel export uses SheetJS (`xlsx.full.min.js`, Apache-2.0, see `xlsx.LICENSE.txt`). QR codes use qrcode-generator by Kazuhiko Arase (`qrcode.js`, MIT, see `qrcode.LICENSE.txt`).

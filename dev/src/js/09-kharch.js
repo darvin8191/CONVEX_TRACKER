@@ -52,6 +52,7 @@ function txLine(r, chMap) {
   if (mat) bits.push(...matBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
+  if (T.dk) bits.push(esc((DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', ''])[1]));
   if (r.n) bits.push(esc(r.n));
   if (r.t === 'mapa') bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + ' × ₹' + num(r.rt) + '</b>');
   else if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
@@ -114,6 +115,7 @@ const KTABS = [
   ['pay', 'ચૂકવણી', ['pay']],
   ['inc', 'આવક', ['inc']],
   ['loan', 'ઉછીના', ['lin', 'lrep', 'lout', 'lrec']],
+  ['dep', 'ડિપોઝિટ', ['dep', 'depr']],
   ['oth', 'બીજું', ['xfer', 'open', 'cnt']],
 ];
 /** The second row of tabs: category of an expense, item of material, gang of labour money, party of a payment. */
@@ -131,6 +133,8 @@ function kharchSub(kt, r) {
     case 'inc':
     case 'loan':
       return [r.pt || '_', nameOf(r.pt) || '—'];
+    case 'dep':
+      return [r.c || 'oth', (DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', 'બીજી'])[1]];
     case 'oth':
       return [r.t, TYPES[r.t].l];
   }
@@ -176,19 +180,25 @@ function viewKharch() {
   let inc = 0,
     out = 0,
     lIn = 0,
-    lOut = 0;
+    lOut = 0,
+    dOut = 0,
+    dIn = 0;
   for (const r of rows) {
     const T = TYPES[r.t];
     if (mem && memberBlock(r) === 'not_yours') continue; // "my entries" figures count his own entries only
     if (r.t === 'inc') inc += r.a;
     else if (r.t === 'lin' || r.t === 'lrec') lIn += r.a;
     else if (r.t === 'lrep' || r.t === 'lout') lOut += r.a;
+    else if (r.t === 'dep') dOut += r.a; // a deposit is held by the client: not spent
+    else if (r.t === 'depr') dIn += r.a; // and it coming back is not income
     else if (T.sign < 0) out += r.a;
   }
   inc = r2(inc);
   out = r2(out);
   lIn = r2(lIn);
   lOut = r2(lOut);
+  dOut = r2(dOut);
+  dIn = r2(dIn);
   let unv = 0;
   if (!mem) for (const r of S.rec.values()) if (needsCheck(r) && (!UI.site || r.s === UI.site)) unv++;
   if (!unv) UI.f.unv = false;
@@ -210,7 +220,7 @@ function viewKharch() {
     if (!(mem && memberBlock(x) === 'not_yours')) {
       // same meaning as the tiles above: income, and money spent (exp, pay, upad, settle); loans and openings apart
       if (x.t === 'inc') t.i = r2(t.i + x.a);
-      else if (T.sign < 0 && x.t !== 'lrep' && x.t !== 'lout') t.o = r2(t.o + x.a);
+      else if (T.sign < 0 && x.t !== 'lrep' && x.t !== 'lout' && x.t !== 'dep') t.o = r2(t.o + x.a);
     }
     if (!mem && needsCheck(x)) t.c++;
     dayTot.set(x.d, t);
@@ -267,6 +277,13 @@ function viewKharch() {
             money(lIn) +
             '</span> / <span class="lout">' +
             money(lOut) +
+            '</span></div></div>'
+          : '') +
+        (dOut || dIn
+          ? '<div class="kpi"><div class="l">ડિપોઝિટ આપી / પાછી મળી</div><div class="v num"><span class="lout">' +
+            money(dOut) +
+            '</span> / <span class="lin">' +
+            money(dIn) +
             '</span></div></div>'
           : '') +
         '</div>') +

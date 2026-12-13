@@ -22,7 +22,8 @@ os.makedirs(dev)
 for f in ('build.py', 'package.py'):
     shutil.copy(os.path.join(ROOT, f), dev)
 for d in ('src', 'test', 'apps-script'):
-    shutil.copytree(os.path.join(ROOT, d), os.path.join(dev, d))
+    # the lifecycle test's generated files (entries, results, Excel) are not part of the code
+    shutil.copytree(os.path.join(ROOT, d), os.path.join(dev, d), ignore=shutil.ignore_patterns('*.json', '*.xlsx', '*.log', 'notebook.md', '__pycache__'))
 ver = re.search(r"APP_VER = '([^']+)'", open(os.path.join(ROOT, 'src', 'js', '00-utils.js'), encoding='utf-8').read()).group(1)
 zpath = os.path.join(REL, 'CONVEX_TRACKER-v%s.zip' % ver)
 with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:

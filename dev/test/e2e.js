@@ -25,9 +25,9 @@ const ok = (name, cond, extra) => {
     .createServer((req, res) => {
       res.setHeader('Access-Control-Allow-Origin', '*');
       if (req.method !== 'POST') return res.writeHead(req.method === 'OPTIONS' ? 405 : 200).end('ok'); // like Apps Script: no preflight
-      let body = '';
-      req.on('data', (c) => (body += c));
-      req.on('end', () => setTimeout(() => res.end(env.ctx.doPost({ postData: { contents: body } }).getContent()), 80));
+      const chunks = []; // whole bytes first: a Gujarati letter can be split between two network chunks
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => setTimeout(() => res.end(env.ctx.doPost({ postData: { contents: Buffer.concat(chunks).toString('utf8') } }).getContent()), 80));
     })
     .listen(8787);
   const site = http

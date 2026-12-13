@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.2.1';
+var VERSION = '1.2.2';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -37,9 +37,9 @@ var MEMBER_TX = dict_({ exp: 1, bill: 1, upad: 1, settle: 1, mapa: 1, pay: 1, in
 /** Entry types a user with "રિપોર્ટ" receives for his sites (loans, transfers and openings stay the owner's). */
 var REP_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, cnt: 1 });
 var RA_DED = ['tds', 'gst', 'ret', 'roy', 'oth'];
-var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1 });
+var TX_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, lin: 1, lrep: 1, lout: 1, lrec: 1, xfer: 1, open: 1, cnt: 1, dep: 1, depr: 1 });
 /** How each money entry moves the balance of the pool in its `p` (a transfer moves two pools; bills and cash counts move none). */
-var POOL_SIGN = dict_({ exp: -1, inc: 1, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, open: 1 });
+var POOL_SIGN = dict_({ exp: -1, inc: 1, pay: -1, upad: -1, settle: -1, lin: 1, lrep: -1, lout: -1, lrec: 1, open: 1, dep: -1, depr: 1 });
 /** Nominal mass of TMT bars, kg per metre (IS 1786), for the "bars x 12 m" weight check. */
 var KGM = dict_({ 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.58, 20: 2.47, 25: 3.85, 32: 6.31 });
 var DIAS = ['8', '10', '12', '16', '20', '25', '32'];
@@ -1121,12 +1121,13 @@ var MIRROR = {
     row: matRow_
   }
 };
-var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ (ઠેકો)', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી' };
-var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, mapa: 0, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0 };
+var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ (ઠેકો)', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી', dep: 'ડિપોઝિટ આપી (EMD / SD)', depr: 'ડિપોઝિટ પાછી મળી' };
+var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, mapa: 0, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0, dep: -1, depr: 1 };
 var ITEM_L = { cem: 'સિમેન્ટ', stl: 'સળિયા (TMT)', snd: 'રેતી', kap: 'કપચી', grt: 'ગ્રીટ', met: 'મેટલ', mur: 'મુરમ', gsb: 'GSB', brk: 'ઈંટ', fab: 'Fly-ash ઈંટ', aac: 'AAC block', rmc: 'RMC', wat: 'પાણી ટેન્કર', dsl: 'ડીઝલ', shu: 'સેન્ટિંગ / plywood', hw: 'હાર્ડવેર', ele: 'ઇલેક્ટ્રિક', plm: 'પ્લમ્બિંગ' };
 var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', oth: 'અન્ય' };
 var KIND_L = { vendor: 'દુકાન / સપ્લાયર', mukadam: 'મુકાદમ / પેટા-કોન્ટ્રાક્ટર', client: 'ક્લાયન્ટ / આવક', lender: 'ઉછીના (લેણ-દેણ)' };
 /** Kinds of work a gang does (the app's defaults; the owner can add his own in settings). */
+var DEP_L = { emd: 'EMD', sd: 'Security Deposit', fdr: 'FDR / BG margin', oth: 'બીજી' };
 var WK_L = { sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', sal: 'સળિયા', khod: 'ખોદકામ', plas: 'પ્લાસ્ટર', chut: 'છૂટક મજૂર' };
 var SK_L = { kar: 'કારીગર', maj: 'મજૂર', bai: 'બાઈ' };
 /** Fields of a master (or of the settings) that other rows of the readable tabs are made from: names, rates, a labourer's
@@ -1140,6 +1141,7 @@ TYPE_SIGN = dict_(TYPE_SIGN);
 CAT_L = dict_(CAT_L);
 KIND_L = dict_(KIND_L);
 WK_L = dict_(WK_L);
+DEP_L = dict_(DEP_L);
 SK_L = dict_(SK_L);
 /** Only numbers, booleans, valid dates and escaped text ever reach a readable tab. */
 function isDate_(v) {
@@ -1379,7 +1381,7 @@ function rowFor_(r, M, U) {
         TYPE_SIGN[r.t] || 0,
         x ? nm(r.p) + ' → ' + nm(r.p2) : nm(r.p),
         x ? (r.m || '') + ' → ' + (r.m2 || '') : r.m || '',
-        catName_(M, r.c),
+        r.t === 'dep' || r.t === 'depr' ? DEP_L[r.c] || r.c || '' : catName_(M, r.c),
         nm(r.pt),
         r.g ? 'ગેંગ: ' + nm(r.g) : nm(r.l),
         r.q || '',

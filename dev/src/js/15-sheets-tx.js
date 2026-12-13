@@ -179,7 +179,7 @@ function renderTxBody(ov) {
   const amtN = evalAmt(D.a);
   const bill = D.t === 'bill',
     cnt = D.t === 'cnt';
-  const types = isMember() ? [memberTypes().filter((k) => k !== 'cnt' || D.t === 'cnt')] : TYPE_GROUPS;
+  const types = isMember() ? [memberTypes().filter((k) => k !== 'cnt' || D.t === 'cnt')] : TYPE_GROUPS.map((g) => g.filter((k) => !TYPES[k].dk || depOk() || D.t === k)).filter((g) => g.length);
   const sec = {};
   sec.type =
     '<div class="fld"><label>પ્રકાર</label>' +
@@ -272,9 +272,14 @@ function renderTxBody(ov) {
         .join('') +
       (isMember() ? '' : '<button class="chip sm" data-act="cat-new">+ નવી</button>') +
       '</div></div>';
+  sec.dep = T.dk
+    ? '<div class="fld"><label>શેની ડિપોઝિટ</label><div class="chipwrap">' +
+      DEP_KINDS.map(([k, l]) => '<button class="chip sm' + ((D.c || 'emd') === k ? ' on' : '') + '" data-c="' + k + '">' + l + '</button>').join('') +
+      '</div></div>'
+    : '';
   sec.party = '';
   if (T.party) {
-    const kinds = D.t === 'inc' ? null : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
+    const kinds = D.t === 'inc' || T.dk ? (T.dk ? ['client'] : null) : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
     const popt = T.party === 'opt' || (isMember() && D.t !== 'pay');
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
@@ -354,7 +359,7 @@ function renderTxBody(ov) {
       .map((n) => '<option value="' + esc(n) + '">')
       .join('') +
     '</datalist></div><div class="err" id="t-err"></div>';
-  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'party', 'site', 'pay', 'note'];
+  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'dep', 'party', 'site', 'pay', 'note'];
   $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');
 }
 function readTxForm(ov) {
@@ -465,7 +470,7 @@ function saveTx(editId, more) {
   }
   r.p = T.cash || cnt ? D.p : '';
   r.m = T.cash ? D.m : cnt ? 'cash' : '';
-  r.c = T.cat ? D.c : '';
+  r.c = T.cat ? D.c : T.dk ? D.c || 'emd' : '';
   r.pt = T.party ? D.pt : '';
   r.l = T.lab && !D.g ? D.l : '';
   if (T.lab && D.g) r.g = D.g;

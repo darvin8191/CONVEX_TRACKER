@@ -289,7 +289,7 @@ function siteSummary(siteId, ym) {
   return o;
 }
 function partyBal(pid) {
-  const o = { bill: 0, pay: 0, exp: 0, inc: 0, lin: 0, lrep: 0, lout: 0, lrec: 0, n: 0 };
+  const o = { bill: 0, pay: 0, exp: 0, inc: 0, lin: 0, lrep: 0, lout: 0, lrec: 0, dep: 0, depr: 0, n: 0 };
   for (const r of S.rec.values()) {
     if (r.x || r.pt !== pid) continue;
     if (o[r.t] !== undefined) {
@@ -297,7 +297,8 @@ function partyBal(pid) {
       o.n++;
     }
   }
-  for (const k of ['bill', 'pay', 'exp', 'inc', 'lin', 'lrep', 'lout', 'lrec']) o[k] = r2(o[k]);
+  for (const k of ['bill', 'pay', 'exp', 'inc', 'lin', 'lrep', 'lout', 'lrec', 'dep', 'depr']) o[k] = r2(o[k]);
+  o.depDue = r2(o.dep - o.depr); // EMD / security deposit still with this party
   o.owe = r2(o.bill - o.pay);
   o.weOwe = r2(o.lin - o.lrep);
   o.theyOwe = r2(o.lout - o.lrec);
@@ -311,7 +312,8 @@ function partyBalText(p) {
     if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
     return { t: 'ચોખ્ખું', c: 'mut' };
   }
-  if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc), c: 'inc' };
+  if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc) + (b.depDue ? ' · ડિપોઝિટ બાકી ' + money(b.depDue) : ''), c: 'inc' };
+  if (b.depDue && !b.owe) return { t: 'ડિપોઝિટ પાછી લેવાની ' + money(b.depDue), c: 'lout' };
   if (b.owe > 0) return { t: 'આપવાના બાકી ' + money(b.owe), c: 'exp' };
   if (b.owe < 0) return { t: 'વધારે ચૂકવ્યા ' + money(-b.owe), c: 'inc' };
   return { t: 'ચોખ્ખું · કુલ ' + money(b.exp + b.bill), c: 'mut' };
@@ -325,6 +327,32 @@ function loansSummary() {
     theyOwe += Math.max(0, b.theyOwe);
   }
   return { weOwe: r2(weOwe), theyOwe: r2(theyOwe) };
+}
+/** EMD / security deposits given and not yet back, in all (and by kind). */
+function depositsSummary() {
+  const o = { given: 0, back: 0, due: 0, byKind: {} };
+  for (const r of S.rec.values()) {
+    if (r.x || (r.t !== 'dep' && r.t !== 'depr')) continue;
+    const k = r.c || 'oth';
+    const v = r.t === 'dep' ? r.a || 0 : -(r.a || 0);
+    if (r.t === 'dep') o.given += r.a || 0;
+    else o.back += r.a || 0;
+    o.byKind[k] = r2((o.byKind[k] || 0) + v);
+  }
+  o.given = r2(o.given);
+  o.back = r2(o.back);
+  o.due = r2(o.given - o.back);
+  return o;
+}
+/** Deposits need the Sheet script that knows them (1.2.2); a device not connected to a Sheet keeps them itself. */
+function verGE(a, b) {
+  const x = String(a || '0').split('.').map(Number),
+    y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return true;
+}
+function depOk() {
+  return !isMember() && (!Sync.cfg() || verGE(S.meta.bv, '1.2.2'));
 }
 function recentNotes() {
   const seen = new Map();

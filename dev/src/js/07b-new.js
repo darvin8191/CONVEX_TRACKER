@@ -22,6 +22,7 @@ function sheetNew() {
     if (!mem) {
       add('lin', '⤵', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
       add('neu', '⇆', 'Transfer', 'data-act="tx-new" data-t="xfer"');
+      if (depOk()) add('lin', '🏦', 'ડિપોઝિટ (EMD / SD)', 'data-act="tx-new" data-t="dep"');
     }
     if (memberTypes().includes('cnt') || !mem) add('neu', '🧮', 'રોકડ ગણતરી', mem ? 'data-act="cnt-new"' : 'data-act="tx-new" data-t="cnt"');
   }

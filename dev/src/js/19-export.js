@@ -72,7 +72,7 @@ async function exportXlsx() {
         Mode: md(r.m),
         ToPayer: r.p2 ? nameOf(r.p2) : '',
         ToMode: r.m2 ? md(r.m2) : '',
-        Category: r.c ? catLabel(r.c) : '',
+        Category: TYPES[r.t].dk ? (DEP_KINDS.find((x) => x[0] === r.c) || ['', r.c || ''])[1] : r.c ? catLabel(r.c) : '',
         Party: r.pt ? nameOf(r.pt) : '',
         Labourer: r.g ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : '',
         Qty: r.q || '',
@@ -177,10 +177,11 @@ async function exportXlsx() {
           Rate: curRate(l),
           Active: l.act !== false ? 'Y' : 'N',
           Days: a.days,
-          Earned: Math.round(a.earned),
-          Upad: viaGang ? '' : Math.round(a.upad),
-          Settled: viaGang ? '' : Math.round(a.settle),
-          Baki: viaGang ? 'ગેંગ ખાતામાં' : Math.round(a.baki),
+          // exact to the paisa (like the Gangs sheet), so a column's sum in Excel equals the app's total
+          Earned: a.earned,
+          Upad: viaGang ? '' : a.upad,
+          Settled: viaGang ? '' : a.settle,
+          Baki: viaGang ? 'ગેંગ ખાતામાં' : a.baki,
           Phone: l.ph || '',
         };
       }),
@@ -232,6 +233,9 @@ async function exportXlsx() {
           LoanRepaid: b.lrep,
           LoanGiven: b.lout,
           LoanRecovered: b.lrec,
+          DepositGiven: b.dep,
+          DepositBack: b.depr,
+          DepositDue: b.depDue,
           Income: b.inc,
           Phone: p.ph || '',
         };
@@ -243,7 +247,7 @@ async function exportXlsx() {
   const pr = [];
   for (const [k, v] of pools) {
     const [p, m] = k.split('|');
-    pr.push({ Payer: nameOf(p) || p, Mode: md(m), Balance: Math.round(v) });
+    pr.push({ Payer: nameOf(p) || p, Mode: md(m), Balance: v }); // exact (poolBalances is paise-rounded)
   }
   X.utils.book_append_sheet(wb, X.utils.json_to_sheet(pr), 'Pools');
   const out = X.write(wb, { type: 'array', bookType: 'xlsx' });
