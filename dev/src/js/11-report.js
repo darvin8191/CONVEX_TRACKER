@@ -37,7 +37,10 @@ function viewReport() {
   // labour: each gang as one line (its earnings follow its own basis), then labourers in no gang
   const inSite = (x) => !sid || !x.s || x.s === sid;
   const gangs = gangsAll().filter((g) => inSite(g));
-  const labs = labsAll().filter((l) => inSite(l) && (!l.g || !gangOf(l.g)) && (l.act !== false || labStats(l.id).baki !== 0));
+  // labourers in no gang: this site's figures only (one who worked at two sites shows each site its own part)
+  const busyL = new Set();
+  for (const r of S.rec.values()) if (!r.x && r.l && (!sid || r.s === sid) && (r.t === 'att' || r.t === 'upad' || r.t === 'settle')) busyL.add(r.l);
+  const labs = labsAll().filter((l) => (!l.g || !gangOf(l.g)) && ((inSite(l) && l.act !== false) || busyL.has(l.id)));
   let labRows = '',
     tBaki = 0,
     tE = 0,
@@ -72,13 +75,17 @@ function viewReport() {
     );
   }
   for (const l of labs) {
-    const m = labStats(l.id, ym);
-    const a = labStats(l.id);
+    // a site's own figures (they add up across sites, and a manager of this site sees the same); one who also worked
+    // at another site (a labourer of no fixed site, from older versions) shows his whole balance below his name
+    const m = labStats(l.id, ym, sid);
+    const a = labStats(l.id, '', sid);
+    let other = false;
+    if (sid) for (const r of S.rec.values()) if (!r.x && r.l === l.id && r.s !== sid && (r.t === 'att' || r.t === 'upad' || r.t === 'settle')) other = true;
     tBaki += a.baki;
     tE += m.earned;
     tP += m.paid;
     if (!m.days && !m.paid && !a.baki) continue;
-    labRows += labLine(esc(l.n), '', m, a);
+    labRows += labLine(esc(l.n), other ? 'બધી sites નું બાકી ' + money(labStats(l.id).baki) : '', m, a);
   }
   const ls = loansSummary();
   const cl = clientSummary('');
@@ -92,25 +99,26 @@ function viewReport() {
   if (!UI.rpool && poolKeys.length) UI.rpool = poolKeys[0][0];
   const [rp, rm] = (UI.rpool || '|').split('|');
   const cb = [];
+  let open = 0; // everything of this pool and mode dated before the month
   for (const r of S.rec.values()) {
     if (r.x) continue;
     const T = TYPES[r.t];
     if (!T || !T.cash) continue;
-    if (!r.d.startsWith(ym)) continue;
     let v = 0;
     if (r.t === 'xfer') {
-      if (r.p === rp && r.m === rm) v -= r.a;
-      if (r.p2 === rp && r.m2 === rm) v += r.a;
-    } else if (r.p === rp && r.m === rm) v = T.sign * r.a;
-    if (v) cb.push({ r, v });
+      if (r.p === rp && (r.m || 'cash') === rm) v -= r.a || 0;
+      if (r.p2 === rp && (r.m2 || 'cash') === rm) v += r.a || 0;
+    } else if (r.p === rp && (r.m || 'cash') === rm) v = T.sign * (r.a || 0);
+    if (!v) continue;
+    if (r.d < ym + '-01') open += v;
+    else if (r.d.startsWith(ym)) cb.push({ r, v });
   }
   cb.sort((a, b) => (a.r.d < b.r.d ? -1 : a.r.d > b.r.d ? 1 : a.r.u - b.r.u));
-  let open = pools.get(UI.rpool) || 0;
-  for (const x of cb) open -= x.v;
+  open = r2(open);
   let run = open;
   const cbRows = cb
     .map((x) => {
-      run += x.v;
+      run = r2(run + x.v);
       return (
         '<tr><td class="num">' +
         fmtD(x.r.d) +
@@ -137,6 +145,7 @@ function viewReport() {
     ['party', 'પાર્ટી'],
     ['ra', 'RA / TDS'],
   ];
+  if (isMember()) RS.splice(1, 1); // a member's own money: the "મારો હિસાબ" card on the ખર્ચ tab (older moves come as one opening)
   if (!RS.some((x) => x[0] === UI.rs)) UI.rs = '';
   const tabs = '<div class="chips tabs1">' + RS.map(([k, l]) => '<button class="chip' + (UI.rs === k ? ' on' : '') + '" data-act="rs" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
   const part = {
@@ -164,13 +173,19 @@ function viewReport() {
     (tBaki > 0 ? 'upad' : 'inc') +
     '">' +
     money(tBaki) +
-    '</div></div><div class="kpi"><div class="l">પાર્ટી બાકી</div><div class="v num exp">' +
+    '</div></div><div class="kpi"><div class="l">પાર્ટી બાકી' +
+    (isMember() ? ' (તમારી sites ની entries)' : '') +
+    '</div><div class="v num exp">' +
     money(owe) +
-    '</div></div><div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના</div><div class="v num"><span class="lin">' +
-    money(ls.weOwe) +
-    '</span> / <span class="lout">' +
-    money(ls.theyOwe) +
-    '</span></div></div>' +
+    '</div></div>' +
+    // loans are the owner's alone (they never reach a member's phone, so "₹0" there would read as "no loans")
+    (isOwner()
+      ? '<div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના</div><div class="v num"><span class="lin">' +
+        money(ls.weOwe) +
+        '</span> / <span class="lout">' +
+        money(ls.theyOwe) +
+        '</span></div></div>'
+      : '') +
     (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention / SD બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'

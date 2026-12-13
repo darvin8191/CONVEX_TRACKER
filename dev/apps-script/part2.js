@@ -371,7 +371,7 @@ function catName_(M, id) {
   return id;
 }
 function status_(r) {
-  return [r.vf ? '✔ ચકાસ્યું' : '', r.ak ? 'મળ્યા ✔' : ''].filter(String).join(' · ');
+  return [r.vf ? '✔ ચકાસ્યું' : '', r.ak ? 'મળ્યા ✔' : '', r.rel ? 'Retention / SD પાછું' : ''].filter(String).join(' · ');
 }
 /** Bars x 12 m x nominal kg/m. */
 function steelKg_(br) {
@@ -385,6 +385,13 @@ function isMat_(r) {
   return r.t === 'bill' && !!(r.it || r.q || r.q2 || r.veh || r.ch || r.wn || r.br);
 }
 function matRow_(r, M, U) {
+  if (r.x) {
+    var nx = function (id) {
+      var x = typeof id === 'string' && id ? M[id] : null;
+      return x ? x.n || '' : '';
+    };
+    return [r.id, r.d || '', nx(r.s), (r.it && ITEM_L[r.it]) || r.it || '', nx(r.pt), '', '', '', '', r.veh || '', r.ch || '', r.roy || '', '', '', '', '', '', r.gr || '', '', r.rm || '', r.n || '', '', r.by ? U[r.by] || r.by : '', status_(r), new Date(r.u || 0), 'હા' + (Number(r.a) ? ' — ₹' + Number(r.a) : '')];
+  }
   var nm = function (id) {
     var x = typeof id === 'string' && id ? M[id] : null;
     return x ? x.n || '' : '';
@@ -469,6 +476,7 @@ function rowFor_(r, M, U) {
     case 'att':
       var ac = attCalc_(r, M),
         lb = r.l ? M[r.l] : null;
+      if (r.x) return [r.id, r.d || '', nm(r.s), nm(r.g || (lb && lb.g)), nm(r.l), '', '', ac.cnt, '', '', by, upd, 'હા — ' + ac.tot + ' હાજરી'];
       return [r.id, r.d || '', nm(r.s), nm(r.g || (lb && lb.g)), nm(r.l), ac.base, ac.ot, ac.cnt, ac.tot, ac.earn, by, upd, del];
     case 'set':
       return null;
@@ -479,7 +487,7 @@ function rowFor_(r, M, U) {
         r.d || '',
         nm(r.s),
         TYPE_L[r.t] || r.t,
-        Number(r.a) || 0,
+        r.x ? '' : Number(r.a) || 0,
         TYPE_SIGN[r.t] || 0,
         x ? nm(r.p) + ' → ' + nm(r.p2) : nm(r.p),
         x ? (r.m || '') + ' → ' + (r.m2 || '') : r.m || '',
@@ -499,7 +507,7 @@ function rowFor_(r, M, U) {
         by,
         status_(r) + (r.t === 'mapa' && basisOn_(M[r.g], r.d || '') !== 'mapa' ? (r.vf || r.ak ? ' · ' : '') + 'ગણાતું નથી (એ દિવસે હાજરી પ્રમાણે)' : ''),
         upd,
-        del
+        r.x ? 'હા — ₹' + (Number(r.a) || 0) : del
       ];
   }
 }
@@ -592,6 +600,10 @@ function ensureMirrorSchema_() {
 }
 function refreshMirror_(maxMs) {
   ensureMirrorSchema_();
+  if (props_().getProperty('MV') !== VERSION) {
+    props_().setProperty('MR', '1'); // a new version of this script: every row once more, written its way
+    props_().setProperty('MV', VERSION);
+  }
   if (props_().getProperty('MR')) {
     props_().deleteProperty('MP');
     props_().deleteProperty('MR');

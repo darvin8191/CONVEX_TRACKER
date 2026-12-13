@@ -186,7 +186,9 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 - App એક phone માં બે જગ્યાએ (Chrome tab + home-screen app) ખુલ્લું હોય તો છેલ્લે ખોલેલું ચાલે છે; જૂનામાં "અહીં વાપરો" બટન આવે છે.
 - એક મજૂરની એક દિવસની હાજરી એક જ site પર ગણાય છે.
 - "1 હાજરી = કેટલા કલાક" બદલો તો જૂની OT પણ નવા કલાક પ્રમાણે ગણાય (તારીખ પ્રમાણે નહીં).
-- Supervisor ના phone માં છેલ્લા ~2 મહિનાનો જ data રહે છે.
+- Supervisor ના phone માં છેલ્લા ~2 મહિનાનો જ data રહે છે (એના ખાતાનું જૂનું બાકી એક opening આંકડા તરીકે). ઉપાડ / રિપોર્ટ ✓ વાળા user ને મજૂરી અને site ના આંકડા શરૂઆતથી મળે છે, એટલે એનું બાકી તમારા જેવું જ રહે.
+- એક મજૂર એક site નો. એની entries થયા પછી site બદલાતી નથી; બીજી site પર કામ કરે તો ત્યાં નવો મજૂર ઉમેરો.
+- Sheet ના tabs માં delete કરેલી line રહે છે, પણ રકમ / હાજરી ખાલી (Deleted column માં "હા — ₹…") — column નો SUM ખોટો ન થાય.
 - Bill / ચલણ ના photo નથી (ચલણ નંબર લખો; photo WhatsApp group માં મોકલો).
 - પહેલી sync call ધીમી હોઈ શકે (Apps Script ~10 સેકન્ડ સુધી); entry પર તેની અસર નથી.
 - Google "Anyone" web app ની નીતિ કે free quota બદલે તો sync અટકી શકે; device અને Sheet નો data સલામત રહે.
@@ -203,6 +205,7 @@ node dev/test/e2e.js           # owner phone + supervisor phone, needs Playwrigh
 node dev/test/e2e-v11.js       # v1.1 flows on two phones
 node dev/test/v12.test.js      # v1.2 rules: gangs, head counts, OT, one checkbox per permission, readable tabs
 node dev/test/v12b.test.js     # v1.2: measurement bills, dated way of payment, rows that follow every change
+node dev/test/v12c.test.js     # v1.2.1: fixes from two independent audits (data window, own pool, retention, deleted rows)
 node dev/test/e2e-v12.js       # v1.2 screens: tabs, gangs, OT, the one "+", measurement bills, shadow figures
 node dev/test/e2e-fixes.js     # fixes found on the live dummy site
 node dev/test/e2e-sw.js        # the offline copy never installs half-updated (new sw.js before the new page)

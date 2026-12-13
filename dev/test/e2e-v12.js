@@ -75,9 +75,15 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
   const save = async (page, act) => {
     const n0 = await page.evaluate(() => UI.sheets.length);
     await page.click('[data-act="' + act + '"]');
-    await page.waitForTimeout(120);
-    if ((await page.evaluate(() => UI.sheets.length)) >= n0) await page.click('[data-act="' + act + '"]');
-    await page.waitForFunction((n) => UI.sheets.length < n, n0);
+    // closed by the first tap, or (a warning asked for a second tap) by the second; never a blind second click
+    const closed = await page.waitForFunction((n) => UI.sheets.length < n, n0, { timeout: 2000 }).then(
+      () => true,
+      () => false,
+    );
+    if (!closed) {
+      await page.click('[data-act="' + act + '"]');
+      await page.waitForFunction((n) => UI.sheets.length < n, n0);
+    }
   };
   const labId = (page, n) => page.evaluate((x) => labsAll().find((l) => l.n === x).id, n);
   const gangId = (page, n) => page.evaluate((x) => gangsAll().find((g) => g.n === x).id, n);
@@ -462,6 +468,37 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
   const mv = await a.textContent('#l-err');
   ok('moving a labourer with hajri to another gang warns first', /ગેંગ બદલશો તો/.test(mv) && (await a.evaluate((l) => S.rec.get(l).g, PINTU)) === GM, mv);
   await a.evaluate(() => closeAllSheets());
+
+  // ---- paying a gang's contractor as a party warns (his labour money belongs on the gang, or it is paid twice)
+  const ptW = await a.evaluate((g) => {
+    closeAllSheets();
+    sheetTx({ t: 'pay', s: UI.site, pt: gangOf(g).pt });
+    const t = (document.querySelector('#pt-warn') || {}).textContent || '';
+    closeAllSheets();
+    return t;
+  }, GM);
+  ok('a payment to a gang\'s contractor as a party warns that the gang\'s બાકી will not go down', /ગેંગનો ઠેકેદાર છે/.test(ptW) && /બે વાર/.test(ptW), ptW);
+  const vendW = await a.evaluate(() => {
+    const v = putLocal({ id: newId('p'), t: 'party', n: 'TEST Supplier', k: 'vendor' }, { silent: true });
+    sheetTx({ t: 'pay', s: UI.site, pt: v.id });
+    const t = (document.querySelector('#pt-warn') || {}).textContent || '';
+    closeAllSheets();
+    putLocal(Object.assign({}, v, { x: true }), { silent: true });
+    return t;
+  });
+  ok('…a plain supplier gets no such warning', vendW === '', vendW);
+  const ledger = await a.evaluate((g) => {
+    UI.party = gangOf(g).pt;
+    location.hash = '#party';
+    render();
+    return document.querySelector('#vc').innerText;
+  }, GM);
+  await a.waitForTimeout(200);
+  const ledger2 = await a.innerText('#vc');
+  ok('the contractor\'s party page shows his gang\'s labour account (બાકી ₹2,300)', /એની ગેંગ — મજૂરીનો હિસાબ/.test(ledger2) && /TEST મનુભાઈ/.test(ledger2) && /₹2,300/.test(ledger2), ledger2.slice(0, 500));
+  await a.click('[data-act="hg"][data-g="' + GM + '"]');
+  await a.waitForTimeout(200);
+  ok('…and opens that gang\'s page in હાજરી', (await a.evaluate(() => UI.view + '|' + UI.hg)) === 'hajri|' + GM);
 
   // ---- a gang / labourer / party / site with entries is never deleted (switched off instead); an empty gang is
   await a.click('[data-act="gang-edit"][data-g="' + GM + '"]').catch(async () => a.evaluate((g) => sheetGang(g), GM));

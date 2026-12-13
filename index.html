@@ -271,8 +271,8 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.2';
-const BUILD = 'convex-tracker-25fc21c298'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const APP_VER = '1.2.1';
+const BUILD = 'convex-tracker-cda12fcf3f'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -280,8 +280,13 @@ const esc = (s) =>
 const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }); // hajri with OT: 3 + 6/8 = 8.75, not "8.8"
 const NF3 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }); // tons: 1,980 kg is 1.98 ton, not "2"
+/** Round to paise (sums of paise amounts carry float noise: 4061.4999999 is 4061.50). */
+function r2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
 function money(n, sign) {
-  const v = Math.round(n || 0);
+  const a = Math.round(Math.abs(r2(n))); // to paise first, then to the rupee, half away from zero (−5,66,655.50 → −₹5,66,656)
+  const v = n < 0 ? -a : a;
   return (v < 0 ? '−' : sign && v > 0 ? '+' : '') + '₹' + NF.format(Math.abs(v));
 }
 function num(n) {
@@ -990,9 +995,9 @@ function attHajri(a) {
   if (a.g && a.c) {
     let t = 0;
     for (const k of attKeys(a)) t += (Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h;
-    return Math.round(t * 1000) / 1000;
+    return Math.round(t * 1e6) / 1e6; // kept exact (2.5 h ÷ 8 = 0.3125); only totals are rounded, for display
   }
-  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1000) / 1000;
+  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1e6) / 1e6;
 }
 /** What one attendance record earns, at the bhav of that day (paise rounded per record, as the Sheet does). */
 function attEarn(a) {
@@ -1005,13 +1010,15 @@ function attEarn(a) {
   } else e = ((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * rateOn(S.rec.get(a.l), a.d);
   return Math.round(e * 100) / 100;
 }
-function labStats(labId, ym) {
+/** A labourer's account (`ym` = one month; `sid` = only what happened at that site, for a site's own figures). */
+function labStats(labId, ym, sid) {
   let days = 0,
     earned = 0,
     upad = 0,
     settle = 0;
   for (const r of S.rec.values()) {
     if (r.x || r.l !== labId) continue;
+    if (sid && r.s !== sid) continue;
     if (r.t === 'att') {
       if (ym && !r.d.startsWith(ym)) continue;
       days += attHajri(r);
@@ -1024,7 +1031,7 @@ function labStats(labId, ym) {
       settle += r.a || 0;
     }
   }
-  return { days: Math.round(days * 1000) / 1000, earned: Math.round(earned * 100) / 100, upad, settle, paid: upad + settle, baki: Math.round((earned - upad - settle) * 100) / 100 };
+  return { days: Math.round(days * 1e6) / 1e6, earned: r2(earned), upad: r2(upad), settle: r2(settle), paid: r2(upad + settle), baki: r2(earned - upad - settle) };
 }
 /** How a gang's work is paid on a day: 'att' (hajri x bhav) or 'mapa' (measurement bills). Dated, so a change applies
  *  from its day on and never re-prices days that were settled before. */
@@ -1090,13 +1097,13 @@ function gangStats(gid, opts) {
   }
   const r2 = (x) => Math.round(x * 100) / 100;
   return {
-    days: Math.round(days * 1000) / 1000,
+    days: Math.round(days * 1e6) / 1e6,
     earned: r2(earned),
     byAtt: r2(byAtt),
     byMapa: r2(byMapa),
-    upad,
-    settle,
-    paid: upad + settle,
+    upad: r2(upad),
+    settle: r2(settle),
+    paid: r2(upad + settle),
     baki: r2(earned - upad - settle),
     lastSettle,
     basis: gangBasisOn(g, todayISO()),
@@ -1122,6 +1129,7 @@ function poolBalances() {
       add(r.p2, r.m2, r.a);
     } else add(r.p, r.m, T.sign * (r.a || 0));
   }
+  for (const [k, v] of m) m.set(k, r2(v));
   return m;
 }
 /** Money moving in or out of one pool, oldest first: [{ r, v: signed amount, m: mode }]. */
@@ -1157,13 +1165,16 @@ function poolStatement(pid) {
     if (x.v > 0) got += x.v;
     else spent -= x.v;
   }
+  for (const k of Object.keys(bal)) bal[k] = r2(bal[k]);
+  got = r2(got);
+  spent = r2(spent);
   const counts = [];
   for (const r of S.rec.values()) if (!r.x && r.t === 'cnt' && r.p === pid && (!from || r.d >= from)) counts.push(r);
   counts.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.u - a.u));
   const cashUpTo = (d) => {
     let c = open.cash;
     for (const x of moves) if (x.m === 'cash' && x.r.d <= d) c += x.v;
-    return c;
+    return r2(c);
   };
   const last = counts[0] || null;
   return {
@@ -1174,12 +1185,12 @@ function poolStatement(pid) {
     bal,
     got,
     spent,
-    total: bal.cash + bal.bank + bal.upi,
+    total: r2(bal.cash + bal.bank + bal.upi),
     counts,
-    unacked: moves.filter((x) => x.r.t === 'xfer' && x.r.p2 === pid && x.v > 0 && !x.r.ak).map((x) => x.r),
+    unacked: [...S.rec.values()].filter((r) => !r.x && r.t === 'xfer' && r.p2 === pid && r.a > 0 && !r.ak).sort((a, b) => (a.d < b.d ? -1 : 1)),
     last,
     lastCalc: last ? cashUpTo(last.d) : 0,
-    lastDiff: last ? last.a - cashUpTo(last.d) : 0,
+    lastDiff: last ? r2(last.a - cashUpTo(last.d)) : 0,
   };
 }
 /** Pools the owner hands to supervisors: marked when the supervisor was saved, or used by a supervisor's entries. */
@@ -1269,15 +1280,16 @@ function partyBal(pid) {
       o.n++;
     }
   }
-  o.owe = o.bill - o.pay;
-  o.weOwe = o.lin - o.lrep;
-  o.theyOwe = o.lout - o.lrec;
+  for (const k of ['bill', 'pay', 'exp', 'inc', 'lin', 'lrep', 'lout', 'lrec']) o[k] = r2(o[k]);
+  o.owe = r2(o.bill - o.pay);
+  o.weOwe = r2(o.lin - o.lrep);
+  o.theyOwe = r2(o.lout - o.lrec);
   return o;
 }
 function partyBalText(p) {
   const b = partyBal(p.id);
   if (p.k === 'lender') {
-    const net = b.weOwe - b.theyOwe;
+    const net = r2(b.weOwe - b.theyOwe);
     if (net > 0) return { t: 'આપવાના ' + money(net), c: 'lin' };
     if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
     return { t: 'ચોખ્ખું', c: 'mut' };
@@ -1295,7 +1307,7 @@ function loansSummary() {
     weOwe += Math.max(0, b.weOwe);
     theyOwe += Math.max(0, b.theyOwe);
   }
-  return { weOwe, theyOwe };
+  return { weOwe: r2(weOwe), theyOwe: r2(theyOwe) };
 }
 function recentNotes() {
   const seen = new Map();
@@ -1940,40 +1952,54 @@ function gridRows(site, ym, scope) {
   const days = [];
   for (let i = 1; i <= n; i++) days.push(ym + '-' + String(i).padStart(2, '0'));
   const inScope = (l) => (scope === LOOSE ? !l.g || !gangOf(l.g) : !scope || l.g === scope);
-  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id) && inScope(l));
+  // what happened at this site this month: labourers with hajri or money here (also stopped ones, or of no fixed site)
+  const busy = new Set();
   for (const r of S.rec.values())
-    if (!r.x && r.t === 'att' && r.l && r.s === site.id && r.d.startsWith(ym) && !labs.some((l) => l.id === r.l)) {
-      const l = S.rec.get(r.l);
-      if (l && inScope(l)) labs.push(l);
-    }
+    if (!r.x && r.l && r.s === site.id && (r.d || '').startsWith(ym) && (r.t === 'att' || r.t === 'upad' || r.t === 'settle')) busy.add(r.l);
+  const labs = labsAll().filter((l) => inScope(l) && ((l.s === site.id && l.act !== false) || busy.has(l.id)));
   const rows = [];
   for (const l of labs) {
     const g = l.g ? gangOf(l.g) : null;
-    const st = labStats(l.id, ym);
+    const st = labStats(l.id, ym, site.id);
     const own = !(g && g.pm !== 'member'); // paid himself (no gang, or a gang paid one by one)
-    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
+    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) && attOn(l.id, d).s === site.id ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
   }
-  const gs = gangsForSite(site.id).filter((g) => (g.md === 'count' || g.pm !== 'member') && scope !== LOOSE && (!scope || g.id === scope) && (g.act !== false || gangStats(g.id, { ym }).days));
-  for (const g of gs) {
+  const inMonth = (r) => !r.x && (r.d || '').startsWith(ym);
+  for (const g of gangsForSite(site.id)) {
+    if (scope === LOOSE || (scope && g.id !== scope)) continue;
     const st = gangStats(g.id, { ym });
     const cnt = g.md === 'count';
-    rows.push({
-      kind: 'gang',
-      id: g.id,
-      wk: g.wk || 'chut',
-      n: g.n + (cnt ? ' (ગેંગ)' : ' — ગેંગ ખાતું'),
-      cells: days.map((d) => {
-        const t = gangToday(g, d);
-        return t.marked ? t.h : null;
-      }),
-      days: st.days,
-      earned: st.earned,
-      paid: st.paid,
-      baki: st.baki,
-      sum: true,
-      sumDays: cnt, // a gang by names: its days are already in its members' rows
-      mapa: st.byMapa,
-    });
+    if (cnt || g.pm !== 'member') {
+      if (g.act === false && !st.days && !st.paid && !st.byMapa) continue; // a stopped gang shows only in months it has something
+      rows.push({
+        kind: 'gang',
+        id: g.id,
+        wk: g.wk || 'chut',
+        n: g.n + (cnt ? ' (ગેંગ)' : ' — ગેંગ ખાતું'),
+        cells: days.map((d) => {
+          const t = gangToday(g, d);
+          return t.marked ? t.h : null;
+        }),
+        days: st.days,
+        earned: st.earned,
+        paid: st.paid,
+        baki: st.baki,
+        sum: true,
+        sumDays: cnt, // a gang by names: its days are already in its members' rows
+        mapa: st.byMapa,
+      });
+    } else {
+      // paid one by one: the members carry their own money; only what was written on the gang itself is added here
+      let earned = 0,
+        paid = 0;
+      for (const r of S.rec.values()) {
+        if (r.g !== g.id || !inMonth(r)) continue;
+        if (r.t === 'mapa' && earnCounts(r)) earned += r.a || 0;
+        else if (r.t === 'upad' || r.t === 'settle') paid += r.a || 0;
+      }
+      if (earned || paid)
+        rows.push({ kind: 'gang', id: g.id, wk: g.wk || 'chut', n: g.n + ' — ગેંગ પર સીધું', cells: days.map(() => null), days: 0, earned: Math.round(earned * 100) / 100, paid, baki: Math.round((earned - paid) * 100) / 100, sum: true, sumDays: false });
+    }
   }
   const tot = { days: 0, earned: 0, paid: 0 };
   for (const r of rows) {
@@ -1983,8 +2009,9 @@ function gridRows(site, ym, scope) {
       tot.paid += r.paid;
     }
   }
-  tot.days = Math.round(tot.days * 1000) / 1000;
+  tot.days = Math.round(tot.days * 1e6) / 1e6; // exact sum; shown with 2 decimals
   tot.earned = Math.round(tot.earned * 100) / 100;
+  tot.paid = Math.round(tot.paid * 100) / 100;
   return { days, rows, tot };
 }
 function viewGrid(site) {
@@ -2215,6 +2242,16 @@ function hajriOverview(site, cats, d) {
       );
     })
     .join('');
+  // the KPIs are the whole site's day: every hajri marked here that day (stopped gangs, labourers in no gang included)
+  tH = 0;
+  tE = 0;
+  for (const r of S.rec.values())
+    if (!r.x && r.t === 'att' && r.s === site.id && r.d === d) {
+      tH += attHajri(r);
+      if (earnCounts(r)) tE += attEarn(r);
+    }
+  tH = Math.round(tH * 1e6) / 1e6;
+  tE = r2(tE);
   return (
     '<div class="kpis"><div class="kpi"><div class="l">હાજરી (માણસ-દિવસ)</div><div class="v num">' +
     num(tH) +
@@ -2919,6 +2956,10 @@ function viewKharch() {
     else if (r.t === 'lrep' || r.t === 'lout') lOut += r.a;
     else if (T.sign < 0) out += r.a;
   }
+  inc = r2(inc);
+  out = r2(out);
+  lIn = r2(lIn);
+  lOut = r2(lOut);
   let unv = 0;
   if (!mem) for (const r of S.rec.values()) if (needsCheck(r) && (!UI.site || r.s === UI.site)) unv++;
   if (!unv) UI.f.unv = false;
@@ -2938,8 +2979,9 @@ function viewKharch() {
     const T = TYPES[x.t];
     const t = dayTot.get(x.d) || { i: 0, o: 0, c: 0 };
     if (!(mem && memberBlock(x) === 'not_yours')) {
-      if (T.sign > 0) t.i += x.a;
-      else if (T.sign < 0) t.o += x.a;
+      // same meaning as the tiles above: income, and money spent (exp, pay, upad, settle); loans and openings apart
+      if (x.t === 'inc') t.i = r2(t.i + x.a);
+      else if (T.sign < 0 && x.t !== 'lrep' && x.t !== 'lout') t.o = r2(t.o + x.a);
     }
     if (!mem && needsCheck(x)) t.c++;
     dayTot.set(x.d, t);
@@ -3086,7 +3128,7 @@ function viewLedger(pid) {
       else if (r.t === 'pay' || r.t === 'lrep') eff = -r.a;
       else if (r.t === 'lout') eff = -r.a;
       else if (r.t === 'lrec') eff = r.a;
-      bal += eff;
+      bal = r2(bal + eff); // paise, so 100.10 + 200.20 − 300.30 is ₹0, not "લેવાના ₹0"
       return (
         '<button class="it" data-act="tx-edit" data-id="' +
         r.id +
@@ -3150,10 +3192,47 @@ function viewLedger(pid) {
     (p.ph ? ' · ' + esc(p.ph) : '') +
     '</div></div>' +
     (p.k === 'client' ? clientCard(p.id) : '') +
+    contractorGangs(p.id) +
     '<div class="chipwrap">' +
     acts.map((a) => '<button class="chip" data-act="tx-new" data-t="' + a[0] + '" data-pt="' + p.id + '">' + a[1] + '</button>').join('') +
     '</div>' +
     (rows.length ? '<div class="list">' + lines + '</div>' : '<div class="note">હજી કોઈ entry નથી.</div>')
+  );
+}
+
+/** A contractor's gangs: their labour account lives on the gang (hajri / measurement, advances, બાકી), not here. */
+function contractorGangs(pid) {
+  const gs = gangsAll().filter((g) => g.pt === pid);
+  if (!gs.length) return '';
+  return (
+    '<div class="card"><h3 style="font-size:15px;margin:0 0 6px">એની ગેંગ — મજૂરીનો હિસાબ</h3><div class="list">' +
+    gs
+      .map((g) => {
+        const st = gangStats(g.id);
+        return (
+          '<button class="it" data-act="hg" data-g="' +
+          g.id +
+          '" data-w="' +
+          esc(g.wk || 'chut') +
+          '" data-site="' +
+          g.s +
+          '"><div class="main"><div class="t1">' +
+          esc(g.n) +
+          '</div><div class="t2">' +
+          esc(nameOf(g.s)) +
+          ' · કમાણી ' +
+          money(st.earned) +
+          ' · ચૂકવ્યા ' +
+          money(st.paid) +
+          '</div></div><div class="amt num ' +
+          (st.baki >= 0 ? 'inc' : 'exp') +
+          '">' +
+          money(st.baki) +
+          '</div></button>'
+        );
+      })
+      .join('') +
+    '</div><div class="note">ઉપરનું બાકી ફક્ત એના માલ / બિલ નું છે. મજૂરીના પૈસા ગેંગ પર નોંધો.</div></div>'
   );
 }
 
@@ -3196,7 +3275,10 @@ function viewReport() {
   // labour: each gang as one line (its earnings follow its own basis), then labourers in no gang
   const inSite = (x) => !sid || !x.s || x.s === sid;
   const gangs = gangsAll().filter((g) => inSite(g));
-  const labs = labsAll().filter((l) => inSite(l) && (!l.g || !gangOf(l.g)) && (l.act !== false || labStats(l.id).baki !== 0));
+  // labourers in no gang: this site's figures only (one who worked at two sites shows each site its own part)
+  const busyL = new Set();
+  for (const r of S.rec.values()) if (!r.x && r.l && (!sid || r.s === sid) && (r.t === 'att' || r.t === 'upad' || r.t === 'settle')) busyL.add(r.l);
+  const labs = labsAll().filter((l) => (!l.g || !gangOf(l.g)) && ((inSite(l) && l.act !== false) || busyL.has(l.id)));
   let labRows = '',
     tBaki = 0,
     tE = 0,
@@ -3231,13 +3313,17 @@ function viewReport() {
     );
   }
   for (const l of labs) {
-    const m = labStats(l.id, ym);
-    const a = labStats(l.id);
+    // a site's own figures (they add up across sites, and a manager of this site sees the same); one who also worked
+    // at another site (a labourer of no fixed site, from older versions) shows his whole balance below his name
+    const m = labStats(l.id, ym, sid);
+    const a = labStats(l.id, '', sid);
+    let other = false;
+    if (sid) for (const r of S.rec.values()) if (!r.x && r.l === l.id && r.s !== sid && (r.t === 'att' || r.t === 'upad' || r.t === 'settle')) other = true;
     tBaki += a.baki;
     tE += m.earned;
     tP += m.paid;
     if (!m.days && !m.paid && !a.baki) continue;
-    labRows += labLine(esc(l.n), '', m, a);
+    labRows += labLine(esc(l.n), other ? 'બધી sites નું બાકી ' + money(labStats(l.id).baki) : '', m, a);
   }
   const ls = loansSummary();
   const cl = clientSummary('');
@@ -3251,25 +3337,26 @@ function viewReport() {
   if (!UI.rpool && poolKeys.length) UI.rpool = poolKeys[0][0];
   const [rp, rm] = (UI.rpool || '|').split('|');
   const cb = [];
+  let open = 0; // everything of this pool and mode dated before the month
   for (const r of S.rec.values()) {
     if (r.x) continue;
     const T = TYPES[r.t];
     if (!T || !T.cash) continue;
-    if (!r.d.startsWith(ym)) continue;
     let v = 0;
     if (r.t === 'xfer') {
-      if (r.p === rp && r.m === rm) v -= r.a;
-      if (r.p2 === rp && r.m2 === rm) v += r.a;
-    } else if (r.p === rp && r.m === rm) v = T.sign * r.a;
-    if (v) cb.push({ r, v });
+      if (r.p === rp && (r.m || 'cash') === rm) v -= r.a || 0;
+      if (r.p2 === rp && (r.m2 || 'cash') === rm) v += r.a || 0;
+    } else if (r.p === rp && (r.m || 'cash') === rm) v = T.sign * (r.a || 0);
+    if (!v) continue;
+    if (r.d < ym + '-01') open += v;
+    else if (r.d.startsWith(ym)) cb.push({ r, v });
   }
   cb.sort((a, b) => (a.r.d < b.r.d ? -1 : a.r.d > b.r.d ? 1 : a.r.u - b.r.u));
-  let open = pools.get(UI.rpool) || 0;
-  for (const x of cb) open -= x.v;
+  open = r2(open);
   let run = open;
   const cbRows = cb
     .map((x) => {
-      run += x.v;
+      run = r2(run + x.v);
       return (
         '<tr><td class="num">' +
         fmtD(x.r.d) +
@@ -3296,6 +3383,7 @@ function viewReport() {
     ['party', 'પાર્ટી'],
     ['ra', 'RA / TDS'],
   ];
+  if (isMember()) RS.splice(1, 1); // a member's own money: the "મારો હિસાબ" card on the ખર્ચ tab (older moves come as one opening)
   if (!RS.some((x) => x[0] === UI.rs)) UI.rs = '';
   const tabs = '<div class="chips tabs1">' + RS.map(([k, l]) => '<button class="chip' + (UI.rs === k ? ' on' : '') + '" data-act="rs" data-k="' + k + '">' + l + '</button>').join('') + '</div>';
   const part = {
@@ -3323,13 +3411,19 @@ function viewReport() {
     (tBaki > 0 ? 'upad' : 'inc') +
     '">' +
     money(tBaki) +
-    '</div></div><div class="kpi"><div class="l">પાર્ટી બાકી</div><div class="v num exp">' +
+    '</div></div><div class="kpi"><div class="l">પાર્ટી બાકી' +
+    (isMember() ? ' (તમારી sites ની entries)' : '') +
+    '</div><div class="v num exp">' +
     money(owe) +
-    '</div></div><div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના</div><div class="v num"><span class="lin">' +
-    money(ls.weOwe) +
-    '</span> / <span class="lout">' +
-    money(ls.theyOwe) +
-    '</span></div></div>' +
+    '</div></div>' +
+    // loans are the owner's alone (they never reach a member's phone, so "₹0" there would read as "no loans")
+    (isOwner()
+      ? '<div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના</div><div class="v num"><span class="lin">' +
+        money(ls.weOwe) +
+        '</span> / <span class="lout">' +
+        money(ls.theyOwe) +
+        '</span></div></div>'
+      : '') +
     (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention / SD બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
@@ -3687,11 +3781,15 @@ function sheetLab(id, gid) {
         (!isNew && (l.rates || []).some((e) => e.r)
           ? '<div class="fld"><label>નવો bhav ક્યારથી</label><input class="inp" id="l-rf" type="date" value="' + todayISO() + '"></div>'
           : '') +
-        '<div class="fld"><label>Site (supervisor ને દેખાડવા site જરૂરી)</label><select class="inp" id="l-s"><option value="">— બધી sites —</option>' +
-        sites(true)
-          .map((s) => '<option value="' + s.id + '"' + (l.s === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
-          .join('') +
-        '</select></div>') +
+        (!isNew && l.s && usedBy(id)
+          ? '<div class="fld"><label>Site</label><div class="note">' +
+            esc(nameOf(l.s)) +
+            ' — entries છે એટલે site બદલાતી નથી (હિસાબ site પ્રમાણે રહે). બીજી site પર કામ કરે તો ત્યાં નવો મજૂર ઉમેરો.</div></div>'
+          : '<div class="fld"><label>Site</label><select class="inp" id="l-s">' +
+            sites()
+              .map((s) => '<option value="' + s.id + '"' + ((l.s || UI.site) === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
+              .join('') +
+            '</select></div>')) +
     '<div class="fld"><label>Phone (optional)</label><input class="inp" id="l-ph" inputmode="tel" value="' +
     esc(l.ph || '') +
     '"></div>' +
@@ -3768,7 +3866,7 @@ function saveLab(id) {
   const r = Object.assign({}, cur || { id: newId('l'), t: 'lab', rates: [] }, {
     n,
     k,
-    s: gg ? gg.s : mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
+    s: gg ? gg.s : mem ? (cur ? cur.s : UI.site) : ($('#l-s', ov) || { value: cur ? cur.s : UI.site }).value || (cur ? cur.s : UI.site),
     ph: $('#l-ph', ov).value.trim(),
   });
   if (gid) r.g = gid;
@@ -4022,6 +4120,11 @@ function sheetTx(init, editId) {
         o.D = D;
         renderTxBody(o);
         o.addEventListener('input', (e) => {
+          if (e.target.id === 't-pt' && o.D.t === 'pay') {
+            readTxForm(o);
+            const w = $('#pt-warn', o);
+            if (w) w.innerHTML = ptWarn(o.D);
+          }
           if ((o.D.t !== 'bill' && o.D.t !== 'inc' && o.D.t !== 'mapa') || !e.target.closest('#txb')) return;
           readTxForm(o);
           const mc = $('#mp-calc', o);
@@ -4193,7 +4296,7 @@ function renderTxBody(ov) {
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
       '</option>' +
       list.map((p) => '<option value="' + p.id + '"' + (D.pt === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') +
-      (list.length < pts.length
+      (list.length < pts.length && !['lin', 'lrep', 'lout', 'lrec'].includes(D.t)
         ? '<optgroup label="બીજી">' +
           pts
             .filter((p) => !list.includes(p))
@@ -4203,6 +4306,8 @@ function renderTxBody(ov) {
         : '') +
       '</select>' +
       (!isMember() || (kinds && kinds.includes('vendor')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
+      '</div><div id="pt-warn">' +
+      ptWarn(D) +
       '</div></div>';
   }
   sec.site = '';
@@ -4430,6 +4535,17 @@ function delTx(id) {
   });
 }
 
+/** A payment to the contractor of a gang: labour money belongs on the gang, or its બાકી never goes down (paid twice). */
+function ptWarn(D) {
+  if (D.t !== 'pay' || !D.pt) return '';
+  const gs = gangsAll().filter((g) => g.pt === D.pt);
+  if (!gs.length) return '';
+  return (
+    '<div class="warn">⚠ આ ' +
+    esc(gs.map((g) => g.n).join(', ')) +
+    ' ગેંગનો ઠેકેદાર છે. મજૂરીના પૈસા ગેંગ પર જ નોંધો (+ → ઉપાડ / ખર્ચી કે મજૂર હિસાબ ચૂકવ્યો) — અહીં નોંધશો તો ગેંગનું બાકી ઘટશે નહીં અને બે વાર ચૂકવાઈ શકે. આ ચૂકવણી એના માલ / બિલ સામે જ હોય તો બરાબર.</div>'
+  );
+}
 function mapaCalc(D) {
   const q = evalAmt(D.q),
     r = evalAmt(D.rt);
@@ -5303,7 +5419,7 @@ function applyRa(D, r) {
     }
     if (Object.keys(dd).length) r.dd = dd;
   }
-  if (D.rel) r.rel = 1;
+  if (D.rel) r.rel = true; // the Sheet keeps only a real true
 }
 function dedSum(r) {
   let k = 0;
@@ -5330,6 +5446,9 @@ function clientSummary(pid, fy) {
     if (r.rel) o.retDue -= r.a || 0;
   }
   o.retDue += o.ded.ret;
+  // sums of paise amounts: rounded to paise, so two screens never differ by a rupee
+  for (const k of ['gross', 'net', 'retDue']) o[k] = r2(o[k]);
+  for (const [x] of DED) o.ded[x] = r2(o.ded[x]);
   return o;
 }
 function clientCard(pid) {
@@ -6255,6 +6374,7 @@ async function exportXlsx() {
       labsAll().map((l) => {
         const a = labStats(l.id);
         const g = l.g ? gangOf(l.g) : null;
+        const viaGang = g && g.pm !== 'member'; // his hajri money is in the gang's account (Gangs sheet), not owed to him
         return {
           Name: l.n,
           Kind: l.k === 'G' ? 'Gang' : 'Labour',
@@ -6264,9 +6384,9 @@ async function exportXlsx() {
           Active: l.act !== false ? 'Y' : 'N',
           Days: a.days,
           Earned: Math.round(a.earned),
-          Upad: Math.round(a.upad),
-          Settled: Math.round(a.settle),
-          Baki: Math.round(a.baki),
+          Upad: viaGang ? '' : Math.round(a.upad),
+          Settled: viaGang ? '' : Math.round(a.settle),
+          Baki: viaGang ? 'ગેંગ ખાતામાં' : Math.round(a.baki),
           Phone: l.ph || '',
         };
       }),
@@ -6927,10 +7047,16 @@ document.addEventListener('click', async (e) => {
       render();
       break;
     case 'hg':
+      if (el.dataset.site && el.dataset.site !== UI.site) {
+        UI.site = el.dataset.site; // a gang opened from its contractor's page: its own site
+        S.meta.site = UI.site;
+        persistMeta();
+      }
       UI.hw = el.dataset.w || UI.hw;
       UI.hg = el.dataset.g || '';
       UI.grid = false;
-      render();
+      if (UI.view !== 'hajri') go('hajri');
+      else render();
       break;
     case 'gang-new':
       sheetGang('', el.dataset.w || '');

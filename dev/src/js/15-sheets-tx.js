@@ -109,6 +109,11 @@ function sheetTx(init, editId) {
         o.D = D;
         renderTxBody(o);
         o.addEventListener('input', (e) => {
+          if (e.target.id === 't-pt' && o.D.t === 'pay') {
+            readTxForm(o);
+            const w = $('#pt-warn', o);
+            if (w) w.innerHTML = ptWarn(o.D);
+          }
           if ((o.D.t !== 'bill' && o.D.t !== 'inc' && o.D.t !== 'mapa') || !e.target.closest('#txb')) return;
           readTxForm(o);
           const mc = $('#mp-calc', o);
@@ -280,7 +285,7 @@ function renderTxBody(ov) {
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
       '</option>' +
       list.map((p) => '<option value="' + p.id + '"' + (D.pt === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') +
-      (list.length < pts.length
+      (list.length < pts.length && !['lin', 'lrep', 'lout', 'lrec'].includes(D.t)
         ? '<optgroup label="બીજી">' +
           pts
             .filter((p) => !list.includes(p))
@@ -290,6 +295,8 @@ function renderTxBody(ov) {
         : '') +
       '</select>' +
       (!isMember() || (kinds && kinds.includes('vendor')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
+      '</div><div id="pt-warn">' +
+      ptWarn(D) +
       '</div></div>';
   }
   sec.site = '';
@@ -517,6 +524,17 @@ function delTx(id) {
   });
 }
 
+/** A payment to the contractor of a gang: labour money belongs on the gang, or its બાકી never goes down (paid twice). */
+function ptWarn(D) {
+  if (D.t !== 'pay' || !D.pt) return '';
+  const gs = gangsAll().filter((g) => g.pt === D.pt);
+  if (!gs.length) return '';
+  return (
+    '<div class="warn">⚠ આ ' +
+    esc(gs.map((g) => g.n).join(', ')) +
+    ' ગેંગનો ઠેકેદાર છે. મજૂરીના પૈસા ગેંગ પર જ નોંધો (+ → ઉપાડ / ખર્ચી કે મજૂર હિસાબ ચૂકવ્યો) — અહીં નોંધશો તો ગેંગનું બાકી ઘટશે નહીં અને બે વાર ચૂકવાઈ શકે. આ ચૂકવણી એના માલ / બિલ સામે જ હોય તો બરાબર.</div>'
+  );
+}
 function mapaCalc(D) {
   const q = evalAmt(D.q),
     r = evalAmt(D.rt);

@@ -76,7 +76,7 @@ function applyRa(D, r) {
     }
     if (Object.keys(dd).length) r.dd = dd;
   }
-  if (D.rel) r.rel = 1;
+  if (D.rel) r.rel = true; // the Sheet keeps only a real true
 }
 function dedSum(r) {
   let k = 0;
@@ -103,6 +103,9 @@ function clientSummary(pid, fy) {
     if (r.rel) o.retDue -= r.a || 0;
   }
   o.retDue += o.ded.ret;
+  // sums of paise amounts: rounded to paise, so two screens never differ by a rupee
+  for (const k of ['gross', 'net', 'retDue']) o[k] = r2(o[k]);
+  for (const [x] of DED) o.ded[x] = r2(o.ded[x]);
   return o;
 }
 function clientCard(pid) {

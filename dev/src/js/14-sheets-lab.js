@@ -25,11 +25,15 @@ function sheetLab(id, gid) {
         (!isNew && (l.rates || []).some((e) => e.r)
           ? '<div class="fld"><label>નવો bhav ક્યારથી</label><input class="inp" id="l-rf" type="date" value="' + todayISO() + '"></div>'
           : '') +
-        '<div class="fld"><label>Site (supervisor ને દેખાડવા site જરૂરી)</label><select class="inp" id="l-s"><option value="">— બધી sites —</option>' +
-        sites(true)
-          .map((s) => '<option value="' + s.id + '"' + (l.s === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
-          .join('') +
-        '</select></div>') +
+        (!isNew && l.s && usedBy(id)
+          ? '<div class="fld"><label>Site</label><div class="note">' +
+            esc(nameOf(l.s)) +
+            ' — entries છે એટલે site બદલાતી નથી (હિસાબ site પ્રમાણે રહે). બીજી site પર કામ કરે તો ત્યાં નવો મજૂર ઉમેરો.</div></div>'
+          : '<div class="fld"><label>Site</label><select class="inp" id="l-s">' +
+            sites()
+              .map((s) => '<option value="' + s.id + '"' + ((l.s || UI.site) === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
+              .join('') +
+            '</select></div>')) +
     '<div class="fld"><label>Phone (optional)</label><input class="inp" id="l-ph" inputmode="tel" value="' +
     esc(l.ph || '') +
     '"></div>' +
@@ -106,7 +110,7 @@ function saveLab(id) {
   const r = Object.assign({}, cur || { id: newId('l'), t: 'lab', rates: [] }, {
     n,
     k,
-    s: gg ? gg.s : mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
+    s: gg ? gg.s : mem ? (cur ? cur.s : UI.site) : ($('#l-s', ov) || { value: cur ? cur.s : UI.site }).value || (cur ? cur.s : UI.site),
     ph: $('#l-ph', ov).value.trim(),
   });
   if (gid) r.g = gid;

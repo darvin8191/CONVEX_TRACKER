@@ -21,40 +21,54 @@ function gridRows(site, ym, scope) {
   const days = [];
   for (let i = 1; i <= n; i++) days.push(ym + '-' + String(i).padStart(2, '0'));
   const inScope = (l) => (scope === LOOSE ? !l.g || !gangOf(l.g) : !scope || l.g === scope);
-  const labs = labsAll().filter((l) => l.act !== false && (!l.s || l.s === site.id) && inScope(l));
+  // what happened at this site this month: labourers with hajri or money here (also stopped ones, or of no fixed site)
+  const busy = new Set();
   for (const r of S.rec.values())
-    if (!r.x && r.t === 'att' && r.l && r.s === site.id && r.d.startsWith(ym) && !labs.some((l) => l.id === r.l)) {
-      const l = S.rec.get(r.l);
-      if (l && inScope(l)) labs.push(l);
-    }
+    if (!r.x && r.l && r.s === site.id && (r.d || '').startsWith(ym) && (r.t === 'att' || r.t === 'upad' || r.t === 'settle')) busy.add(r.l);
+  const labs = labsAll().filter((l) => inScope(l) && ((l.s === site.id && l.act !== false) || busy.has(l.id)));
   const rows = [];
   for (const l of labs) {
     const g = l.g ? gangOf(l.g) : null;
-    const st = labStats(l.id, ym);
+    const st = labStats(l.id, ym, site.id);
     const own = !(g && g.pm !== 'member'); // paid himself (no gang, or a gang paid one by one)
-    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
+    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) && attOn(l.id, d).s === site.id ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
   }
-  const gs = gangsForSite(site.id).filter((g) => (g.md === 'count' || g.pm !== 'member') && scope !== LOOSE && (!scope || g.id === scope) && (g.act !== false || gangStats(g.id, { ym }).days));
-  for (const g of gs) {
+  const inMonth = (r) => !r.x && (r.d || '').startsWith(ym);
+  for (const g of gangsForSite(site.id)) {
+    if (scope === LOOSE || (scope && g.id !== scope)) continue;
     const st = gangStats(g.id, { ym });
     const cnt = g.md === 'count';
-    rows.push({
-      kind: 'gang',
-      id: g.id,
-      wk: g.wk || 'chut',
-      n: g.n + (cnt ? ' (ગેંગ)' : ' — ગેંગ ખાતું'),
-      cells: days.map((d) => {
-        const t = gangToday(g, d);
-        return t.marked ? t.h : null;
-      }),
-      days: st.days,
-      earned: st.earned,
-      paid: st.paid,
-      baki: st.baki,
-      sum: true,
-      sumDays: cnt, // a gang by names: its days are already in its members' rows
-      mapa: st.byMapa,
-    });
+    if (cnt || g.pm !== 'member') {
+      if (g.act === false && !st.days && !st.paid && !st.byMapa) continue; // a stopped gang shows only in months it has something
+      rows.push({
+        kind: 'gang',
+        id: g.id,
+        wk: g.wk || 'chut',
+        n: g.n + (cnt ? ' (ગેંગ)' : ' — ગેંગ ખાતું'),
+        cells: days.map((d) => {
+          const t = gangToday(g, d);
+          return t.marked ? t.h : null;
+        }),
+        days: st.days,
+        earned: st.earned,
+        paid: st.paid,
+        baki: st.baki,
+        sum: true,
+        sumDays: cnt, // a gang by names: its days are already in its members' rows
+        mapa: st.byMapa,
+      });
+    } else {
+      // paid one by one: the members carry their own money; only what was written on the gang itself is added here
+      let earned = 0,
+        paid = 0;
+      for (const r of S.rec.values()) {
+        if (r.g !== g.id || !inMonth(r)) continue;
+        if (r.t === 'mapa' && earnCounts(r)) earned += r.a || 0;
+        else if (r.t === 'upad' || r.t === 'settle') paid += r.a || 0;
+      }
+      if (earned || paid)
+        rows.push({ kind: 'gang', id: g.id, wk: g.wk || 'chut', n: g.n + ' — ગેંગ પર સીધું', cells: days.map(() => null), days: 0, earned: Math.round(earned * 100) / 100, paid, baki: Math.round((earned - paid) * 100) / 100, sum: true, sumDays: false });
+    }
   }
   const tot = { days: 0, earned: 0, paid: 0 };
   for (const r of rows) {
@@ -64,8 +78,9 @@ function gridRows(site, ym, scope) {
       tot.paid += r.paid;
     }
   }
-  tot.days = Math.round(tot.days * 1000) / 1000;
+  tot.days = Math.round(tot.days * 1e6) / 1e6; // exact sum; shown with 2 decimals
   tot.earned = Math.round(tot.earned * 100) / 100;
+  tot.paid = Math.round(tot.paid * 100) / 100;
   return { days, rows, tot };
 }
 function viewGrid(site) {

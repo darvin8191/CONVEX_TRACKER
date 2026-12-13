@@ -419,10 +419,16 @@ document.addEventListener('click', async (e) => {
       render();
       break;
     case 'hg':
+      if (el.dataset.site && el.dataset.site !== UI.site) {
+        UI.site = el.dataset.site; // a gang opened from its contractor's page: its own site
+        S.meta.site = UI.site;
+        persistMeta();
+      }
       UI.hw = el.dataset.w || UI.hw;
       UI.hg = el.dataset.g || '';
       UI.grid = false;
-      render();
+      if (UI.view !== 'hajri') go('hajri');
+      else render();
       break;
     case 'gang-new':
       sheetGang('', el.dataset.w || '');

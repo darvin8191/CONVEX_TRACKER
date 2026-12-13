@@ -185,6 +185,10 @@ function viewKharch() {
     else if (r.t === 'lrep' || r.t === 'lout') lOut += r.a;
     else if (T.sign < 0) out += r.a;
   }
+  inc = r2(inc);
+  out = r2(out);
+  lIn = r2(lIn);
+  lOut = r2(lOut);
   let unv = 0;
   if (!mem) for (const r of S.rec.values()) if (needsCheck(r) && (!UI.site || r.s === UI.site)) unv++;
   if (!unv) UI.f.unv = false;
@@ -204,8 +208,9 @@ function viewKharch() {
     const T = TYPES[x.t];
     const t = dayTot.get(x.d) || { i: 0, o: 0, c: 0 };
     if (!(mem && memberBlock(x) === 'not_yours')) {
-      if (T.sign > 0) t.i += x.a;
-      else if (T.sign < 0) t.o += x.a;
+      // same meaning as the tiles above: income, and money spent (exp, pay, upad, settle); loans and openings apart
+      if (x.t === 'inc') t.i = r2(t.i + x.a);
+      else if (T.sign < 0 && x.t !== 'lrep' && x.t !== 'lout') t.o = r2(t.o + x.a);
     }
     if (!mem && needsCheck(x)) t.c++;
     dayTot.set(x.d, t);

@@ -5,7 +5,7 @@
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.2';
+const APP_VER = '1.2.1';
 const BUILD = '__BUILD__'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -14,8 +14,13 @@ const esc = (s) =>
 const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }); // hajri with OT: 3 + 6/8 = 8.75, not "8.8"
 const NF3 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }); // tons: 1,980 kg is 1.98 ton, not "2"
+/** Round to paise (sums of paise amounts carry float noise: 4061.4999999 is 4061.50). */
+function r2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
 function money(n, sign) {
-  const v = Math.round(n || 0);
+  const a = Math.round(Math.abs(r2(n))); // to paise first, then to the rupee, half away from zero (−5,66,655.50 → −₹5,66,656)
+  const v = n < 0 ? -a : a;
   return (v < 0 ? '−' : sign && v > 0 ? '+' : '') + '₹' + NF.format(Math.abs(v));
 }
 function num(n) {

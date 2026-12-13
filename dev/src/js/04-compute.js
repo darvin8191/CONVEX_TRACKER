@@ -12,9 +12,9 @@ function attHajri(a) {
   if (a.g && a.c) {
     let t = 0;
     for (const k of attKeys(a)) t += (Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h;
-    return Math.round(t * 1000) / 1000;
+    return Math.round(t * 1e6) / 1e6; // kept exact (2.5 h ÷ 8 = 0.3125); only totals are rounded, for display
   }
-  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1000) / 1000;
+  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1e6) / 1e6;
 }
 /** What one attendance record earns, at the bhav of that day (paise rounded per record, as the Sheet does). */
 function attEarn(a) {
@@ -27,13 +27,15 @@ function attEarn(a) {
   } else e = ((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * rateOn(S.rec.get(a.l), a.d);
   return Math.round(e * 100) / 100;
 }
-function labStats(labId, ym) {
+/** A labourer's account (`ym` = one month; `sid` = only what happened at that site, for a site's own figures). */
+function labStats(labId, ym, sid) {
   let days = 0,
     earned = 0,
     upad = 0,
     settle = 0;
   for (const r of S.rec.values()) {
     if (r.x || r.l !== labId) continue;
+    if (sid && r.s !== sid) continue;
     if (r.t === 'att') {
       if (ym && !r.d.startsWith(ym)) continue;
       days += attHajri(r);
@@ -46,7 +48,7 @@ function labStats(labId, ym) {
       settle += r.a || 0;
     }
   }
-  return { days: Math.round(days * 1000) / 1000, earned: Math.round(earned * 100) / 100, upad, settle, paid: upad + settle, baki: Math.round((earned - upad - settle) * 100) / 100 };
+  return { days: Math.round(days * 1e6) / 1e6, earned: r2(earned), upad: r2(upad), settle: r2(settle), paid: r2(upad + settle), baki: r2(earned - upad - settle) };
 }
 /** How a gang's work is paid on a day: 'att' (hajri x bhav) or 'mapa' (measurement bills). Dated, so a change applies
  *  from its day on and never re-prices days that were settled before. */
@@ -112,13 +114,13 @@ function gangStats(gid, opts) {
   }
   const r2 = (x) => Math.round(x * 100) / 100;
   return {
-    days: Math.round(days * 1000) / 1000,
+    days: Math.round(days * 1e6) / 1e6,
     earned: r2(earned),
     byAtt: r2(byAtt),
     byMapa: r2(byMapa),
-    upad,
-    settle,
-    paid: upad + settle,
+    upad: r2(upad),
+    settle: r2(settle),
+    paid: r2(upad + settle),
     baki: r2(earned - upad - settle),
     lastSettle,
     basis: gangBasisOn(g, todayISO()),
@@ -144,6 +146,7 @@ function poolBalances() {
       add(r.p2, r.m2, r.a);
     } else add(r.p, r.m, T.sign * (r.a || 0));
   }
+  for (const [k, v] of m) m.set(k, r2(v));
   return m;
 }
 /** Money moving in or out of one pool, oldest first: [{ r, v: signed amount, m: mode }]. */
@@ -179,13 +182,16 @@ function poolStatement(pid) {
     if (x.v > 0) got += x.v;
     else spent -= x.v;
   }
+  for (const k of Object.keys(bal)) bal[k] = r2(bal[k]);
+  got = r2(got);
+  spent = r2(spent);
   const counts = [];
   for (const r of S.rec.values()) if (!r.x && r.t === 'cnt' && r.p === pid && (!from || r.d >= from)) counts.push(r);
   counts.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.u - a.u));
   const cashUpTo = (d) => {
     let c = open.cash;
     for (const x of moves) if (x.m === 'cash' && x.r.d <= d) c += x.v;
-    return c;
+    return r2(c);
   };
   const last = counts[0] || null;
   return {
@@ -196,12 +202,12 @@ function poolStatement(pid) {
     bal,
     got,
     spent,
-    total: bal.cash + bal.bank + bal.upi,
+    total: r2(bal.cash + bal.bank + bal.upi),
     counts,
-    unacked: moves.filter((x) => x.r.t === 'xfer' && x.r.p2 === pid && x.v > 0 && !x.r.ak).map((x) => x.r),
+    unacked: [...S.rec.values()].filter((r) => !r.x && r.t === 'xfer' && r.p2 === pid && r.a > 0 && !r.ak).sort((a, b) => (a.d < b.d ? -1 : 1)),
     last,
     lastCalc: last ? cashUpTo(last.d) : 0,
-    lastDiff: last ? last.a - cashUpTo(last.d) : 0,
+    lastDiff: last ? r2(last.a - cashUpTo(last.d)) : 0,
   };
 }
 /** Pools the owner hands to supervisors: marked when the supervisor was saved, or used by a supervisor's entries. */
@@ -291,15 +297,16 @@ function partyBal(pid) {
       o.n++;
     }
   }
-  o.owe = o.bill - o.pay;
-  o.weOwe = o.lin - o.lrep;
-  o.theyOwe = o.lout - o.lrec;
+  for (const k of ['bill', 'pay', 'exp', 'inc', 'lin', 'lrep', 'lout', 'lrec']) o[k] = r2(o[k]);
+  o.owe = r2(o.bill - o.pay);
+  o.weOwe = r2(o.lin - o.lrep);
+  o.theyOwe = r2(o.lout - o.lrec);
   return o;
 }
 function partyBalText(p) {
   const b = partyBal(p.id);
   if (p.k === 'lender') {
-    const net = b.weOwe - b.theyOwe;
+    const net = r2(b.weOwe - b.theyOwe);
     if (net > 0) return { t: 'આપવાના ' + money(net), c: 'lin' };
     if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
     return { t: 'ચોખ્ખું', c: 'mut' };
@@ -317,7 +324,7 @@ function loansSummary() {
     weOwe += Math.max(0, b.weOwe);
     theyOwe += Math.max(0, b.theyOwe);
   }
-  return { weOwe, theyOwe };
+  return { weOwe: r2(weOwe), theyOwe: r2(theyOwe) };
 }
 function recentNotes() {
   const seen = new Map();

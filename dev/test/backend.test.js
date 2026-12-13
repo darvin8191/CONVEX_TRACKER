@@ -255,7 +255,7 @@ ok('locks are released only after the writes are flushed', env.stats.flushedBefo
 call({ k: OWNER, op: 'sync', epoch: EPOCH, since: r.cp, recs: [{ id: 'o-exp2', t: 'exp', s: 'S1', d: today, a: 777, p: 'darvin', m: 'cash', u: u() }] });
 r = call({ k: MK, op: 'sync', epoch: EPOCH, since: memberCp });
 ok('member delta has his own entries', !!r.recs.find((x) => x.id === mid('t', 'aaaaaa1')));
-ok('member delta has no owner money entry', !r.recs.find((x) => x.id === 'o-exp2') && !JSON.stringify(r.recs).includes('777'));
+ok('member delta has no owner money entry', !r.recs.find((x) => x.id === 'o-exp2') && !/[:,[]777[,\]}]/.test(JSON.stringify(r.recs))); // a whole number, not digits inside a time stamp
 
 // ---- readable tabs
 ok('mirror runs', call({ k: OWNER, op: 'mirror' }).done === true);

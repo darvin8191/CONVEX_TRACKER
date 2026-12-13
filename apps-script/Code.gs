@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.2';
+var VERSION = '1.2.1';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -522,7 +522,7 @@ function raFields_(r, rec) {
     });
     if (n) rec.dd = dd;
   }
-  if (r.rel === true) rec.rel = true;
+  if (r.rel === true || r.rel === 1) rec.rel = true; // "retention / SD returned" (older app versions sent 1)
 }
 /** Has the owner closed this day for this site? Up to and including `lk`, a member changes nothing there. */
 function lockedOn_(M, s, d) {
@@ -804,7 +804,8 @@ function viewFor_(me, r, minD) {
     case 'site':
       return inSites_(me, r.id) ? pick_(r, ['id', 't', 'n', 'code', 'col', 'st', 'lk', 'u', 'x']) : null;
     case 'lab':
-      return crew && inSites_(me, r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
+      // a labourer of his sites (one of no fixed site, from older versions, works at every site)
+      return crew && (inSites_(me, r.s) || !r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
     case 'gang':
       if (!crew || !inSites_(me, r.s)) return null;
       var gv = pick_(r, ['id', 't', 'n', 'wk', 's', 'md', 'pm', 'pt', 'bsl', 'act', 'u', 'x']);
@@ -823,15 +824,29 @@ function viewFor_(me, r, minD) {
       if (rates && r.div !== undefined) sv.div = r.div; // the advance limit is used by whoever gives advances
       return sv;
     case 'att':
-      return crew && inSites_(me, r.s) && typeof r.d === 'string' && r.d >= minD ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
+      // whoever sees what labour earns gets all of it (a gang's બાકી goes back to its first day); others the last ~2 months
+      return crew && inSites_(me, r.s) && typeof r.d === 'string' && (rates || r.d >= minD) ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
     default:
-      if (!TX_T[r.t] || typeof r.d !== 'string' || r.d < minD) return null;
+      if (!TX_T[r.t] || typeof r.d !== 'string') return null;
+      var old = r.d < minD, // older than ~2 months
+        onPool = !!(me.payer && money && (r.p === me.payer || r.p2 === me.payer));
+      // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings), from the
+      // start, so the report's "from the start" figures are the owner's figures
+      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // advances and payments to the labour of his sites, from the start, so what each one is owed is right on his phone;
+      // one paid from his own pool also carries its pool and mode, so his "મારો હિસાબ" counts it
+      if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) {
+        var cp = pick_(r, CREW_PAY_F);
+        if (onPool && r.t !== 'mapa') {
+          cp.p = r.p;
+          cp.m = r.m;
+        }
+        return cp;
+      }
+      // an advance into his pool that he never confirmed stays on his phone, however old, so he can still confirm it
+      if (old && !(onPool && r.t === 'xfer' && r.p2 === me.payer && !r.ak && !r.x)) return null;
       // money entries: the ones he entered himself, of the kinds he is allowed, for his sites
       if (memberTypes_(me)[r.t] && String(r.id).indexOf(me.uid + '-t') === 0 && inSites_(me, r.s)) return pick_(r, OWN_F);
-      // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings)
-      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
-      // advances and payments to the labour of his sites, so what each one is owed is right on his phone too
-      if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) return pick_(r, CREW_PAY_F);
       // and whatever moves the money of his own pool, so he can see what he received and what he should have in hand
       if (me.payer && money && (r.p === me.payer || r.p2 === me.payer)) {
         var o = pick_(r, POOL_F);
@@ -1244,7 +1259,7 @@ function catName_(M, id) {
   return id;
 }
 function status_(r) {
-  return [r.vf ? '✔ ચકાસ્યું' : '', r.ak ? 'મળ્યા ✔' : ''].filter(String).join(' · ');
+  return [r.vf ? '✔ ચકાસ્યું' : '', r.ak ? 'મળ્યા ✔' : '', r.rel ? 'Retention / SD પાછું' : ''].filter(String).join(' · ');
 }
 /** Bars x 12 m x nominal kg/m. */
 function steelKg_(br) {
@@ -1258,6 +1273,13 @@ function isMat_(r) {
   return r.t === 'bill' && !!(r.it || r.q || r.q2 || r.veh || r.ch || r.wn || r.br);
 }
 function matRow_(r, M, U) {
+  if (r.x) {
+    var nx = function (id) {
+      var x = typeof id === 'string' && id ? M[id] : null;
+      return x ? x.n || '' : '';
+    };
+    return [r.id, r.d || '', nx(r.s), (r.it && ITEM_L[r.it]) || r.it || '', nx(r.pt), '', '', '', '', r.veh || '', r.ch || '', r.roy || '', '', '', '', '', '', r.gr || '', '', r.rm || '', r.n || '', '', r.by ? U[r.by] || r.by : '', status_(r), new Date(r.u || 0), 'હા' + (Number(r.a) ? ' — ₹' + Number(r.a) : '')];
+  }
   var nm = function (id) {
     var x = typeof id === 'string' && id ? M[id] : null;
     return x ? x.n || '' : '';
@@ -1342,6 +1364,7 @@ function rowFor_(r, M, U) {
     case 'att':
       var ac = attCalc_(r, M),
         lb = r.l ? M[r.l] : null;
+      if (r.x) return [r.id, r.d || '', nm(r.s), nm(r.g || (lb && lb.g)), nm(r.l), '', '', ac.cnt, '', '', by, upd, 'હા — ' + ac.tot + ' હાજરી'];
       return [r.id, r.d || '', nm(r.s), nm(r.g || (lb && lb.g)), nm(r.l), ac.base, ac.ot, ac.cnt, ac.tot, ac.earn, by, upd, del];
     case 'set':
       return null;
@@ -1352,7 +1375,7 @@ function rowFor_(r, M, U) {
         r.d || '',
         nm(r.s),
         TYPE_L[r.t] || r.t,
-        Number(r.a) || 0,
+        r.x ? '' : Number(r.a) || 0,
         TYPE_SIGN[r.t] || 0,
         x ? nm(r.p) + ' → ' + nm(r.p2) : nm(r.p),
         x ? (r.m || '') + ' → ' + (r.m2 || '') : r.m || '',
@@ -1372,7 +1395,7 @@ function rowFor_(r, M, U) {
         by,
         status_(r) + (r.t === 'mapa' && basisOn_(M[r.g], r.d || '') !== 'mapa' ? (r.vf || r.ak ? ' · ' : '') + 'ગણાતું નથી (એ દિવસે હાજરી પ્રમાણે)' : ''),
         upd,
-        del
+        r.x ? 'હા — ₹' + (Number(r.a) || 0) : del
       ];
   }
 }
@@ -1465,6 +1488,10 @@ function ensureMirrorSchema_() {
 }
 function refreshMirror_(maxMs) {
   ensureMirrorSchema_();
+  if (props_().getProperty('MV') !== VERSION) {
+    props_().setProperty('MR', '1'); // a new version of this script: every row once more, written its way
+    props_().setProperty('MV', VERSION);
+  }
   if (props_().getProperty('MR')) {
     props_().deleteProperty('MP');
     props_().deleteProperty('MR');

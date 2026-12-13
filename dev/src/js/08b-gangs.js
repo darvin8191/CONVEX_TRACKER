@@ -151,6 +151,16 @@ function hajriOverview(site, cats, d) {
       );
     })
     .join('');
+  // the KPIs are the whole site's day: every hajri marked here that day (stopped gangs, labourers in no gang included)
+  tH = 0;
+  tE = 0;
+  for (const r of S.rec.values())
+    if (!r.x && r.t === 'att' && r.s === site.id && r.d === d) {
+      tH += attHajri(r);
+      if (earnCounts(r)) tE += attEarn(r);
+    }
+  tH = Math.round(tH * 1e6) / 1e6;
+  tE = r2(tE);
   return (
     '<div class="kpis"><div class="kpi"><div class="l">હાજરી (માણસ-દિવસ)</div><div class="v num">' +
     num(tH) +

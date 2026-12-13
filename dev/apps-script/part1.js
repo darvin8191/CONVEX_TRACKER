@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.2';
+var VERSION = '1.2.1';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -522,7 +522,7 @@ function raFields_(r, rec) {
     });
     if (n) rec.dd = dd;
   }
-  if (r.rel === true) rec.rel = true;
+  if (r.rel === true || r.rel === 1) rec.rel = true; // "retention / SD returned" (older app versions sent 1)
 }
 /** Has the owner closed this day for this site? Up to and including `lk`, a member changes nothing there. */
 function lockedOn_(M, s, d) {
@@ -804,7 +804,8 @@ function viewFor_(me, r, minD) {
     case 'site':
       return inSites_(me, r.id) ? pick_(r, ['id', 't', 'n', 'code', 'col', 'st', 'lk', 'u', 'x']) : null;
     case 'lab':
-      return crew && inSites_(me, r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
+      // a labourer of his sites (one of no fixed site, from older versions, works at every site)
+      return crew && (inSites_(me, r.s) || !r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
     case 'gang':
       if (!crew || !inSites_(me, r.s)) return null;
       var gv = pick_(r, ['id', 't', 'n', 'wk', 's', 'md', 'pm', 'pt', 'bsl', 'act', 'u', 'x']);
@@ -823,15 +824,29 @@ function viewFor_(me, r, minD) {
       if (rates && r.div !== undefined) sv.div = r.div; // the advance limit is used by whoever gives advances
       return sv;
     case 'att':
-      return crew && inSites_(me, r.s) && typeof r.d === 'string' && r.d >= minD ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
+      // whoever sees what labour earns gets all of it (a gang's બાકી goes back to its first day); others the last ~2 months
+      return crew && inSites_(me, r.s) && typeof r.d === 'string' && (rates || r.d >= minD) ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
     default:
-      if (!TX_T[r.t] || typeof r.d !== 'string' || r.d < minD) return null;
+      if (!TX_T[r.t] || typeof r.d !== 'string') return null;
+      var old = r.d < minD, // older than ~2 months
+        onPool = !!(me.payer && money && (r.p === me.payer || r.p2 === me.payer));
+      // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings), from the
+      // start, so the report's "from the start" figures are the owner's figures
+      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // advances and payments to the labour of his sites, from the start, so what each one is owed is right on his phone;
+      // one paid from his own pool also carries its pool and mode, so his "મારો હિસાબ" counts it
+      if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) {
+        var cp = pick_(r, CREW_PAY_F);
+        if (onPool && r.t !== 'mapa') {
+          cp.p = r.p;
+          cp.m = r.m;
+        }
+        return cp;
+      }
+      // an advance into his pool that he never confirmed stays on his phone, however old, so he can still confirm it
+      if (old && !(onPool && r.t === 'xfer' && r.p2 === me.payer && !r.ak && !r.x)) return null;
       // money entries: the ones he entered himself, of the kinds he is allowed, for his sites
       if (memberTypes_(me)[r.t] && String(r.id).indexOf(me.uid + '-t') === 0 && inSites_(me, r.s)) return pick_(r, OWN_F);
-      // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings)
-      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
-      // advances and payments to the labour of his sites, so what each one is owed is right on his phone too
-      if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) return pick_(r, CREW_PAY_F);
       // and whatever moves the money of his own pool, so he can see what he received and what he should have in hand
       if (me.payer && money && (r.p === me.payer || r.p2 === me.payer)) {
         var o = pick_(r, POOL_F);

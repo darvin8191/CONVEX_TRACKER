@@ -77,7 +77,7 @@ function viewLedger(pid) {
       else if (r.t === 'pay' || r.t === 'lrep') eff = -r.a;
       else if (r.t === 'lout') eff = -r.a;
       else if (r.t === 'lrec') eff = r.a;
-      bal += eff;
+      bal = r2(bal + eff); // paise, so 100.10 + 200.20 − 300.30 is ₹0, not "લેવાના ₹0"
       return (
         '<button class="it" data-act="tx-edit" data-id="' +
         r.id +
@@ -141,9 +141,46 @@ function viewLedger(pid) {
     (p.ph ? ' · ' + esc(p.ph) : '') +
     '</div></div>' +
     (p.k === 'client' ? clientCard(p.id) : '') +
+    contractorGangs(p.id) +
     '<div class="chipwrap">' +
     acts.map((a) => '<button class="chip" data-act="tx-new" data-t="' + a[0] + '" data-pt="' + p.id + '">' + a[1] + '</button>').join('') +
     '</div>' +
     (rows.length ? '<div class="list">' + lines + '</div>' : '<div class="note">હજી કોઈ entry નથી.</div>')
+  );
+}
+
+/** A contractor's gangs: their labour account lives on the gang (hajri / measurement, advances, બાકી), not here. */
+function contractorGangs(pid) {
+  const gs = gangsAll().filter((g) => g.pt === pid);
+  if (!gs.length) return '';
+  return (
+    '<div class="card"><h3 style="font-size:15px;margin:0 0 6px">એની ગેંગ — મજૂરીનો હિસાબ</h3><div class="list">' +
+    gs
+      .map((g) => {
+        const st = gangStats(g.id);
+        return (
+          '<button class="it" data-act="hg" data-g="' +
+          g.id +
+          '" data-w="' +
+          esc(g.wk || 'chut') +
+          '" data-site="' +
+          g.s +
+          '"><div class="main"><div class="t1">' +
+          esc(g.n) +
+          '</div><div class="t2">' +
+          esc(nameOf(g.s)) +
+          ' · કમાણી ' +
+          money(st.earned) +
+          ' · ચૂકવ્યા ' +
+          money(st.paid) +
+          '</div></div><div class="amt num ' +
+          (st.baki >= 0 ? 'inc' : 'exp') +
+          '">' +
+          money(st.baki) +
+          '</div></button>'
+        );
+      })
+      .join('') +
+    '</div><div class="note">ઉપરનું બાકી ફક્ત એના માલ / બિલ નું છે. મજૂરીના પૈસા ગેંગ પર નોંધો.</div></div>'
   );
 }

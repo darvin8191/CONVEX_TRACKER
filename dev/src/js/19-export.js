@@ -168,6 +168,7 @@ async function exportXlsx() {
       labsAll().map((l) => {
         const a = labStats(l.id);
         const g = l.g ? gangOf(l.g) : null;
+        const viaGang = g && g.pm !== 'member'; // his hajri money is in the gang's account (Gangs sheet), not owed to him
         return {
           Name: l.n,
           Kind: l.k === 'G' ? 'Gang' : 'Labour',
@@ -177,9 +178,9 @@ async function exportXlsx() {
           Active: l.act !== false ? 'Y' : 'N',
           Days: a.days,
           Earned: Math.round(a.earned),
-          Upad: Math.round(a.upad),
-          Settled: Math.round(a.settle),
-          Baki: Math.round(a.baki),
+          Upad: viaGang ? '' : Math.round(a.upad),
+          Settled: viaGang ? '' : Math.round(a.settle),
+          Baki: viaGang ? 'ગેંગ ખાતામાં' : Math.round(a.baki),
           Phone: l.ph || '',
         };
       }),
