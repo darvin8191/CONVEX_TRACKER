@@ -66,7 +66,7 @@ function viewReport() {
     if (!m.days && !m.paid && !a.baki && !m.byMapa) continue;
     labRows += labLine(
       esc(g.n),
-      esc(wkLabel(g.wk)) + ' · ' + (a.basis === 'mapa' ? 'માપ પ્રમાણે (હાજરીથી ' + money(m.byAtt) + ')' : 'હાજરી પ્રમાણે' + (m.byMapa ? ' (માપથી ' + money(m.byMapa) + ')' : '')),
+      esc(wkLabel(g.wk)) + ' · ' + esc(basisLabel(g)) + (m.byMapa || a.basis === 'mapa' ? ' (માપથી ' + money(m.byMapa) + ', હાજરીથી ' + money(m.byAtt) + ')' : ''),
       m,
       a,
     );

@@ -42,6 +42,16 @@ function gangToday(g, d) {
   e = Math.round(e * 100) / 100;
   return { h: Math.round(h * 1000) / 1000, e, ec: gangBasisOn(g, d) === 'mapa' ? 0 : e, marked };
 }
+/** The way a gang is paid, with its dated changes: "માપ પ્રમાણે → હાજરી પ્રમાણે (13 Dec થી)". */
+function basisLabel(g) {
+  const out = [];
+  for (const x of ((g && g.bsl) || []).filter((y) => y && y.f).sort((a, b) => (a.f < b.f ? -1 : 1))) {
+    const b = x.b === 'mapa' ? 'mapa' : 'att';
+    if (!out.length || out[out.length - 1].b !== b) out.push({ f: x.f, b });
+  }
+  if (!out.length) return 'હાજરી પ્રમાણે';
+  return out.map((x, i) => (x.b === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે') + (i && x.f > '2000-01-01' ? ' (' + fmtD(x.f) + ' થી)' : '')).join(' → ');
+}
 function tabChip(label, on, act, data) {
   return '<button class="chip' + (on ? ' on' : '') + '" data-act="' + act + '"' + Object.entries(data).map(([k, v]) => ' data-' + k + '="' + esc(v) + '"').join('') + '>' + label + '</button>';
 }
@@ -178,7 +188,7 @@ function gangPage(g, d) {
     ' · ' +
     (g.pm === 'member' ? 'પૈસા દરેક મજૂરને' : 'પૈસા ઠેકેદારને') +
     ' · હિસાબ ' +
-    (st.basis === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે') +
+    esc(basisLabel(g)) +
     (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + esc(nameOf(g.pt)) : '') +
     '</div></div>' +
     (can('att') ? '<button class="btn sm" data-act="gang-edit" data-g="' + g.id + '" aria-label="ગેંગ બદલો">✏</button>' : '') +
@@ -212,9 +222,8 @@ function gangPage(g, d) {
         money(st.byMapa) +
         ' · હાજરી પ્રમાણે થાય ' +
         money(st.byAtt) +
-        ' — બાકી ' +
-        (st.basis === 'mapa' ? 'માપ' : 'હાજરી') +
-        ' પ્રમાણે ગણ્યું છે' +
+        ' — ' +
+        (/→/.test(basisLabel(g)) ? 'બાકીમાં દરેક દિવસ એ દિવસની રીત પ્રમાણે ગણાયો છે' : 'બાકી ' + (st.basis === 'mapa' ? 'માપ' : 'હાજરી') + ' પ્રમાણે ગણ્યું છે') +
         (st.byAtt > st.byMapa && st.basis === 'mapa' ? '. ઠેકેદારને ભાવમાં નુકસાન છે — ✏ → હિસાબ "હાજરી પ્રમાણે" (તારીખથી) કરી શકાય.' : '.') +
         '</div>'
       : '') +

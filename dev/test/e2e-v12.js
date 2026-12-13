@@ -294,6 +294,8 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
   gs = await a.evaluate((g) => gangStats(g), GM);
   // shadow: yesterday measurement ₹3,000 (yesterday's hajri ₹1,300 not counted) + today hajri 700 + 1.0 × 600 = ₹1,300
   ok('dated: yesterday by measurement + today by hajri = ₹4,300, never both for a day', gs.earned === 4300 && gs.byAtt === 2600 && gs.byMapa === 3000 && gs.baki === 2300 && gs.days === 4, gs);
+  const mixed = await a.innerText('#vc .gcard');
+  ok('a mixed account says so: the way of payment with its date, each day by its own way', /માપ પ્રમાણે → હાજરી પ્રમાણે \(.+ થી\)/.test(mixed) && /દરેક દિવસ એ દિવસની રીત પ્રમાણે/.test(mixed), mixed.slice(0, 400));
   const dayKpi = await a.$$eval('#vc .gcard .kpi', (els) => els.map((e) => e.textContent));
   ok('today\'s KPI is the counted labour', dayKpi.some((t) => /આજની મજૂરી₹1,300/.test(t)), dayKpi);
 
@@ -409,7 +411,7 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
   fs.unlinkSync(file);
   const xg = XLSX.utils.sheet_to_json(wb.Sheets.Gangs);
   const xm = xg.find((r) => r.Name === 'TEST મનુભાઈ');
-  ok('Excel Gangs sheet: the contract gang with both figures and બાકી', xm && xm.Earned === 4300 && xm.ByHajri === 2600 && xm.ByMeasure === 3000 && xm.Baki === 2300 && xm.Basis === 'હાજરી પ્રમાણે', xm);
+  ok('Excel Gangs sheet: the contract gang with both figures and બાકી', xm && xm.Earned === 4300 && xm.ByHajri === 2600 && xm.ByMeasure === 3000 && xm.Baki === 2300 && /^માપ પ્રમાણે → હાજરી પ્રમાણે \(.+ થી\)$/.test(xm.Basis), xm);
   const xa = XLSX.utils.sheet_to_json(wb.Sheets.Attendance);
   const pY = xa.find((r) => r.Labourer === 'TEST Pintu' && r.Date === T1);
   const vT = xa.find((r) => r.Gang === 'TEST વિનોદ' && r.Date === T);

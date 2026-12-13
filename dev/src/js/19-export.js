@@ -199,7 +199,7 @@ async function exportXlsx() {
             Site: sn(g.s),
             Counted: g.md === 'count' ? 'ગણતરીથી' : 'નામથી',
             PaidTo: g.pm === 'member' ? 'દરેક મજૂરને' : 'ઠેકેદારને',
-            Basis: a.basis === 'mapa' ? 'માપ પ્રમાણે' : 'હાજરી પ્રમાણે',
+            Basis: basisLabel(g),
             Contractor: g.pt ? nameOf(g.pt) : '',
             Hajri: a.days,
             Earned: a.earned,
