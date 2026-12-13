@@ -1,0 +1,204 @@
+/* labourer */
+function sheetLab(id) {
+  const l = id ? S.rec.get(id) : { n: '', k: 'L', s: UI.site, rates: [], ph: '', act: true };
+  const isNew = !id;
+  const mem = isMember();
+  const rate = isNew ? '' : curRate(l);
+  const body =
+    '<div class="fld"><label>નામ</label><input class="inp" id="l-n" value="' +
+    esc(l.n) +
+    '" placeholder="દા.ત. Vinod Meena" autofocus></div>' +
+    (mem && !isNew
+      ? ''
+      : '<div class="fld"><label>પ્રકાર</label><div class="chipwrap"><button class="chip' +
+        (l.k !== 'G' ? ' on' : '') +
+        '" data-k="L">મજૂર (A / ½ / P)</button><button class="chip' +
+        (l.k === 'G' ? ' on' : '') +
+        '" data-k="G">ગેંગ / મુકાદમ (head-count)</button></div></div>') +
+    (mem
+      ? '<div class="note">Bhav owner નક્કી કરશે.</div>'
+      : '<div class="fld"><label>' +
+    (isNew ? 'Bhav (₹ / દિવસ' + ')' : 'હાલનો bhav ₹' + NF.format(rate) + ' — નવો bhav (ખાલી = બદલવો નથી)') +
+    '</label><input class="inp num" id="l-r" inputmode="decimal" value="" placeholder="' +
+    (isNew ? '650' : NF.format(rate)) +
+    '"></div>' +
+        (!isNew && (l.rates || []).some((e) => e.r)
+          ? '<div class="fld"><label>નવો bhav ક્યારથી</label><input class="inp" id="l-rf" type="date" value="' + todayISO() + '"></div>'
+          : '') +
+        '<div class="fld"><label>Site (supervisor ને દેખાડવા site જરૂરી)</label><select class="inp" id="l-s"><option value="">— બધી sites —</option>' +
+        sites(true)
+          .map((s) => '<option value="' + s.id + '"' + (l.s === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
+          .join('') +
+        '</select></div>') +
+    '<div class="fld"><label>Phone (optional)</label><input class="inp" id="l-ph" inputmode="tel" value="' +
+    esc(l.ph || '') +
+    '"></div>' +
+    (!isNew
+      ? '<div class="tog"><span>Active (હાજરી list માં દેખાય)</span><button class="sw' +
+        (l.act !== false ? ' on' : '') +
+        '" id="l-act" data-on="' +
+        (l.act !== false ? 1 : 0) +
+        '"></button></div>'
+      : '') +
+    (!isNew && !mem && (l.rates || []).length
+      ? '<div class="note">Bhav history: ' +
+        l.rates
+          .slice()
+          .sort((a, b) => (a.f < b.f ? 1 : -1))
+          .map((e) => fmtD(e.f, { year: true }) + ' → ₹' + NF.format(e.r))
+          .join(' · ') +
+        '</div>'
+      : '') +
+    '<div class="err" id="l-err"></div>';
+  openSheet(
+    isNew ? 'નવો મજૂર' : 'મજૂર edit',
+    body,
+    '<button class="btn pri grow" data-act="lab-save" data-id="' +
+      (id || '') +
+      '">Save</button>' +
+      (!isNew && !mem ? '<button class="btn danger" data-act="lab-del" data-id="' + id + '">Delete</button>' : ''),
+    {
+      onMount(ov) {
+        ov.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-k]');
+          if (b) $$('[data-k]', ov).forEach((x) => x.classList.toggle('on', x === b));
+          const sw = e.target.closest('#l-act');
+          if (sw) {
+            const on = sw.dataset.on === '1' ? 0 : 1;
+            sw.dataset.on = on;
+            sw.classList.toggle('on', !!on);
+          }
+        });
+      },
+    },
+  );
+}
+function saveLab(id) {
+  const ov = topSheet();
+  const n = $('#l-n', ov).value.trim();
+  if (!n) {
+    $('#l-err', ov).textContent = 'નામ લખો';
+    return;
+  }
+  const mem = isMember();
+  const cur = id ? S.rec.get(id) : null;
+  const k = ($('[data-k].on', ov) || { dataset: { k: cur ? cur.k : 'L' } }).dataset.k;
+  const rv = mem ? 0 : evalAmt($('#l-r', ov).value);
+  const r = Object.assign({}, cur || { id: newId('l'), t: 'lab', rates: [] }, {
+    n,
+    k,
+    s: mem ? (cur ? cur.s : UI.site) : $('#l-s', ov).value,
+    ph: $('#l-ph', ov).value.trim(),
+  });
+  r.rates = (r.rates || []).slice();
+  if (mem) {
+    if (!id) r.act = true;
+    else {
+      const sw0 = $('#l-act', ov);
+      r.act = sw0 ? sw0.dataset.on === '1' : true;
+    }
+  } else if (!id) {
+    if (!(rv >= 0)) {
+      $('#l-err', ov).textContent = 'Bhav લખો (0 ચાલે)';
+      return;
+    }
+    r.rates = [{ f: '2000-01-01', r: rv }];
+    r.act = true;
+  } else {
+    if ($('#l-r', ov).value.trim()) {
+      if (!(rv >= 0)) {
+        $('#l-err', ov).textContent = 'Bhav ખોટો છે';
+        return;
+      }
+      const fi = $('#l-rf', ov);
+      if (!fi) r.rates = [{ f: '2000-01-01', r: rv }]; // first real bhav (a supervisor added him with 0): applies to all his days
+      else {
+        const f = fi.value || todayISO();
+        r.rates = r.rates.filter((e) => e.f !== f);
+        r.rates.push({ f, r: rv });
+      }
+    }
+    const sw = $('#l-act', ov);
+    r.act = sw ? sw.dataset.on === '1' : true;
+  }
+  putLocal(r, { silent: true });
+  closeSheet();
+  render();
+  toast(id ? 'મજૂર update થયો' : 'મજૂર ઉમેરાયો');
+}
+function sheetLabDetail(id) {
+  const l = S.rec.get(id);
+  if (!l) return;
+  if (isMember()) return can('att') ? sheetLab(id) : undefined; // no money details for a member
+  const ym = UI.grid ? UI.ym : UI.date.slice(0, 7);
+  const m = labStats(id, ym);
+  const a = labStats(id);
+  const prev = a.baki - m.baki;
+  const lim = upadLimit(id);
+  const rows = [];
+  for (const r of S.rec.values()) if (!r.x && r.l === id && (r.t === 'upad' || r.t === 'settle') && r.d.startsWith(ym)) rows.push(r);
+  rows.sort((x, y) => (x.d < y.d ? 1 : -1));
+  const body =
+    '<div class="kpis"><div class="kpi"><div class="l">' +
+    fmtYM(ym) +
+    ' હાજરી</div><div class="v num">' +
+    num(m.days) +
+    '</div></div><div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
+    money(m.earned) +
+    '</div></div><div class="kpi"><div class="l">ઉપાડ + ચૂકવ્યું</div><div class="v num upad">' +
+    money(m.paid) +
+    '</div></div><div class="kpi"><div class="l">પાછલું બાકી</div><div class="v num">' +
+    money(prev) +
+    '</div></div><div class="kpi"><div class="l">કુલ બાકી (આપવાનું)</div><div class="v num ' +
+    (a.baki >= 0 ? 'inc' : 'exp') +
+    '">' +
+    money(a.baki) +
+    '</div></div><div class="kpi"><div class="l">ઉપાડ limit (÷' +
+    (settings().div || 2.5) +
+    ')</div><div class="v num upad">' +
+    money(lim.limit) +
+    '</div></div></div>' +
+    '<div class="chipwrap"><button class="chip" data-act="upad" data-l="' +
+    id +
+    '">+ ઉપાડ</button><button class="chip" data-act="settle" data-l="' +
+    id +
+    '">હિસાબ ચૂકવો (' +
+    money(Math.max(0, a.baki)) +
+    ')</button><button class="chip" data-act="lab-edit" data-l="' +
+    id +
+    '">Edit / bhav</button></div>' +
+    (rows.length
+      ? '<div class="list">' +
+        rows
+          .map(
+            (r) =>
+              '<button class="it" data-act="tx-edit" data-id="' +
+              r.id +
+              '"><div class="main"><div class="t1"><span class="tag upad">' +
+              esc(TYPES[r.t].l) +
+              '</span><span class="small mut num">' +
+              fmtD(r.d) +
+              '</span></div><div class="t2">' +
+              esc(r.n || '') +
+              ' · ' +
+              esc(nameOf(r.p)) +
+              ' ' +
+              (r.m || '') +
+              '</div></div><div class="amt num upad">' +
+              money(r.a) +
+              '</div></button>',
+          )
+          .join('') +
+        '</div>'
+      : '<div class="note">આ મહિને ઉપાડ નથી.</div>') +
+    '<div class="note">bhav: ₹' +
+    NF.format(curRate(l)) +
+    (l.k === 'G' ? ' / head-day' : ' / દિવસ') +
+    ' · કુલ કમાણી ' +
+    money(a.earned) +
+    ' · કુલ ચૂકવ્યું ' +
+    money(a.paid) +
+    '</div>';
+  const ov = openSheet(l.n, body, '');
+  ov.kind = 'labdetail';
+}

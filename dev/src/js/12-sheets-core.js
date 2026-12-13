@@ -1,0 +1,60 @@
+/* ---------- sheets (modals) ---------- */
+let sheetSeq = 0;
+function openSheet(title, body, foot, opts) {
+  opts = opts || {};
+  const root = $('#sheets');
+  const id = 'sh' + ++sheetSeq;
+  const ov = document.createElement('div');
+  ov.className = 'ov';
+  ov.id = id;
+  ov.innerHTML =
+    '<div class="sh" role="dialog" aria-modal="true"><div class="sh-h"><h3>' +
+    esc(title) +
+    '</h3><button class="ico" data-act="sheet-close" aria-label="બંધ કરો"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sh-b">' +
+    body +
+    '</div>' +
+    (foot ? '<div class="sh-f">' + foot + '</div>' : '') +
+    '</div>';
+  ov.addEventListener('click', (e) => {
+    if (e.target === ov && !opts.noDismiss) closeSheet();
+  });
+  root.appendChild(ov);
+  UI.sheets.push({ id, el: ov, opts });
+  if (opts.onMount) opts.onMount(ov);
+  const f = $('[autofocus]', ov);
+  if (f)
+    setTimeout(() => {
+      try {
+        f.focus();
+      } catch (e) {}
+    }, 50);
+  return ov;
+}
+function closeSheet() {
+  const s = UI.sheets.pop();
+  if (!s) return;
+  if (s.el) s.el.remove();
+  if (s.opts.onClose) s.opts.onClose();
+}
+function closeAllSheets() {
+  while (UI.sheets.length) closeSheet();
+  $$('#sheets .ov').forEach((x) => x.remove());
+}
+function topSheet() {
+  const s = UI.sheets[UI.sheets.length - 1];
+  return s ? s.el : null;
+}
+let toastTimer = null;
+function toast(msg, undo) {
+  const root = $('#toasts');
+  root.innerHTML = '<div class="toast"><span>' + esc(msg) + '</span>' + (undo ? '<button data-act="toast-undo">UNDO</button>' : '') + '</div>';
+  clearTimeout(toastTimer);
+  UI.undo = undo || null;
+  toastTimer = setTimeout(
+    () => {
+      root.innerHTML = '';
+      UI.undo = null;
+    },
+    undo ? 7000 : 3500,
+  );
+}

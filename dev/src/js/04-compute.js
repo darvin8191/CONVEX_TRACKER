@@ -1,0 +1,224 @@
+/* ---------- computations ---------- */
+function labStats(labId, ym) {
+  const lab = S.rec.get(labId);
+  let days = 0,
+    earned = 0,
+    upad = 0,
+    settle = 0;
+  for (const r of S.rec.values()) {
+    if (r.x || r.l !== labId) continue;
+    if (r.t === 'att') {
+      if (ym && !r.d.startsWith(ym)) continue;
+      days += r.v || 0;
+      earned += (r.v || 0) * rateOn(lab, r.d);
+    } else if (r.t === 'upad') {
+      if (ym && !r.d.startsWith(ym)) continue;
+      upad += r.a || 0;
+    } else if (r.t === 'settle') {
+      if (ym && !r.d.startsWith(ym)) continue;
+      settle += r.a || 0;
+    }
+  }
+  return { days, earned, upad, settle, paid: upad + settle, baki: earned - upad - settle };
+}
+function upadLimit(labId) {
+  const st = labStats(labId);
+  const div = Number(settings().div) || 2.5;
+  return { limit: Math.max(0, Math.floor(st.baki / div)), baki: st.baki };
+}
+function poolBalances() {
+  const m = new Map();
+  const add = (p, mo, v) => {
+    const k = (p || '?') + '|' + (mo || 'cash');
+    m.set(k, (m.get(k) || 0) + v);
+  };
+  for (const r of S.rec.values()) {
+    if (r.x) continue;
+    const T = TYPES[r.t];
+    if (!T || !T.cash) continue;
+    if (r.t === 'xfer') {
+      add(r.p, r.m, -r.a);
+      add(r.p2, r.m2, r.a);
+    } else add(r.p, r.m, T.sign * (r.a || 0));
+  }
+  return m;
+}
+/** Money moving in or out of one pool, oldest first: [{ r, v: signed amount, m: mode }]. */
+function poolMoves(pid, from) {
+  const out = [];
+  for (const r of S.rec.values()) {
+    if (r.x || (from && !(r.d >= from))) continue;
+    const T = TYPES[r.t];
+    if (!T || !T.cash) continue;
+    if (r.t === 'xfer') {
+      if (r.p === pid) out.push({ r, v: -(r.a || 0), m: r.m || 'cash' });
+      if (r.p2 === pid) out.push({ r, v: r.a || 0, m: r.m2 || 'cash' });
+    } else if (r.p === pid && T.sign) out.push({ r, v: T.sign * (r.a || 0), m: r.m || 'cash' });
+  }
+  out.sort((a, b) => (a.r.d < b.r.d ? -1 : a.r.d > b.r.d ? 1 : a.r.u - b.r.u));
+  return out;
+}
+/**
+ * Statement of one cash pool (a supervisor's "site cash"). A supervisor's phone keeps only ~2 months: the Sheet sends
+ * the total of everything older as one opening figure ('pbal' record) and only entries from its date on are added.
+ */
+function poolStatement(pid) {
+  const pb = isMember() ? S.rec.get('pb_' + myUid()) : null;
+  const from = pb && pb.p === pid ? pb.d : '';
+  const open = { cash: 0, bank: 0, upi: 0 };
+  if (from) for (const k of Object.keys(open)) open[k] = Number((pb.pb || {})[k]) || 0;
+  const moves = poolMoves(pid, from);
+  const bal = Object.assign({}, open);
+  let got = 0,
+    spent = 0;
+  for (const x of moves) {
+    bal[x.m] = (bal[x.m] || 0) + x.v;
+    if (x.v > 0) got += x.v;
+    else spent -= x.v;
+  }
+  const counts = [];
+  for (const r of S.rec.values()) if (!r.x && r.t === 'cnt' && r.p === pid && (!from || r.d >= from)) counts.push(r);
+  counts.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.u - a.u));
+  const cashUpTo = (d) => {
+    let c = open.cash;
+    for (const x of moves) if (x.m === 'cash' && x.r.d <= d) c += x.v;
+    return c;
+  };
+  const last = counts[0] || null;
+  return {
+    pid,
+    from,
+    open,
+    moves,
+    bal,
+    got,
+    spent,
+    total: bal.cash + bal.bank + bal.upi,
+    counts,
+    unacked: moves.filter((x) => x.r.t === 'xfer' && x.r.p2 === pid && x.v > 0 && !x.r.ak).map((x) => x.r),
+    last,
+    lastCalc: last ? cashUpTo(last.d) : 0,
+    lastDiff: last ? last.a - cashUpTo(last.d) : 0,
+  };
+}
+/** Pools the owner hands to supervisors: marked when the supervisor was saved, or used by a supervisor's entries. */
+function supervisorPools() {
+  const ids = new Set();
+  for (const p of payers()) if (p.sv) ids.add(p.id);
+  for (const r of S.rec.values()) if (!r.x && r.by && r.by !== myUid() && r.p && TYPES[r.t] && TYPES[r.t].cash) ids.add(r.p);
+  return payers().filter((p) => ids.has(p.id));
+}
+/**
+ * Income-tax cash rules worth a warning before saving (a tracker, not tax software: never blocks). Limits as in the
+ * Income-tax Act (unchanged by the 2025 Act, only the section numbers moved): cash expense to one person in a day
+ * over ₹10,000 is disallowed; a loan taken or repaid in cash of ₹20,000 or more, and ₹2 lakh or more received in cash
+ * from one person in a day, attract a penalty equal to the amount.
+ */
+function cashLawWarn(r) {
+  const T = TYPES[r.t];
+  if (!T || !T.cash || r.t === 'xfer' || r.t === 'open' || (r.m || 'cash') !== 'cash' || !(r.a > 0)) return '';
+  const sameDay = (pred) => {
+    let s = r.a;
+    for (const o of S.rec.values()) if (o.id !== r.id && !o.x && o.d === r.d && (o.m || 'cash') === 'cash' && pred(o)) s += o.a || 0;
+    return s;
+  };
+  if ((r.t === 'lin' || r.t === 'lrep') && r.a >= 20000)
+    return '⚠ ₹20,000 કે વધુ ઉછીના રોકડમાં ' + (r.t === 'lin' ? 'લેવા' : 'પાછા આપવા') + ' પર income-tax માં એટલી જ રકમનો દંડ થઈ શકે. Bank / UPI થી કરો (CA ને પૂછો).';
+  if (r.t === 'inc' || r.t === 'lin' || r.t === 'lrec') {
+    const tot = r.pt ? sameDay((o) => o.pt === r.pt && (o.t === 'inc' || o.t === 'lin' || o.t === 'lrec')) : r.a;
+    if (tot >= 200000) return '⚠ એક વ્યક્તિ પાસેથી એક દિવસમાં ₹2 લાખ કે વધુ રોકડ લેવા પર income-tax માં એટલી જ રકમનો દંડ થઈ શકે (CA ને પૂછો).';
+  }
+  if (r.t === 'exp' || r.t === 'pay' || r.t === 'upad' || r.t === 'settle') {
+    const who = r.pt || r.l;
+    const tot = who ? sameDay((o) => (o.pt || o.l) === who && ['exp', 'pay', 'upad', 'settle'].includes(o.t)) : r.a;
+    if (tot > 10000)
+      return '⚠ એક વ્યક્તિને એક દિવસમાં ₹10,000 થી વધુ રોકડ ચુકવણી income-tax માં ખર્ચ તરીકે માન્ય ન ગણાય (માલ-વાહક ગાડી ભાડામાં ₹35,000). Bank / UPI થી ચૂકવો (CA ને પૂછો).';
+  }
+  return '';
+}
+function siteSummary(siteId, ym) {
+  const o = { inc: 0, out: 0, bill: 0, labE: 0, labP: 0, upad: 0, n: 0 };
+  for (const r of S.rec.values()) {
+    if (r.x) continue;
+    if (siteId && r.s !== siteId) continue;
+    if (ym && !(r.d || '').startsWith(ym)) continue;
+    switch (r.t) {
+      case 'inc':
+        o.inc += r.a;
+        o.n++;
+        break;
+      case 'exp':
+      case 'pay':
+        o.out += r.a;
+        o.n++;
+        break;
+      case 'upad':
+        o.out += r.a;
+        o.labP += r.a;
+        o.upad += r.a;
+        o.n++;
+        break;
+      case 'settle':
+        o.out += r.a;
+        o.labP += r.a;
+        o.n++;
+        break;
+      case 'bill':
+        o.bill += r.a;
+        o.n++;
+        break;
+      case 'att':
+        o.labE += (r.v || 0) * rateOn(S.rec.get(r.l), r.d);
+        break;
+    }
+  }
+  return o;
+}
+function partyBal(pid) {
+  const o = { bill: 0, pay: 0, exp: 0, inc: 0, lin: 0, lrep: 0, lout: 0, lrec: 0, n: 0 };
+  for (const r of S.rec.values()) {
+    if (r.x || r.pt !== pid) continue;
+    if (o[r.t] !== undefined) {
+      o[r.t] += r.a || 0;
+      o.n++;
+    }
+  }
+  o.owe = o.bill - o.pay;
+  o.weOwe = o.lin - o.lrep;
+  o.theyOwe = o.lout - o.lrec;
+  return o;
+}
+function partyBalText(p) {
+  const b = partyBal(p.id);
+  if (p.k === 'lender') {
+    const net = b.weOwe - b.theyOwe;
+    if (net > 0) return { t: 'આપવાના ' + money(net), c: 'lin' };
+    if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
+    return { t: 'ચોખ્ખું', c: 'mut' };
+  }
+  if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc), c: 'inc' };
+  if (b.owe > 0) return { t: 'આપવાના બાકી ' + money(b.owe), c: 'exp' };
+  if (b.owe < 0) return { t: 'વધારે ચૂકવ્યા ' + money(-b.owe), c: 'inc' };
+  return { t: 'ચોખ્ખું · કુલ ' + money(b.exp + b.bill), c: 'mut' };
+}
+function loansSummary() {
+  let weOwe = 0,
+    theyOwe = 0;
+  for (const p of parties()) {
+    const b = partyBal(p.id);
+    weOwe += Math.max(0, b.weOwe);
+    theyOwe += Math.max(0, b.theyOwe);
+  }
+  return { weOwe, theyOwe };
+}
+function recentNotes() {
+  const seen = new Map();
+  const rows = [];
+  for (const r of S.rec.values()) if (!r.x && TYPES[r.t] && r.n) rows.push(r);
+  rows.sort((a, b) => b.u - a.u);
+  for (const r of rows) {
+    if (!seen.has(r.n)) seen.set(r.n, 1);
+    if (seen.size >= 40) break;
+  }
+  return [...seen.keys()];
+}

@@ -1,0 +1,129 @@
+'use strict';
+/* ============================================================
+   CONVEX_TRACKER — local-first site money + hajri tracker.
+   Data: records in IndexedDB (instant, offline reads/writes) mirrored to the
+   artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
+   Merge rule everywhere: per record id, newest `u` (updated ms) wins.
+   ============================================================ */
+const APP_VER = '1.1';
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const esc = (s) =>
+  String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const NF = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+const NF2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+function money(n, sign) {
+  const v = Math.round(n || 0);
+  return (v < 0 ? '−' : sign && v > 0 ? '+' : '') + '₹' + NF.format(Math.abs(v));
+}
+function num(n) {
+  return NF2.format(n || 0);
+}
+function newId(kind) {
+  // a member's ids carry his uid and a kind letter (t = entry, l = labourer, p = party): the server accepts nothing else from him
+  const core = Date.now().toString(36) + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+  return typeof isMember === 'function' && isMember() ? myUid() + '-' + (kind || 't') + core : core;
+}
+function toISO(dt) {
+  return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+}
+function todayISO() {
+  return toISO(new Date());
+}
+function parseISO(iso) {
+  const p = iso.split('-').map(Number);
+  return new Date(p[0], p[1] - 1, p[2]);
+}
+function addDays(iso, n) {
+  const d = parseISO(iso);
+  d.setDate(d.getDate() + n);
+  return toISO(d);
+}
+function addMonths(ym, n) {
+  let [y, m] = ym.split('-').map(Number);
+  m += n;
+  while (m > 12) {
+    m -= 12;
+    y++;
+  }
+  while (m < 1) {
+    m += 12;
+    y--;
+  }
+  return y + '-' + String(m).padStart(2, '0');
+}
+function daysInMonth(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m, 0).getDate();
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const GDAY = ['રવિ', 'સોમ', 'મંગળ', 'બુધ', 'ગુરુ', 'શુક્ર', 'શનિ'];
+function fmtD(iso, o) {
+  o = o || {};
+  if (!iso) return '';
+  const d = parseISO(iso);
+  let s = String(d.getDate()).padStart(2, '0') + ' ' + MON[d.getMonth()];
+  if (o.year) s += ' ' + d.getFullYear();
+  if (o.day) s = GDAY[d.getDay()] + ' ' + s;
+  return s;
+}
+function fmtYM(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return MON[m - 1] + ' ' + y;
+}
+function evalAmt(s) {
+  // "4000+5500-150", "2*650" → number (no eval: CSP-safe)
+  s = String(s || '')
+    .replace(/[,₹\s]/g, '')
+    .replace(/[−–]/g, '-')
+    .replace(/[xX×]/g, '*')
+    .replace(/÷/g, '/');
+  if (!s || !/^[0-9.+\-*/]+$/.test(s)) return NaN;
+  let i = 0;
+  const number = () => {
+    const m = /^-?\d*\.?\d+/.exec(s.slice(i));
+    if (!m) return NaN;
+    i += m[0].length;
+    return parseFloat(m[0]);
+  };
+  const term = () => {
+    let v = number();
+    while (i < s.length && (s[i] === '*' || s[i] === '/')) {
+      const op = s[i++];
+      const n = number();
+      if (isNaN(n)) return NaN;
+      v = op === '*' ? v * n : v / n;
+    }
+    return v;
+  };
+  let v = term();
+  while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+    const op = s[i++];
+    const n = term();
+    if (isNaN(n)) return NaN;
+    v = op === '+' ? v + n : v - n;
+  }
+  return i === s.length && isFinite(v) ? v : NaN;
+}
+function withTimeout(p, ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('timeout')), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        res(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        rej(e);
+      },
+    );
+  });
+}
+function debounce(fn, ms) {
+  let t;
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
+}

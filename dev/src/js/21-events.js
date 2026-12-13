@@ -1,0 +1,503 @@
+/* ---------- events ---------- */
+const OWNER_ACTS = new Set(
+  'site-new site-edit site-save site-del payers payer-add payer-new payers-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del mirror resync own-link lab-del settle party-open party-edit party-del party-back tx-verify tx-hist day-verify unv pool-share pool-verify'.split(
+    ' ',
+  ),
+);
+const PERM_ACTS = { att: 'att', attot: 'att', attstep: 'att', attnum: 'att', 'attnum-save': 'att', allpresent: 'att', 'lab-new': 'att', 'lab-save': 'att', 'lab-edit': 'att', upad: 'upad', kharchi: 'upad', 'kharchi-save': 'upad' };
+document.addEventListener('click', async (e) => {
+  if (!S.loaded || S.stale) return; // nothing is acted on before the stored data is in, or in a copy that was replaced by a newer window
+  const el = e.target.closest('[data-act],[data-t],[data-c],[data-p],[data-m],[data-p2],[data-m2],[data-d]');
+  if (!el) return;
+  const act = el.dataset.act;
+  const ov = topSheet();
+  // chip selections inside tx sheet
+  if (!act && ov && ov.D && $('#txb', ov) && $('#txb', ov).contains(el)) {
+    readTxForm(ov);
+    const D = ov.D;
+    if (el.dataset.t) {
+      D.t = el.dataset.t;
+      D.confirm = false;
+    } else if (el.dataset.c !== undefined) D.c = el.dataset.c;
+    else if (el.dataset.p2) D.p2 = el.dataset.p2;
+    else if (el.dataset.m2) D.m2 = el.dataset.m2;
+    else if (el.dataset.p) D.p = el.dataset.p;
+    else if (el.dataset.m) D.m = el.dataset.m;
+    else if (el.dataset.d) D.d = el.dataset.d;
+    renderTxBody(ov);
+    return;
+  }
+  if (!act) return;
+  // a member's app never offers these, and the server refuses them anyway
+  if (isMember() && (OWNER_ACTS.has(act) || (PERM_ACTS[act] && !can(PERM_ACTS[act])))) return;
+  switch (act) {
+    case 'sites':
+      sheetSites();
+      break;
+    case 'site-pick':
+      closeAllSheets();
+      UI.party = '';
+      setSite(el.dataset.id);
+      break;
+    case 'site-new':
+      closeAllSheets();
+      sheetSite('');
+      break;
+    case 'site-edit':
+      closeAllSheets();
+      sheetSite(el.dataset.id);
+      break;
+    case 'site-save':
+      saveSite(el.dataset.id);
+      break;
+    case 'site-del': {
+      const s = S.rec.get(el.dataset.id);
+      if (!s) break;
+      if (!el.dataset.sure) {
+        el.dataset.sure = '1';
+        el.textContent = 'ચોક્કસ delete?';
+        break;
+      }
+      putLocal(Object.assign({}, s, { x: true }), { silent: true });
+      closeAllSheets();
+      if (UI.site === s.id) setSite('');
+      else render();
+      toast('Site delete થઈ (Settings → Recently deleted માં પાછી મળે)');
+      break;
+    }
+    case 'outdoor':
+      UI.outdoor = !UI.outdoor;
+      applyOutdoor();
+      renderTop();
+      {
+        const sw = $('.sw[data-act="outdoor"]');
+        if (sw) sw.classList.toggle('on', UI.outdoor);
+      }
+      break;
+    case 'settings':
+      sheetSettings();
+      break;
+    case 'settings-save':
+      saveSettings();
+      break;
+    case 'payers':
+      sheetPayers();
+      break;
+    case 'payer-add': {
+      const i = $('#py-new', ov);
+      const n = i.value.trim();
+      if (!n) break;
+      putLocal({ id: newId(), t: 'payer', n, o: payers().length + 1 }, { silent: true });
+      closeSheet();
+      sheetPayers();
+      break;
+    }
+    case 'payer-new': {
+      if (ov && ov.D) readTxForm(ov);
+      sheetPayers();
+      break;
+    }
+    case 'payers-save':
+      savePayers();
+      {
+        const t = topSheet();
+        if (t && t.D) renderTxBody(t);
+      }
+      break;
+    case 'cats':
+      sheetCats();
+      break;
+    case 'cat-add': {
+      const i = $('#cat-new', ov);
+      const n = i.value.trim();
+      if (!n) break;
+      const st = Object.assign({}, settings());
+      st.cats = (st.cats || []).concat([{ id: 'c' + newId(), l: n }]);
+      putLocal(st, { silent: true });
+      closeSheet();
+      sheetCats();
+      break;
+    }
+    case 'cat-rm': {
+      const st = Object.assign({}, settings());
+      st.cats = (st.cats || []).filter((c, i) => i !== Number(el.dataset.ci));
+      putLocal(st, { silent: true });
+      closeSheet();
+      sheetCats();
+      break;
+    }
+    case 'cats-save':
+      saveCats();
+      break;
+    case 'cat-new': {
+      if (ov && ov.D) readTxForm(ov);
+      openSheet(
+        'નવી category',
+        '<div class="fld"><label>નામ</label><input class="inp" id="cn" autofocus></div>',
+        '<button class="btn pri grow" data-act="cat-new-save">Save</button>',
+      );
+      break;
+    }
+    case 'cat-new-save': {
+      const n = $('#cn', ov).value.trim();
+      if (!n) break;
+      const st = Object.assign({}, settings());
+      const c = { id: 'c' + newId(), l: n };
+      st.cats = (st.cats || []).concat([c]);
+      putLocal(st, { silent: true });
+      closeSheet();
+      const t = topSheet();
+      if (t && t.D) {
+        t.D.c = c.id;
+        renderTxBody(t);
+      }
+      break;
+    }
+    case 'restore': {
+      const r = S.rec.get(el.dataset.id);
+      if (r) {
+        putLocal(Object.assign({}, r, { x: false }), { silent: true });
+        closeSheet();
+        render();
+        toast('પાછું આવ્યું');
+      }
+      break;
+    }
+    case 'export-xlsx':
+      exportXlsx();
+      break;
+    case 'export-grid':
+      exportGrid();
+      break;
+    case 'export-json':
+      exportJson();
+      break;
+    case 'import-json':
+      importJson();
+      break;
+    case 'sheet-close':
+      closeSheet();
+      break;
+    case 'toast-undo':
+      if (UI.undo) {
+        const u = UI.undo;
+        UI.undo = null;
+        $('#toasts').innerHTML = '';
+        u();
+      }
+      break;
+    case 'fab':
+      if (UI.view === 'hajri') sheetLab('');
+      else if (UI.view === 'party') sheetParty('', 'vendor');
+      else sheetTx();
+      break;
+    case 'tx-new':
+      sheetTx({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' });
+      break;
+    case 'tx-edit':
+      sheetTx(null, el.dataset.id);
+      break;
+    case 'tx-save':
+      saveTx(el.dataset.id, el.dataset.more === '1');
+      break;
+    case 'tx-del':
+      delTx(el.dataset.id);
+      break;
+    case 'mat-it':
+      readTxForm(ov);
+      setMatItem(ov.D, el.dataset.v);
+      renderTxBody(ov);
+      break;
+    case 'mat-ok': {
+      readTxForm(ov);
+      const v = Number(el.dataset.v);
+      ov.D.ok = ov.D.ok === v ? undefined : v;
+      renderTxBody(ov);
+      break;
+    }
+    case 'mat-rm': {
+      readTxForm(ov);
+      const D = ov.D,
+        v = el.dataset.v;
+      D.rm = (D.rm || []).includes(v) ? D.rm.filter((x) => x !== v) : (D.rm || []).concat([v]);
+      if (D.rm.includes(v) && D.ok === undefined && QUAL_RM.indexOf(v) < 5) D.ok = 0; // short, wet, broken, wrong grade, torn bags: not OK
+      renderTxBody(ov);
+      break;
+    }
+    case 'mat-tog':
+      readTxForm(ov);
+      ov.D[el.dataset.v] = true;
+      renderTxBody(ov);
+      break;
+    case 'tx-verify': {
+      const r = S.rec.get(el.dataset.id);
+      if (!r) break;
+      verifyIds([r.id], !r.vf);
+      closeSheet();
+      toast(r.vf ? 'ચકાસણી રદ — supervisor ફરી બદલી શકશે' : '✔ ચકાસ્યું — હવે supervisor બદલી નહીં શકે');
+      break;
+    }
+    case 'tx-hist':
+      sheetHist(el.dataset.id);
+      break;
+    case 'day-verify': {
+      const ids = txRows()
+        .filter((r) => r.d === el.dataset.d && needsCheck(r))
+        .map((r) => r.id);
+      const done = verifyIds(ids, true);
+      toast('✔ ' + done.length + ' entry ચકાસી', () => {
+        verifyIds(done, false);
+        toast('Undo થયું');
+      });
+      break;
+    }
+    case 'unv':
+      UI.f.unv = !UI.f.unv;
+      if (UI.f.unv) UI.f.range = 'all';
+      render();
+      break;
+    case 'pool-open':
+      closeAllSheets();
+      sheetPool(el.dataset.p);
+      break;
+    case 'pool-ack':
+      ackAdvance(el.dataset.id);
+      break;
+    case 'pool-share': {
+      const txt = poolShareText(el.dataset.p);
+      try {
+        await navigator.share({ text: txt });
+      } catch (e2) {
+        if (!e2 || e2.name !== 'AbortError')
+          try {
+            await navigator.clipboard.writeText(txt);
+            toast('હિસાબ copy થયો — WhatsApp માં paste કરો');
+          } catch (e3) {
+            toast('Share થયું નહીં');
+          }
+      }
+      break;
+    }
+    case 'pool-verify': {
+      const sv = (S.rec.get(el.dataset.p) || {}).sv;
+      const ids = [];
+      for (const r of S.rec.values()) if (sv && r.by === sv && needsCheck(r)) ids.push(r.id);
+      const done = verifyIds(ids, true);
+      closeSheet();
+      sheetPool(el.dataset.p);
+      toast('✔ ' + done.length + ' entry ચકાસી', () => {
+        verifyIds(done, false);
+        toast('Undo થયું');
+      });
+      break;
+    }
+    case 'cnt-new':
+      closeAllSheets();
+      sheetCount();
+      break;
+    case 'cnt-save':
+      saveCount();
+      break;
+    case 'date':
+      UI.date = addDays(UI.date, Number(el.dataset.n));
+      render();
+      break;
+    case 'datetoday':
+      UI.date = todayISO();
+      render();
+      break;
+    case 'datepick':
+      openSheet(
+        'તારીખ',
+        '<input class="inp" id="dp" type="date" value="' + UI.date + '" autofocus>',
+        '<button class="btn pri grow" data-act="datepick-save">જાઓ</button>',
+      );
+      break;
+    case 'datepick-save': {
+      const v = $('#dp', ov).value;
+      if (v) UI.date = v;
+      closeSheet();
+      render();
+      break;
+    }
+    case 'ym':
+      UI.ym = addMonths(UI.ym, Number(el.dataset.n));
+      render();
+      break;
+    case 'rym':
+      UI.rym = addMonths(UI.rym, Number(el.dataset.n));
+      UI.f.range = 'month';
+      render();
+      break;
+    case 'grid':
+      UI.grid = !UI.grid;
+      if (UI.grid) UI.ym = UI.date.slice(0, 7);
+      render();
+      break;
+    case 'gridday':
+      UI.date = el.dataset.d;
+      UI.grid = false;
+      render();
+      break;
+    case 'att':
+      setAtt(el.dataset.l, Number(el.dataset.v));
+      break;
+    case 'attot': {
+      const a = attOn(el.dataset.l, UI.date);
+      const v = a && a.v === 1.5 ? 2 : 1.5;
+      setAtt(el.dataset.l, v);
+      break;
+    }
+    case 'attstep': {
+      const a = attOn(el.dataset.l, UI.date);
+      const v = Math.max(0, (a ? a.v : 0) + Number(el.dataset.dv));
+      setAtt(el.dataset.l, v);
+      break;
+    }
+    case 'attnum':
+      sheetAttNum(el.dataset.l);
+      break;
+    case 'attnum-save': {
+      const v = evalAmt($('#an-v', ov).value);
+      if (!(v >= 0)) break;
+      closeSheet();
+      setAtt(el.dataset.l, v);
+      break;
+    }
+    case 'allpresent':
+      allPresent();
+      break;
+    case 'kharchi':
+      sheetKharchi();
+      break;
+    case 'kharchi-save':
+      saveKharchi();
+      break;
+    case 'upad':
+      if (ov && ov.kind === 'labdetail') closeSheet();
+      sheetUpad(el.dataset.l);
+      break;
+    case 'settle':
+      closeSheet();
+      sheetSettle(el.dataset.l);
+      break;
+    case 'lab-new':
+      sheetLab('');
+      break;
+    case 'lab-edit':
+      closeSheet();
+      sheetLab(el.dataset.l);
+      break;
+    case 'lab-detail':
+      sheetLabDetail(el.dataset.l);
+      break;
+    case 'lab-save':
+      saveLab(el.dataset.id);
+      break;
+    case 'lab-del': {
+      const l = S.rec.get(el.dataset.id);
+      if (!l) break;
+      if (!el.dataset.sure) {
+        el.dataset.sure = '1';
+        el.textContent = 'ચોક્કસ delete?';
+        break;
+      }
+      putLocal(Object.assign({}, l, { x: true }), { silent: true });
+      closeAllSheets();
+      render();
+      toast('મજૂર delete (હાજરી/ઉપાડ data રહે છે)');
+      break;
+    }
+    case 'range':
+      UI.f.range = el.dataset.r;
+      render();
+      break;
+    case 'party-new': {
+      const k = el.dataset.k;
+      const txo = ov && ov.D ? ov : null;
+      if (txo) readTxForm(txo);
+      sheetParty(
+        '',
+        k || 'vendor',
+        txo
+          ? (p) => {
+              txo.D.pt = p.id;
+              renderTxBody(txo);
+            }
+          : null,
+      );
+      break;
+    }
+    case 'party-open':
+      UI.party = el.dataset.id;
+      render();
+      break;
+    case 'party-back':
+      UI.party = '';
+      render();
+      break;
+    case 'party-edit':
+      sheetParty(el.dataset.id);
+      break;
+    case 'party-save':
+      saveParty(el.dataset.id);
+      break;
+    case 'party-del': {
+      const p = S.rec.get(el.dataset.id);
+      if (!p) break;
+      if (!el.dataset.sure) {
+        el.dataset.sure = '1';
+        el.textContent = 'ચોક્કસ delete?';
+        break;
+      }
+      putLocal(Object.assign({}, p, { x: true }), { silent: true });
+      closeAllSheets();
+      UI.party = '';
+      render();
+      toast('પાર્ટી delete');
+      break;
+    }
+    default:
+      await cloudAct(act, el, ov);
+  }
+});
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.dataset.act === 'q') {
+    UI.f.q = el.value;
+    UI.fq = true;
+    renderListOnly();
+  } else if (el.dataset.act === 'pq') {
+    UI.f.pq = el.value;
+    UI.fq = true;
+    renderListOnly();
+  }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.dataset.act === 'ftype') {
+    UI.f.type = el.value;
+    render();
+  } else if (el.dataset.act === 'rpool') {
+    UI.rpool = el.value;
+    render();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && UI.sheets.length) closeSheet();
+  if (e.key === 'Enter' && e.target && e.target.id === 't-a') {
+    const b = $('[data-act="tx-save"]', topSheet());
+    if (b) b.click();
+  }
+});
+const renderListOnly = debounce(() => {
+  render();
+  UI.fq = false;
+}, 250);
+function applyOutdoor() {
+  document.documentElement.toggleAttribute('data-outdoor', !!UI.outdoor);
+  if (UI.outdoor) document.documentElement.setAttribute('data-outdoor', '1');
+  try {
+    localStorage.setItem('sh-outdoor', UI.outdoor ? '1' : '0');
+  } catch (e) {}
+}

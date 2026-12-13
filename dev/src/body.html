@@ -1,0 +1,23 @@
+<div id="app">
+  <header id="top">
+    <button class="sitechip" id="sitechip" data-act="sites" aria-label="Site બદલો"></button>
+    <div class="grow"></div>
+    <button class="ico" id="outbtn" data-act="outdoor" aria-label="Outdoor mode" title="☀ Outdoor mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>
+    </button>
+    <button class="badge local" id="badge" data-act="syncinfo">…</button>
+    <button class="ico" data-act="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg>
+    </button>
+  </header>
+  <main id="view"><div class="wrapc" id="vc"></div></main>
+  <nav id="tabs">
+    <a href="#hajri" data-v="hajri"><span class="ti">✓</span>હાજરી</a>
+    <a href="#kharch" data-v="kharch"><span class="ti">₹</span>ખર્ચ</a>
+    <a href="#party" data-v="party"><span class="ti">⇄</span>પાર્ટી</a>
+    <a href="#report" data-v="report"><span class="ti">▤</span>રિપોર્ટ</a>
+  </nav>
+  <button id="fab" data-act="fab" aria-label="ઉમેરો">+</button>
+</div>
+<div id="sheets"></div>
+<div id="toasts"></div>

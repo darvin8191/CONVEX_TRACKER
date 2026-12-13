@@ -1,0 +1,462 @@
+/* transaction add / edit */
+const ITEM_CAT = { dsl: 'dsl', hw: 'hw', ele: 'hw', plm: 'hw', shu: 'sent' };
+function sheetTx(init, editId) {
+  const ex = editId ? S.rec.get(editId) : null;
+  if (ex && isMember() && memberBlock(ex)) return sheetTxView(ex, memberBlock(ex));
+  const fs = sites();
+  const ps = payers();
+  const D = Object.assign(
+    {
+      t: 'exp',
+      d: UI.view === 'hajri' ? UI.date : todayISO(),
+      a: '',
+      p: (ps[0] || {}).id || '',
+      m: 'cash',
+      c: '',
+      pt: '',
+      l: '',
+      n: '',
+      s: UI.site || (fs[0] || {}).id || '',
+      p2: (ps[1] || ps[0] || {}).id || '',
+      m2: 'cash',
+      q: '',
+      qu: '',
+      it: '',
+      q2: '',
+      qu2: '',
+      veh: '',
+      ch: '',
+      roy: '',
+      wg: '',
+      wt: '',
+      wn: '',
+      br: {},
+      gr: '',
+      ok: undefined,
+      rm: [],
+      drv: '',
+      ra: '',
+      gs: '',
+      dd: {},
+      rel: false,
+      confirm: false,
+    },
+    ex
+      ? {
+          t: ex.t,
+          d: ex.d,
+          a: ex.a,
+          p: ex.p,
+          m: ex.m || 'cash',
+          c: ex.c || '',
+          pt: ex.pt || '',
+          l: ex.l || '',
+          n: ex.n || '',
+          s: ex.s || '',
+          p2: ex.p2 || '',
+          m2: ex.m2 || 'cash',
+          q: ex.br ? '' : ex.q || '',
+          qu: ex.br ? '' : ex.qu || '',
+          it: ex.it || '',
+          q2: ex.q2 && !(ex.qu2 === 'kg' && ex.q2 === ex.wn) ? ex.q2 : '',
+          qu2: ex.q2 && !(ex.qu2 === 'kg' && ex.q2 === ex.wn) ? ex.qu2 || '' : '',
+          veh: ex.veh || '',
+          ch: ex.ch || '',
+          roy: ex.roy || '',
+          wg: ex.wg || '',
+          wt: ex.wt || '',
+          wn: ex.wg && ex.wt ? '' : ex.wn || '',
+          br: Object.assign({}, ex.br || {}),
+          gr: ex.gr || '',
+          ok: ex.ok,
+          rm: ex.rm ? String(ex.rm).split(', ').filter(Boolean) : [],
+          drv: ex.drv || '',
+          ra: ex.ra || '',
+          gs: ex.gs || '',
+          dd: Object.assign({}, ex.dd || {}),
+          rel: !!ex.rel,
+        }
+      : {},
+    init || {},
+  );
+  if (D.a === 0) D.a = '';
+  if (isMember()) {
+    const mt = memberTypes();
+    if (!mt.includes(D.t)) D.t = mt[0] || 'exp';
+    D.s = (ex && ex.s) || UI.site;
+    D.p = me().payer || '';
+  }
+  const own = ex && isOwner() && TYPES[ex.t] && ex.by && ex.by !== myUid();
+  const ov = openSheet(
+    ex ? 'Entry edit' : 'નવી entry',
+    '<div id="txb"></div>',
+    '<button class="btn pri grow" data-act="tx-save" data-id="' +
+      (editId || '') +
+      '">Save</button>' +
+      (ex
+        ? (own ? '<button class="btn' + (ex.vf ? ' on' : '') + '" data-act="tx-verify" data-id="' + editId + '">' + (ex.vf ? '✔ ચકાસ્યું' : 'ચકાસ્યું?') + '</button>' : '') +
+          (isOwner() && Sync.cfg() ? '<button class="btn sm" data-act="tx-hist" data-id="' + editId + '" aria-label="ઇતિહાસ">🕘</button>' : '') +
+          '<button class="btn danger" data-act="tx-del" data-id="' +
+          editId +
+          '">Delete</button>'
+        : '<button class="btn" data-act="tx-save" data-id="" data-more="1">Save + બીજી</button>'),
+    {
+      onMount(o) {
+        o.D = D;
+        renderTxBody(o);
+        o.addEventListener('input', (e) => {
+          if ((o.D.t !== 'bill' && o.D.t !== 'inc') || !e.target.closest('#txb')) return;
+          readTxForm(o);
+          const c = $('#m-calc', o);
+          if (c) c.innerHTML = matCalcHtml(o.D);
+          const rc = $('#r-calc', o);
+          if (rc) rc.innerHTML = raCalcHtml(o.D);
+        });
+        o.addEventListener('change', (e) => {
+          if (e.target.id !== 'm-itsel') return;
+          readTxForm(o);
+          if (e.target.value === '__own') {
+            o.D.itOwn = true;
+            if (matItem(o.D.it)) o.D.it = '';
+          } else setMatItem(o.D, e.target.value);
+          renderTxBody(o);
+        });
+      },
+    },
+  );
+  return ov;
+}
+function setMatItem(D, k) {
+  const old = matItem(D.it),
+    it = matItem(k);
+  D.it = k;
+  D.itOwn = false;
+  if (!it) return;
+  if (!D.qu || (old && D.qu === old.u1)) D.qu = it.u1;
+  if (!D.qu2 || (old && D.qu2 === old.u2)) D.qu2 = it.u2 || '';
+}
+/** A supervisor opening an entry he may not change: what it says, and why it is closed for him. */
+function sheetTxView(r, why) {
+  const T = TYPES[r.t] || { l: r.t };
+  const rows = [
+    ['પ્રકાર', esc(r.t === 'xfer' && r.p2 === myPool() ? 'Advance મળ્યા' : T.l)],
+    ['તારીખ', fmtD(r.d, { day: true, year: true })],
+    ['રકમ', r.a ? money(r.a) : '—'],
+  ];
+  if (r.c) rows.push(['Category', esc(catLabel(r.c))]);
+  if (r.it || r.q || r.veh) rows.push(['માલ', matBits(r).concat(r.it ? [esc(matLabel(r))] : []).join(' · ')]);
+  if (r.pt && nameOf(r.pt)) rows.push(['પાર્ટી', esc(nameOf(r.pt))]);
+  if (r.l && nameOf(r.l)) rows.push(['મજૂર', esc(nameOf(r.l))]);
+  if (r.n) rows.push(['Note', esc(r.n)]);
+  if (r.t === 'xfer') rows.push(['સ્વીકાર', r.ak ? '<span class="inc">✔ મળ્યા</span>' : '<span class="upad">⏳ બાકી</span>']);
+  openSheet(
+    'Entry',
+    '<div class="note">' +
+      esc(BLOCK_WHY[why] || '') +
+      '</div><table class="rep">' +
+      rows.map((x) => '<tr><td class="mut">' + x[0] + '</td><td>' + x[1] + '</td></tr>').join('') +
+      '</table>',
+    r.t === 'xfer' && r.p2 === myPool() && !r.ak ? '<button class="btn pri grow" data-act="pool-ack" data-id="' + esc(r.id) + '">✔ હા, મળ્યા</button>' : '',
+  );
+}
+function renderTxBody(ov) {
+  const D = ov.D;
+  const T = TYPES[D.t];
+  const ps = payers();
+  const pts = parties();
+  const labs = labsAll().filter((l) => l.act !== false || l.id === D.l);
+  const amtN = evalAmt(D.a);
+  const bill = D.t === 'bill',
+    cnt = D.t === 'cnt';
+  const types = isMember() ? [memberTypes().filter((k) => k !== 'cnt' || D.t === 'cnt')] : TYPE_GROUPS;
+  const sec = {};
+  sec.type =
+    '<div class="fld"><label>પ્રકાર</label>' +
+    types
+      .map(
+        (g) =>
+          '<div class="chips" style="margin-bottom:6px">' +
+          g.map((k) => '<button class="chip' + (D.t === k ? ' on' : '') + '" data-t="' + k + '">' + (isMember() ? MEMBER_TL[k] : TYPES[k].l) + '</button>').join('') +
+          '</div>',
+      )
+      .join('') +
+    '</div>';
+  sec.amt =
+    '<div class="fld"><label>' +
+    (bill ? 'રકમ ₹ (ખબર હોય તો — નહીં તો owner પછી ભરશે)' : cnt ? 'હાથ પર ગણેલી રોકડ ₹' : 'રકમ ₹ (4000+5500 પણ ચાલે)') +
+    '</label><input class="inp amt num" id="t-a" inputmode="decimal" value="' +
+    esc(D.a) +
+    '" placeholder="0"' +
+    (bill ? '' : ' autofocus') +
+    '>' +
+    (D.a && isNaN(amtN)
+      ? '<div class="err">રકમ ખોટી છે</div>'
+      : D.a && String(amtN) !== String(D.a).trim() && !isNaN(amtN)
+        ? '<div class="small mut num">= ' + money(amtN) + '</div>'
+        : '') +
+    '</div>';
+  sec.mat = bill ? matSection(D) : '';
+  sec.ra = D.t === 'inc' && !isMember() ? raSection(D) : '';
+  sec.date =
+    '<div class="fld"><label>તારીખ</label><div class="row"><button class="chip' +
+    (D.d === todayISO() ? ' on' : '') +
+    '" data-d="' +
+    todayISO() +
+    '">આજે</button><button class="chip' +
+    (D.d === addDays(todayISO(), -1) ? ' on' : '') +
+    '" data-d="' +
+    addDays(todayISO(), -1) +
+    '">ગઈકાલે</button><input class="inp grow" id="t-d" type="date" value="' +
+    D.d +
+    '" max="' +
+    addDays(todayISO(), 1) +
+    '"' +
+    (isMember() && me().days ? ' min="' + addDays(todayISO(), -me().days) + '"' : '') +
+    '></div>' +
+    (isMember() && isLockedDay(D.s, D.d) ? '<div class="err">' + BLOCK_WHY.locked + '</div>' : '') +
+    '</div>';
+  sec.lab = '';
+  if (T.lab) {
+    const lim = D.l && isOwner() ? upadLimit(D.l) : null;
+    sec.lab =
+      '<div class="fld"><label>મજૂર</label><select class="inp" id="t-l"><option value="">— પસંદ કરો —</option>' +
+      labs.map((l) => '<option value="' + l.id + '"' + (D.l === l.id ? ' selected' : '') + '>' + esc(l.n) + '</option>').join('') +
+      '</select>' +
+      (lim ? '<div class="small mut num">કુલ બાકી ' + money(lim.baki) + ' · ઉપાડ limit ' + money(lim.limit) + '</div>' : '') +
+      (lim && D.t === 'upad' && amtN > lim.limit
+        ? '<div class="warn">⚠ limit ' + money(lim.limit) + ' થી વધારે ઉપાડ (' + money(amtN) + '). Save બે વાર દબાવો તો પણ નોંધાશે.</div>'
+        : '') +
+      '</div>';
+  }
+  sec.cat = '';
+  if (T.cat && !(bill && D.it))
+    sec.cat =
+      '<div class="fld"><label>Category</label><div class="chipwrap">' +
+      allCats()
+        .map((c) => '<button class="chip sm' + (D.c === c.id ? ' on' : '') + '" data-c="' + esc(c.id) + '">' + esc(c.l) + '</button>')
+        .join('') +
+      (isMember() ? '' : '<button class="chip sm" data-act="cat-new">+ નવી</button>') +
+      '</div></div>';
+  sec.party = '';
+  if (T.party) {
+    const kinds = D.t === 'inc' ? null : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
+    const popt = T.party === 'opt' || isMember();
+    const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
+    sec.party =
+      '<div class="fld"><label>' +
+      (bill ? 'પાર્ટી (supplier)' : 'પાર્ટી') +
+      (popt ? ' (optional)' : '') +
+      '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
+      (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
+      '</option>' +
+      list.map((p) => '<option value="' + p.id + '"' + (D.pt === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') +
+      (list.length < pts.length
+        ? '<optgroup label="બીજી">' +
+          pts
+            .filter((p) => !list.includes(p))
+            .map((p) => '<option value="' + p.id + '">' + esc(p.n) + '</option>')
+            .join('') +
+          '</optgroup>'
+        : '') +
+      '</select><button class="btn sm" data-act="party-new" data-k="' +
+      (kinds ? kinds[0] : 'client') +
+      '">+ નવી</button></div></div>';
+  }
+  sec.site = '';
+  if (!isMember())
+    sec.site =
+      '<div class="fld"><label>Site' +
+      (T.site || D.s ? '' : ' (optional)') +
+      '</label><select class="inp" id="t-s"><option value="">— general (site વગર) —</option>' +
+      sites(true)
+        .map((s) => '<option value="' + s.id + '"' + (D.s === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
+        .join('') +
+      '</select></div>';
+  sec.pay = '';
+  if (cnt && !isMember())
+    sec.pay =
+      '<div class="fld"><label>કોની રોકડ ગણી</label><div class="chipwrap">' +
+      ps.map((p) => '<button class="chip' + (D.p === p.id ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
+      '</div></div>';
+  else if (T.cash) {
+    if (D.t === 'xfer') {
+      sec.pay =
+        '<div class="fld"><label>ક્યાંથી (કોના · ક્યાં)</label><div class="chipwrap">' +
+        ps.map((p) => '<button class="chip' + (D.p === p.id ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
+        '</div><div class="chipwrap" style="margin-top:6px">' +
+        MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
+        '</div></div><div class="fld"><label>ક્યાં (કોના · ક્યાં)</label><div class="chipwrap">' +
+        ps.map((p) => '<button class="chip' + (D.p2 === p.id ? ' on' : '') + '" data-p2="' + p.id + '">' + esc(p.n) + '</button>').join('') +
+        '</div><div class="chipwrap" style="margin-top:6px">' +
+        MODES.map((m) => '<button class="chip' + (D.m2 === m[0] ? ' on' : '') + '" data-m2="' + m[0] + '">' + m[1] + '</button>').join('') +
+        '</div></div>';
+    } else if (isMember())
+      sec.pay =
+        '<div class="fld"><label>કેવી રીતે ચૂકવ્યા</label><div class="chipwrap">' +
+        MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
+        '</div></div>';
+    else
+      sec.pay =
+        '<div class="fld"><label>' +
+        (T.sign < 0 ? 'કોણે આપ્યા' : 'કોના ખાતે') +
+        '</label><div class="chipwrap">' +
+        ps.map((p) => '<button class="chip' + (D.p === p.id ? ' on' : '') + '" data-p="' + p.id + '">' + esc(p.n) + '</button>').join('') +
+        '<button class="chip sm" data-act="payer-new">+</button></div></div><div class="fld"><label>Cash / Bank / UPI</label><div class="chipwrap">' +
+        MODES.map((m) => '<button class="chip' + (D.m === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>').join('') +
+        '</div></div>';
+  }
+  sec.note =
+    '<div class="fld"><label>Note (optional)</label><input class="inp" id="t-n" list="notes" value="' +
+    esc(D.n) +
+    '" placeholder="' +
+    (bill ? 'દા.ત. રાત્રે ઉતર્યો, 2 બંડલ ખુલ્લા' : cnt ? 'દા.ત. શનિવાર હિસાબ' : 'દા.ત. JCB 2 કલાક, Gadi bhadu') +
+    '"><datalist id="notes">' +
+    recentNotes()
+      .map((n) => '<option value="' + esc(n) + '">')
+      .join('') +
+    '</datalist></div><div class="err" id="t-err"></div>';
+  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'party', 'site', 'pay', 'note'];
+  $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');
+}
+function readTxForm(ov) {
+  const D = ov.D;
+  const a = $('#t-a', ov);
+  if (a) D.a = a.value;
+  const d = $('#t-d', ov);
+  if (d && d.value) D.d = d.value;
+  const n = $('#t-n', ov);
+  if (n) D.n = n.value.trim();
+  const l = $('#t-l', ov);
+  if (l) D.l = l.value;
+  const pt = $('#t-pt', ov);
+  if (pt) D.pt = pt.value;
+  const s = $('#t-s', ov);
+  if (s) D.s = s.value;
+  const q = $('#t-q', ov);
+  if (q) D.q = q.value;
+  const qu = $('#t-qu', ov);
+  if (qu) D.qu = qu.value.trim();
+  if (D.t === 'bill') readMatForm(ov);
+  if (D.t === 'inc') readRaForm(ov);
+}
+/** A second tap on Save goes through: used for limits and warnings that should be seen, never for hard rules. */
+function confirmFirst(ov, key, msg) {
+  const D = ov.D;
+  if (!msg || D[key]) return false;
+  D[key] = true;
+  renderTxBody(ov);
+  $('#t-err', ov).innerHTML = esc(msg) + '<br>છતાં નોંધવું હોય તો ફરી Save દબાવો.';
+  return true;
+}
+function saveTx(editId, more) {
+  const ov = topSheet();
+  readTxForm(ov);
+  const D = ov.D;
+  const T = TYPES[D.t];
+  const err = $('#t-err', ov);
+  const mem = isMember();
+  const bill = D.t === 'bill',
+    cnt = D.t === 'cnt';
+  const prev = editId ? Object.assign({}, S.rec.get(editId)) : null;
+  if (mem && prev && memberBlock(prev)) return void (err.textContent = BLOCK_WHY[memberBlock(prev)]);
+  const q = bill ? evalAmt(D.q) || 0 : 0;
+  if (D.t === 'inc' && raNet(D) && String(D.a).trim() === '') D.a = String(raNet(D).net); // gross − deductions = what came in
+  const a = (bill || cnt) && String(D.a).trim() === '' ? 0 : evalAmt(D.a);
+  if (!(a >= 0) || (!bill && !cnt && !(a > 0))) {
+    err.textContent = cnt ? 'ગણેલી રકમ લખો (0 પણ ચાલે)' : 'રકમ લખો (0 થી વધારે)';
+    return;
+  }
+  if (mem && me().days && D.d < addDays(todayISO(), -me().days)) {
+    err.textContent = me().days + ' દિવસથી જૂની તારીખની entry owner જ કરી શકે';
+    return;
+  }
+  if (!D.d) {
+    err.textContent = 'તારીખ લખો';
+    return;
+  }
+  if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
+  if (T.lab && !D.l) {
+    err.textContent = 'મજૂર પસંદ કરો';
+    return;
+  }
+  if (T.party === true && !D.pt && !mem) {
+    err.textContent = 'પાર્ટી પસંદ કરો';
+    return;
+  }
+  if ((T.cash || cnt) && !D.p && !mem) {
+    err.textContent = cnt ? 'કોની રોકડ — પસંદ કરો' : 'કોના ખાતે — પસંદ કરો';
+    return;
+  }
+  if (D.t === 'xfer' && (!D.p2 || (D.p === D.p2 && D.m === D.m2))) {
+    err.textContent = 'ક્યાંથી અને ક્યાં અલગ હોવા જોઈએ';
+    return;
+  }
+  if (D.t === 'upad' && !D.confirm && !mem) {
+    const lim = upadLimit(D.l);
+    if (a > lim.limit) {
+      D.confirm = true;
+      renderTxBody(ov);
+      $('#t-err', ov).textContent = 'Limit ' + money(lim.limit) + ' થી વધારે — છતાં નોંધવું હોય તો ફરી Save દબાવો.';
+      $('#t-a', ov).value = D.a;
+      return;
+    }
+  }
+  const r = Object.assign({}, prev || { id: newId('t') }, { t: D.t, d: D.d, a: Math.round(a * 100) / 100, s: D.s || '', n: D.n || '' });
+  delete r.q;
+  delete r.qu;
+  if (q > 0) {
+    r.q = q;
+    r.qu = D.qu || '';
+  }
+  r.p = T.cash || cnt ? D.p : '';
+  r.m = T.cash ? D.m : cnt ? 'cash' : '';
+  r.c = T.cat ? D.c : '';
+  r.pt = T.party ? D.pt : '';
+  r.l = T.lab ? D.l : '';
+  if (D.t === 'xfer') {
+    r.p2 = D.p2;
+    r.m2 = D.m2;
+  } else {
+    delete r.p2;
+    delete r.m2;
+  }
+  if (bill) {
+    const e = applyMat(D, r);
+    if (e) return void (err.textContent = e);
+    if (r.it && !D.c) r.c = ITEM_CAT[r.it] || 'mat';
+    if (!(r.a > 0 || r.q > 0 || r.q2 > 0 || r.wn > 0 || r.br)) return void (err.textContent = 'જથ્થો / વજન / સળિયા અથવા રકમ લખો');
+  } else for (const k of MAT_KEYS) delete r[k];
+  applyRa(D, r);
+  // a confirmed advance whose amount, date or pools change must be confirmed again
+  if (prev && prev.ak && (r.t !== 'xfer' || ['a', 'd', 'p', 'p2', 'm', 'm2'].some((k) => r[k] !== prev[k]))) delete r.ak;
+  if (bill && confirmFirst(ov, 'dupOk', matDupWarn(r))) return;
+  if (confirmFirst(ov, 'lawOk', cashLawWarn(r))) return;
+  putLocal(r, { silent: true });
+  const saved = Object.assign({}, r);
+  closeSheet();
+  render();
+  const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || 'માલ') + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
+  toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? MEMBER_TL[D.t] : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))), () => {
+    if (prev) putLocal(prev);
+    else {
+      saved.x = true;
+      putLocal(saved);
+    }
+    toast('Undo થયું');
+  });
+  if (more) sheetTx({ t: D.t, d: D.d, p: D.p, m: D.m, s: D.s, pt: bill ? D.pt : '', it: bill ? r.it || '' : '', qu: bill ? D.qu : '', qu2: bill ? D.qu2 : '' });
+}
+function delTx(id) {
+  const r = S.rec.get(id);
+  if (!r) return;
+  if (isMember() && memberBlock(r)) return toast(BLOCK_WHY[memberBlock(r)]);
+  const prev = Object.assign({}, r);
+  const d = Object.assign({}, r, { x: true });
+  putLocal(d, { silent: true });
+  closeAllSheets();
+  render();
+  toast('Delete થયું', () => {
+    putLocal(prev);
+    toast('પાછું આવ્યું');
+  });
+}

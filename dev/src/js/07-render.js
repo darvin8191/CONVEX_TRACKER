@@ -1,0 +1,91 @@
+/* ---------- rendering ---------- */
+function render() {
+  if (!S.loaded) return;
+  if (!allowedViews().includes(UI.view)) UI.view = allowedViews()[0];
+  if (UI.site && !siteOf(UI.site)) UI.site = '';
+  if (isMember() && !UI.site && sites(true)[0]) UI.site = sites(true)[0].id; // a member always works inside one of his sites
+  renderTop();
+  renderTabs();
+  const vc = $('#vc');
+  let html = '';
+  try {
+    html = ({ hajri: viewHajri, kharch: viewKharch, party: viewParty, report: viewReport }[UI.view] || viewKharch)();
+  } catch (e) {
+    html = '<div class="card"><div class="err">Render error: ' + esc(e.message) + '</div></div>';
+    console.error(e);
+  }
+  vc.innerHTML = html;
+  const fab = $('#fab');
+  fab.classList.toggle('hid', UI.view === 'report' || !sites().length || (isMember() && UI.view === 'hajri' && !can('att')));
+  renderBadge();
+  afterRender();
+}
+function afterRender() {
+  const q = $('#q');
+  if (q && UI.fq) {
+    q.value = UI.f.q;
+    q.focus();
+    const l = q.value.length;
+    try {
+      q.setSelectionRange(l, l);
+    } catch (e) {}
+  }
+}
+function renderTop() {
+  const s = curSite();
+  const el = $('#sitechip');
+  if (s) {
+    const c = siteCol(s);
+    el.innerHTML =
+      '<span class="code" style="background:' +
+      c.bg +
+      ';color:' +
+      c.fg +
+      '">' +
+      esc(s.code || '•') +
+      '</span><span class="nm">' +
+      esc(s.n) +
+      '</span><span class="car">▾</span>';
+  } else
+    el.innerHTML =
+      '<span class="code" style="background:var(--neu-bg)">ALL</span><span class="nm">' +
+      (sites().length ? 'બધી sites' : isMember() ? 'Site મળી નથી' : 'Site ઉમેરો') +
+      '</span><span class="car">▾</span>';
+  $('#outbtn').classList.toggle('on', !!UI.outdoor);
+}
+function renderTabs() {
+  const allowed = allowedViews();
+  $$('#tabs a').forEach((a) => {
+    a.classList.toggle('on', a.dataset.v === UI.view);
+    a.hidden = !allowed.includes(a.dataset.v);
+  });
+}
+function renderBadge() {
+  const b = $('#badge');
+  if (!b) return;
+  const n = Sync.dirty.size;
+  if (storageBad) {
+    b.className = 'badge off';
+    b.textContent = '⚠ save થતું નથી';
+    return;
+  }
+  let rjN = 0;
+  for (const r of S.rec.values()) if (r.rj) rjN++;
+  if (rjN && (Sync.state === 'ok' || Sync.state === 'pending')) {
+    b.className = 'badge off';
+    b.textContent = '⚠ ' + rjN + ' ગઈ નથી';
+    return;
+  }
+  const map = {
+    init: ['…', 'local'],
+    local: ['☁ જોડો', 'local'],
+    sync: ['⟳ sync', 'pend'],
+    pending: ['⏳ ' + n, 'pend'],
+    ok: ['✓ sync', 'ok'],
+    offline: ['⚠ ' + (n ? n + ' બાકી' : 'offline'), 'off'],
+    auth: ['⚠ key', 'off'],
+  };
+  const m = map[Sync.state] || map.init;
+  b.className = 'badge ' + m[1];
+  b.textContent = m[0];
+}

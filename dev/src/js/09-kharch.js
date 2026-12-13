@@ -1,0 +1,200 @@
+/* ---------- views: kharch ---------- */
+function txRange() {
+  const t = todayISO();
+  switch (UI.f.range) {
+    case 'today':
+      return [t, t];
+    case 'week':
+      return [addDays(t, -6), t];
+    case 'month':
+      return [UI.rym + '-01', UI.rym + '-31'];
+    default:
+      return ['', '9'];
+  }
+}
+function txRows() {
+  const [from, to] = txRange();
+  const q = (UI.f.q || '').trim().toLowerCase();
+  const out = [];
+  for (const r of S.rec.values()) {
+    if (r.x || !TYPES[r.t]) continue;
+    if (UI.site && r.s !== UI.site) continue;
+    if (r.d < from || r.d > to) continue;
+    if (UI.f.type && r.t !== UI.f.type) continue;
+    if (UI.f.unv && !needsCheck(r)) continue;
+    if (q) {
+      const hay = [r.n, nameOf(r.pt), nameOf(r.l), catLabel(r.c), TYPES[r.t].l, String(r.a), nameOf(r.p), matLabel(r), r.veh, r.ch, r.roy].join(' ').toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    out.push(r);
+  }
+  out.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.u - a.u));
+  return out;
+}
+function txLine(r, chMap) {
+  const T = TYPES[r.t];
+  const mem = isMember();
+  const inPool = mem && r.t === 'xfer' && r.p2 === myPool();
+  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? MEMBER_TL[r.t] : T.l;
+  const amt =
+    r.t === 'xfer'
+      ? money(r.a)
+      : r.t === 'bill'
+        ? r.a
+          ? money(r.a)
+          : 'રકમ બાકી'
+        : r.t === 'cnt'
+          ? 'ગણી ' + money(r.a)
+          : money(r.a * T.sign, true);
+  const who = r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
+  const bits = [];
+  const mat = r.t === 'bill' && isMatRec(r);
+  if (mat) bits.push(...matBits(r));
+  if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
+  if (r.rel) bits.push('Retention / SD પાછું');
+  if (r.n) bits.push(esc(r.n));
+  if (r.q && !mat) bits.push('<b>' + num(r.q) + ' ' + esc(r.qu || '') + '</b>');
+  if (who) bits.push(esc(who));
+  if (isOwner() && r.by && r.by !== myUid() && userName(r.by)) bits.push('✍ ' + esc(userName(r.by)));
+  if (!UI.site && r.s) bits.push(esc(siteOf(r.s) ? siteOf(r.s).code || siteOf(r.s).n : ''));
+  const marks = [];
+  if (r.vf) marks.push('<span class="tag inc">✔ ચકાસ્યું</span>');
+  else if (isOwner() && needsCheck(r)) marks.push('<span class="tag upad">ચકાસો</span>');
+  if (mem && memberBlock(r) === 'not_yours') marks.push('<span class="tag neu">Owner</span>');
+  if (r.t === 'xfer' && (inPool || (isOwner() && r.ak))) marks.push(r.ak ? '<span class="tag inc">મળ્યા ✔</span>' : '<span class="tag upad">⏳ સ્વીકાર બાકી</span>');
+  if (mem && isLockedDay(r.s, r.d)) marks.push('<span class="tag neu">🔒</span>');
+  const flags = mat ? matFlags(r, chMap) : [];
+  const pm =
+    r.t === 'xfer'
+      ? esc(nameOf(r.p) || 'Owner') + ' · ' + (MODE_L[r.m] || 'Cash') + ' → ' + esc(nameOf(r.p2) || 'Owner') + ' · ' + (MODE_L[r.m2] || 'Cash')
+      : T.cash
+        ? '<span class="tag ' +
+          (r.m || 'cash') +
+          '">' +
+          (nameOf(r.p) ? esc(nameOf(r.p)) + ' · ' : isMember() ? '' : '? · ') +
+          (MODES.find((m) => m[0] === r.m) || ['', 'Cash'])[1] +
+          '</span>'
+        : isMember()
+          ? ''
+          : '<span class="tag neu">' + (r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
+  const rj =
+    (r.rj ? '<div class="t2 exp" style="font-weight:700">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[r.rj] || r.rj) + '</div>' : '') +
+    (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '');
+  return (
+    '<button class="it" data-act="tx-edit" data-id="' +
+    r.id +
+    '"><div class="main"><div class="t1"><span class="tag ' +
+    T.cls +
+    '">' +
+    esc(mat && r.it ? matLabel(r) : r.c && T.cat ? catLabel(r.c) : tl) +
+    '</span>' +
+    ((mat && r.it) || (r.c && T.cat) ? '<span class="small mut">' + tl + '</span>' : '') +
+    marks.join('') +
+    '</div><div class="t2">' +
+    bits.join(' · ') +
+    '</div><div class="t2">' +
+    pm +
+    '</div>' +
+    rj +
+    '</div><div class="amt num ' +
+    (r.t === 'bill' ? 'mut' : T.sign < 0 ? T.cls : T.sign > 0 ? T.cls : 'neu') +
+    '">' +
+    amt +
+    '</div></button>'
+  );
+}
+function viewKharch() {
+  if (!sites().length) return needSite();
+  const rows = txRows();
+  const mem = isMember();
+  let inc = 0,
+    out = 0;
+  for (const r of rows) {
+    const T = TYPES[r.t];
+    if (mem && memberBlock(r) === 'not_yours') continue; // "my entries" figures count his own entries only
+    if (T.sign > 0 && r.t !== 'open') inc += r.a;
+    else if (T.sign < 0) out += r.a;
+  }
+  let unv = 0;
+  if (!mem) for (const r of S.rec.values()) if (needsCheck(r) && (!UI.site || r.s === UI.site)) unv++;
+  if (!unv) UI.f.unv = false;
+  const chMap = challanCounts();
+  const rc = UI.f.range;
+  const chips = [
+    ['today', 'આજે'],
+    ['week', '7 દિવસ'],
+    ['month', fmtYM(UI.rym)],
+    ['all', 'બધું'],
+  ]
+    .map((c) => '<button class="chip' + (rc === c[0] ? ' on' : '') + '" data-act="range" data-r="' + c[0] + '">' + c[1] + '</button>')
+    .join('') + (unv ? '<button class="chip' + (UI.f.unv ? ' on' : ' warnchip') + '" data-act="unv">ચકાસવાની ' + unv + '</button>' : '');
+  const typeSel =
+    '<select class="inp" id="ftype" data-act="ftype" style="min-height:44px;max-width:170px"><option value="">બધા પ્રકાર</option>' +
+    (isMember() ? memberTypes() : Object.keys(TYPES))
+      .map((k) => '<option value="' + k + '"' + (UI.f.type === k ? ' selected' : '') + '>' + TYPES[k].l + '</option>')
+      .join('') +
+    '</select>';
+  const dayTot = new Map();
+  for (const x of rows) {
+    const T = TYPES[x.t];
+    const t = dayTot.get(x.d) || { i: 0, o: 0, c: 0 };
+    if (!(mem && memberBlock(x) === 'not_yours')) {
+      if (T.sign > 0) t.i += x.a;
+      else if (T.sign < 0) t.o += x.a;
+    }
+    if (!mem && needsCheck(x)) t.c++;
+    dayTot.set(x.d, t);
+  }
+  let list = '',
+    lastD = '';
+  const shown = rows.slice(0, 400);
+  shown.forEach((r, idx) => {
+    if (r.d !== lastD) {
+      lastD = r.d;
+      const t = dayTot.get(r.d);
+      list +=
+        '<div class="dayhdr"><span>' +
+        fmtD(r.d, { day: true, year: UI.f.range === 'all' }) +
+        '</span><span class="sp"></span>' +
+        (t.i ? '<span class="inc num">+' + money(t.i) + '</span>' : '') +
+        (t.o ? '<span class="exp num">−' + money(t.o) + '</span>' : '') +
+        (t.c ? '<button class="chip sm" data-act="day-verify" data-d="' + r.d + '">✔ ' + t.c + ' ચકાસ્યા</button>' : '') +
+        '</div><div class="list">';
+    }
+    list += txLine(r, chMap);
+    const nx = shown[idx + 1];
+    if (!nx || nx.d !== r.d) list += '</div>';
+  });
+  return (
+    (mem ? myPoolCard() : '') +
+    '<div class="chips">' +
+    chips +
+    (rc === 'month' ? '<button class="chip" data-act="rym" data-n="-1">‹</button><button class="chip" data-act="rym" data-n="1">›</button>' : '') +
+    '</div>' +
+    '<div class="srch"><input class="inp" id="q" type="search" placeholder="શોધો: note, પાર્ટી, રકમ…" value="' +
+    esc(UI.f.q) +
+    '" data-act="q">' +
+    typeSel +
+    '</div>' +
+    (mem
+      ? '<div class="kpis"><div class="kpi"><div class="l">મારી entry નો ખર્ચ</div><div class="v num exp">' +
+        money(out) +
+        '</div></div><div class="kpi"><div class="l">માલ ની entry</div><div class="v num">' +
+        rows.filter((r) => r.t === 'bill').length +
+        '</div></div></div>'
+      : '<div class="kpis"><div class="kpi"><div class="l">આવક</div><div class="v num inc">' +
+        money(inc) +
+        '</div></div><div class="kpi"><div class="l">ખર્ચ / ચૂકવણી</div><div class="v num exp">' +
+        money(out) +
+        '</div></div><div class="kpi"><div class="l">Net</div><div class="v num ' +
+        (inc - out >= 0 ? 'inc' : 'exp') +
+        '">' +
+        money(inc - out, true) +
+        '</div></div></div>') +
+    (rows.length
+      ? list + (rows.length > 400 ? '<div class="note">પહેલી 400 entries બતાવી છે — filter કરો.</div>' : '')
+      : '<div class="card"><div class="empty"><b>અહીં કોઈ entry નથી</b><div>' +
+        (isMember() ? '+ બટનથી ખર્ચ કે આવેલો માલ નોંધો.' : '+ બટનથી ખર્ચ, આવક, ઉપાડ કે ઉછીના નોંધો. 10 સેકન્ડમાં entry.') +
+        '</div><button class="btn pri" data-act="tx-new">+ નવી entry</button></div></div>')
+  );
+}
