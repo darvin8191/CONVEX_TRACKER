@@ -26,6 +26,7 @@ ok('setup prints an owner key', !!OWNER && env.alerts.length === 0);
 env.logs.length = 0;
 run('setup()');
 ok('setup is idempotent (no second key)', env.logs.length === 1 && !/sh_[0-9a-f]{40}/.test(env.logs[0]));
+ok('setup puts the Sheet on India time and locale', env.ss.tz === 'Asia/Kolkata' && env.ss.locale === 'en_IN', { tz: env.ss.tz, locale: env.ss.locale });
 ok('log tabs are hidden, readable tabs exist', env.sheet('_tx').hidden && !!env.sheet('Transactions') && !!env.sheet('Attendance'));
 ok('tabs are trimmed to the columns they use', env.sheet('_tx').maxCols === 3 && env.sheet('Transactions').maxCols === 18 && env.sheet('Material').maxCols === 26 && env.sheet('Attendance').maxCols === 8);
 
@@ -80,7 +81,8 @@ ok('member sees only his own payer pool', !!got('pool1') && !got('darvin'));
 ok('member gets categories but not the upad divisor', !!got('settings') && got('settings').div === undefined);
 ok('member sees site attendance, not other site', !!got('L1_' + today) && !got('L2_' + today));
 ok('member sees NO money entries of the owner', !got('o-exp1') && !got('o-inc1') && !got('o-lin1') && !got('o-bill1'));
-ok('nothing leaks in the whole payload', !JSON.stringify(r.recs).match(/Narsinh|Khoraj|Kalu|500000|2000000|1676128|650/));
+// amounts are matched only as whole JSON numbers, so a timestamp or random id that happens to contain "650" is not a leak
+ok('nothing leaks in the whole payload', !/Narsinh|Khoraj|Kalu|[:,[](?:500000|2000000|1676128|650)[,\]}]/.test(JSON.stringify(r.recs)));
 const memberCp = r.cp;
 ok('a member gets his place in the logs as a sealed token, never as row numbers', typeof memberCp === 'string' && /^c1\.[0-9a-f]{16}\.[0-9a-f]{64}\.[0-9a-f]{24}$/.test(memberCp));
 ok('the same place is sealed differently every time', call({ k: MK, op: 'sync', epoch: EPOCH, since: memberCp }).cp !== call({ k: MK, op: 'sync', epoch: EPOCH, since: memberCp }).cp);

@@ -1251,6 +1251,13 @@ function setup_() {
       sh.protect().setWarningOnly(true);
     } catch (e) {}
   }
+  // A new Sheet takes the Google account's defaults (often UK / US). Times in the readable tabs must show in IST.
+  try {
+    if (ss.getSpreadsheetTimeZone() !== TZ) ss.setSpreadsheetTimeZone(TZ);
+  } catch (e) {}
+  try {
+    if (!/_IN$|^gu|^hi/.test(ss.getSpreadsheetLocale() || '')) ss.setSpreadsheetLocale('en_IN');
+  } catch (e) {}
   if (!P.getProperty('EPOCH')) P.setProperty('EPOCH', Utilities.getUuid().slice(0, 8));
   if (findOwner_()) return 'Setup પહેલેથી થયેલું છે — data ને કંઈ થયું નથી.\nOwner key ભૂલી ગયા હો તો "નવી owner key બનાવો" ચલાવો.';
   var key = newKey_(),

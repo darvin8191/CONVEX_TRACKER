@@ -76,7 +76,7 @@ ok('member sees the advance into his pool, amounts only', !!got('X1') && got('X1
 ok('member sees what the owner noted as paid from his cash (his site keeps its id)', !!got('O1') && got('O1').s === 'S1' && got('O1').a === 300);
 ok('…also at a site that is not his, without the site', !!got('O3') && got('O3').s === undefined && got('O3').n === 'at the other site');
 ok('cash he returned is visible', !!got('X8') && got('X8').p === 'pool1');
-ok('nothing of other pools', !got('O4') && !got('X9') && !JSON.stringify(r.recs).match(/99999|77777|Khoraj/));
+ok('nothing of other pools', !got('O4') && !got('X9') && !/Khoraj|[:,[](?:99999|77777)[,\]}]/.test(JSON.stringify(r.recs)));
 ok('old entries are not sent one by one', !got('X0') && !got('O2'));
 const pb = got('pb_' + UID);
 ok('…they arrive as one opening figure of his pool', !!pb && pb.t === 'pbal' && pb.p === 'pool1' && pb.pb.cash === 4000 && pb.pb.bank === 0 && pb.d === daysAgo(62), pb);

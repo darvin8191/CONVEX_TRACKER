@@ -130,7 +130,22 @@ function makeEnv() {
       return s;
     },
     getUrl: () => 'https://docs.google.com/spreadsheets/d/MOCK/edit',
-    getName: () => 'CONVEX_TRACKER Data'
+    getName: () => 'CONVEX_TRACKER Data',
+    // a new Sheet takes the account's defaults, which for an Indian user are often the UK / US ones
+    tz: 'Europe/London',
+    locale: 'en_GB',
+    getSpreadsheetTimeZone() {
+      return this.tz;
+    },
+    setSpreadsheetTimeZone(z) {
+      this.tz = z;
+    },
+    getSpreadsheetLocale() {
+      return this.locale;
+    },
+    setSpreadsheetLocale(l) {
+      this.locale = l;
+    }
   };
   const ctx = {
     console,
@@ -188,7 +203,7 @@ function makeEnv() {
   const call = (req) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(req) } }).getContent());
   const run = (src) => vm.runInContext(src, ctx);
   const sheet = (n) => sheets.find((s) => s.name === n);
-  return { ctx, call, run, sheet, sheets, props, logs, alerts, stats, cache };
+  return { ctx, call, run, sheet, sheets, props, logs, alerts, stats, cache, ss };
 }
 
 module.exports = { makeEnv, loadCode };
