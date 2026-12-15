@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="cb-icon-192.png">
+<link rel="apple-touch-icon" href="cb-icon-192.png">
 <link rel="preload" href="inter-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="inter-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="notosansgujarati.woff2" as="font" type="font/woff2" crossorigin>
@@ -430,12 +430,12 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.5.0';
+const APP_VER = '1.5.1';
 // the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
 // (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
 // the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
 const SHEET_VER = '1.5.0';
-const BUILD = 'convex-tracker-b32b03ef50'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const BUILD = 'convex-tracker-fe93ef4ce0'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>

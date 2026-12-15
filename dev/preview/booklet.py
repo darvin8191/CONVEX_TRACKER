@@ -76,7 +76,7 @@ h.append('<section class="pg cover"><div class="bar"></div><div class="t">CONVEX
          '<li>આખો દેખાવ logo ના રંગ પ્રમાણે: સફેદ, કાળો, teal; Inter અક્ષર</li>'
          '<li>ગણતરી એની એ જ — એક પણ આંકડો બદલાયો નથી (તપાસીને)</li></ul>'
          + ('<div class="ic"><figure><img src="file://' + OLD + '/icon-512.png"><figcaption>App icon — પહેલાં</figcaption></figure>'
-            '<figure><img class="nw" src="file://' + F + '/icon-512.png"><figcaption>હવે: brand kit નો X</figcaption></figure></div>' if OLD else '') +
+            '<figure><img class="nw" src="file://' + F + '/cb-icon-512.png"><figcaption>હવે: brand kit નો X</figcaption></figure></div>' if OLD else '') +
          '<div class="n">આ ચિત્રો TEST site ના છે. A4 ના નમૂના અલગ PDF માં.</div></section>')
 for title, shots in pages:
     h.append('<section class="pg"><h1>' + html.escape(title) + '</h1><div class="two">' + ''.join('<figure><img src="%s"><figcaption>%s</figcaption></figure>' % (img(p), html.escape(c)) for p, c in shots) + '</div></section>')
