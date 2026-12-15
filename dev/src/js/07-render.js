@@ -109,6 +109,8 @@ function renderBadge() {
   let rjN = 0;
   for (const r of S.rec.values()) if (r.rj) rjN++;
   if (rjN && (Sync.state === 'ok' || Sync.state === 'pending')) return set('off', 'alert', rjN + ' ગઈ નથી');
+  const lostN = (S.meta.lost || []).length; // changes of his the Sheet did not take (somebody else had changed / checked the entry): shown until he has looked
+  if (lostN && (Sync.state === 'ok' || Sync.state === 'pending')) return set('off', 'alert', lostN + ' ફેરફાર ગયો નથી');
   switch (Sync.state) {
     case 'local':
       return set('local', 'cloud', 'Cloud જોડો');

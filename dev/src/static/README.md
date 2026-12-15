@@ -192,7 +192,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 ## Update
 
 - **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે (upload પછી GitHub ને થોડી મિનિટ લાગે; ત્યાં સુધી જૂનું version ચાલે). Settings ના નીચે version અને build દેખાય છે.
-- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.3.0 ને Sheet script 1.2.2 જોઈએ: 1.3 માં દેખાવ, ઘડિયાળ અને A4 બદલાયાં, Sheet નો code નહીં.)
+- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.4.0 Sheet script 1.2.2 સાથે પણ ચાલે છે, પણ 1.4.0 નો script નાખો: એમાં 15 Dec 2026 ની તપાસના Sheet તરફના સુધારા છે.)
 - **Backend (Code.gs):** Apps Script માં નવો code paste → Save → **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. *"New deployment" ક્યારેય નહીં* — URL બદલાઈ જશે અને બધા devices માં ફરી નાખવો પડશે.
 
 ## Backup અને મુશ્કેલી વખતે
@@ -200,6 +200,10 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 - Sheet પોતે જ backup છે: **File → Version history**. મહિને એક વાર **File → Download → Excel** પણ લઈ લો.
 - App: ⋮ → Backup → JSON / Excel.
 - Sync અટકે (⚠) તો પણ entry ચાલુ રાખો — બધું phone માં સલામત રહે છે, net/cloud પાછું આવે એટલે જાય છે.
+- **App બંધ હોય તો પણ:** net વગર કરેલી entries, app બંધ કર્યા પછી net મળતાં Chrome પોતે Sheet માં મોકલી દે છે (Android અને laptop ના Chrome માં; Cloud screen માં "App બંધ હોય તો પણ…" લાઇન). Phone નું battery saver Chrome ને રોકે તો એ app ખોલો ત્યારે જાય છે — entry ખોવાતી નથી.
+- **Sheet ને જૂના version પર પાછી મૂકો (Version history → Restore)** કે છુપાવેલા tab ની line ભૂલથી કપાય: Sheet script 1.4.0 એ પકડે છે; દરેક owner device પોતાની બધી entries ફરી મોકલે છે અને supervisor ના phone બધું ફરી વાંચે છે. એક વાર દરેક device પર app ખોલી "✓ Sync" થવા દો.
+- **"N ફેરફાર ગયો નથી":** તમે (કે supervisor) કોઈ entry બદલી કે ✔ કરી ત્યારે phone એ બીજાનો નવો ફેરફાર હજી જોયો નહોતો — Sheet એ બીજાનો ફેરફાર રાખ્યો અને phone પર એ જ બતાવ્યો. Cloud screen માં યાદી છે; જોઈ લો, જરૂર હોય તો ફરી કરો, પછી "બરાબર, જોઈ લીધું".
+- **JSON backup import:** file પસંદ કરો એટલે પહેલાં કેટલા નવા / નવા version / જૂના records છે અને કઈ નવી sites છે તે બતાવે છે; "હા, import કરો" પછી જ ઉમેરાય છે.
 - Sheet ના `_m`, `_tx`, `_att` (છુપાવેલા) tabs અસલ data છે — edit / delete ન કરો. Transactions, Material, Attendance વગેરે tabs ફક્ત વાંચવા માટે છે; ત્યાંનો ફેરફાર app માં જતો નથી. (તાજા કરવા: Sheet menu **CONVEX_TRACKER → Readable tabs હમણાં update કરો**.)
 - Owner key કે owner link ખોટા હાથમાં જાય: Sheet → menu **CONVEX_TRACKER → નવી owner key બનાવો**, પછી તમારા devices માં નવી key નાખો.
 - Setup વખતે owner key Execution log માં દેખાય છે અને થોડા દિવસ તમારા Google account ના log માં રહે છે. Sheet ને ક્યારેય કોઈ સાથે *edit* access થી share કરવાના હો તો પહેલા menu થી નવી owner key બનાવી લો (menu થી બનેલી key ક્યાંય log થતી નથી).
@@ -209,7 +213,9 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 
 ## જાણીતી મર્યાદાઓ
 
-- તમારા પોતાના બે device (phone + laptop) પર એક જ entry એકસાથે બદલો તો પાછળથી કરેલો ફેરફાર રહે છે.
+- તમારા પોતાના બે device (phone + laptop) પર એક જ entry એકસાથે બદલો તો પાછળથી કરેલો ફેરફાર રહે છે. Supervisor એ બદલેલી entry તમારા phone એ હજી ન જોઈ હોય અને તમે એ જ entry બદલો / ✔ કરો, તો supervisor નો ફેરફાર રહે છે અને phone "ફેરફાર ગયો નથી" કહે છે (Sheet script 1.4.0 થી).
+- ભૂલથી બે વાર tap: 0.7 સેકન્ડની અંદર એ જ Save / Delete ફરી દબાય તો બીજો tap ગણાતો નથી (ચેતવણી વાંચીને ફરી Save દબાવો); નવું form ખૂલે એ જ જગ્યાએ તરત પડેલો બીજો tap પણ ગણાતો નથી. Form માં કંઈ લખ્યું હોય તો બહાર tap કે Esc થી બંધ થતું નથી — ✕ દબાવો.
+- રકમમાં comma ફક્ત આંકડાના ગ્રુપ માટે (1,25,000); પૈસા માટે point (1250.50). "1250,50" જેવું લખો તો app ના પાડે છે.
 - Phone નું storage બગડે / ભરાઈ જાય તો app ઉપર "⚠ save થતું નથી" બતાવે છે — એ વખતે net ચાલુ રાખો અને app બંધ ન કરો, જેથી entries cloud માં જતી રહે.
 - App એક phone માં બે જગ્યાએ (Chrome tab + home-screen app) ખુલ્લું હોય તો છેલ્લે ખોલેલું ચાલે છે; જૂનામાં "અહીં વાપરો" બટન આવે છે.
 - એક મજૂરની એક દિવસની હાજરી એક જ site પર ગણાય છે.
@@ -241,6 +247,12 @@ node dev/test/e2e-v12.js       # v1.2 screens: tabs, gangs, OT, the one "+", mea
 node dev/test/e2e-fixes.js     # fixes found on the live dummy site
 node dev/test/e2e-sw.js        # the offline copy never installs half-updated (new sw.js before the new page)
 node dev/test/e2e-v13.js       # v1.3: logo and real-time clock on every screen, last-sync time, A4 view / print / PDF, measured margins
+node dev/test/v14.test.js      # v1.4 backend: an owner's change on a copy that had not seen a supervisor's correction, a Sheet put
+                               # back to an older version (new EPOCH), the Material tab of a receipt that became something else
+node dev/test/e2e-review.js    # v1.4: the fixes of the whole-project review of 15 Dec 2026, through the screens and two phones
+node dev/test/e2e-join.js      # v1.4: a link never moves a joined device to another Sheet; a link that would upload says so first
+node dev/test/e2e-bg.js        # v1.4: unsent entries go with the app closed (Background Sync in the service worker); exactly once
+HEADED=1 xvfb-run -a node dev/test/e2e-bg.js   # the same in a windowed Chrome, which also fires the sync by itself
 python3 dev/test/life/gen.py && node dev/test/life/run.js && python3 dev/test/life/compare.py
                                # a whole TEST site, tender to the last deposit back, on two phones: every figure vs an independent notebook
 node dev/test/visual/a4-check.js   # every A4 paper of that TEST site against the app's screens and account functions (run test/life first)

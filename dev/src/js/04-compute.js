@@ -126,10 +126,11 @@ function gangStats(gid, opts) {
     basis: gangBasisOn(g, todayISO()),
   };
 }
-function upadLimit(labId) {
+/** `back` = the amount of the advance that is being edited: it is in the paid total already and must not count twice. */
+function upadLimit(labId, back) {
   const st = gangOf(labId) ? gangStats(labId) : labStats(labId);
   const div = Number(settings().div) || 2.5;
-  return { limit: Math.max(0, Math.floor(st.baki / div)), baki: st.baki };
+  return { limit: Math.max(0, Math.floor((st.baki + (Number(back) || 0)) / div)), baki: st.baki };
 }
 function poolBalances() {
   const m = new Map();

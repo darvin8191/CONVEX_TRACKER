@@ -1,5 +1,37 @@
 /* ---------- cloud (own Google Sheet), users, invite links ---------- */
 const PERM_L = PERMS;
+/** Changes made on this device that the Sheet did not take, because somebody else had changed, checked or closed the
+ *  entry meanwhile. The entry now shows the stored version; this list stays until the user has looked at it. */
+const LOST_WHY = { changed: 'બીજાએ આ entry બદલી હતી', verified: 'owner એ ચકાસી લીધી હતી', locked: 'એ દિવસનો હિસાબ owner એ બંધ કર્યો હતો' };
+function lostCard() {
+  const list = S.meta.lost || [];
+  if (!list.length) return '';
+  return (
+    '<div class="card" id="lostcard"><div class="exp" style="font-weight:700">⚠ તમારા ' +
+    list.length +
+    ' ફેરફાર Sheet માં ગયા નથી</div><div class="small mut">નીચેની entries માં અત્યારે Sheet ની વિગત દેખાય છે. તમારો ફેરફાર હજી જોઈતો હોય તો entry ખોલીને ફરી કરો.</div>' +
+    list
+      .slice(-10)
+      .reverse()
+      .map((o) => {
+        const r = S.rec.get(o.id);
+        const what = r ? [r.d ? fmtD(r.d) : '', r.t === 'att' ? 'હાજરી' + (r.l ? ' · ' + esc(nameOf(r.l)) : '') : (TYPES[r.t] || {}).l || r.t, r.a ? money(r.a) : ''].filter(Boolean).join(' · ') : 'entry';
+        return '<div class="small" style="margin-top:6px">' + what + ' — ' + (LOST_WHY[o.why] || o.why) + '</div>';
+      })
+      .join('') +
+    '<div class="chipwrap" style="margin-top:8px"><button class="btn sm" data-act="lost-ok">બરાબર, જોઈ લીધું</button></div></div>'
+  );
+}
+/** One line of the Cloud sheet: unsent entries also go with the app closed (where the browser can do that), and when that last happened. */
+function bgLine() {
+  if (!Sync.bgOn()) return '<div class="small mut" id="bgline" style="margin-top:6px">આ browser માં app બંધ હોય ત્યારે sync થતું નથી — બાકી entries app ખોલો ત્યારે જશે.</div>';
+  const l = S.meta.bgl;
+  return (
+    '<div class="small mut" id="bgline" style="margin-top:6px">App બંધ હોય તો પણ બાકી entries net મળતાં આપમેળે Sheet માં જાય છે' +
+    (l && l.t ? ' · છેલ્લે એ રીતે ' + (Number(l.n) || 0) + ' entry, ' + esc(fmtWhen(l.t)) : '') +
+    '.</div>'
+  );
+}
 function fmtAgo(ms) {
   if (!ms) return 'ક્યારેય નહીં';
   const m = Math.round((Date.now() - ms) / 60000);
@@ -38,7 +70,10 @@ function sheetCloud() {
       (Sync.lastOk ? fmtAgo(Sync.lastOk) : 'net ચાલુ હોય ત્યારે આપમેળે થશે') +
       '</div></div></div><div class="small mut" style="margin-top:8px">' +
       [Sync.err ? esc(Sync.err) : '', S.meta.bv ? 'Sheet script v' + esc(S.meta.bv) : ''].filter(Boolean).join(' · ') +
-      '</div></div>' +
+      '</div>' +
+      bgLine() +
+      '</div>' +
+      lostCard() +
       (S.meta.bv && !verGE(S.meta.bv, SHEET_VER)
         ? '<div class="warn">⚠ Sheet નો code (v' +
           esc(S.meta.bv) +
@@ -63,13 +98,27 @@ function sheetCloud() {
     '',
   );
 }
-async function cloudConnect(url, key, btn) {
+/** This device already works with a Sheet, and `url` is another one. */
+function otherSheet(url) {
+  const cur = Sync.cfg();
+  return !!cur && cur.url !== String(url || '').trim();
+}
+const OTHER_SHEET_MSG = 'આ device પહેલેથી એક Google Sheet સાથે જોડાયેલું છે. બીજી Sheet સાથે જોડવું હોય તો પહેલાં Cloud માં "આ device ને છૂટું કરો" કરો.';
+async function cloudConnect(url, key, btn, viaLink) {
   const ov = topSheet();
   const err = ov && $('#c-err', ov);
   try {
+    // A device that works with one Sheet is never moved to another in one step: its entries would be sent to wherever
+    // the new address points. It has to be disconnected first, by hand. (Checked before anything is sent anywhere.)
+    if (otherSheet(url)) {
+      if (err) err.textContent = OTHER_SHEET_MSG;
+      else toast(OTHER_SHEET_MSG);
+      return;
+    }
     if (btn) btn.disabled = true;
     if (err) err.textContent = 'તપાસું છું… (પહેલી વાર 10 સેકન્ડ લાગી શકે)';
     const h = await Sync.hello(url, key);
+    if (otherSheet(h.url)) throw new Error(OTHER_SHEET_MSG);
     const same = !!(S.meta.me && S.meta.cfg && S.meta.me.uid === h.j.me.uid && S.meta.cfg.url === h.url);
     if ((h.j.me.role === 'member' || isMember()) && S.rec.size && !same && !(btn && btn.dataset.sure)) {
       if (btn) {
@@ -88,6 +137,17 @@ async function cloudConnect(url, key, btn) {
           '" તરીકે જોડાવાથી તે આ device માંથી ભૂંસાઈ જશે.';
       return;
     }
+    if (viaLink && h.j.me.role !== 'member' && !isMember() && !Sync.cfg() && S.rec.size && !(btn && btn.dataset.sure)) {
+      // a link that joins this device as the owner of a Sheet: everything this device holds would be sent up to it. A
+      // link can come from anybody, so that is said in words and needs a second tap.
+      if (btn) {
+        btn.dataset.sure = '1';
+        btn.disabled = false;
+        btn.textContent = 'હા, આ મારી પોતાની Sheet ની link છે — જોડો';
+      }
+      if (err) err.textContent = 'આ device માં ' + S.rec.size + ' records છે. જોડશો તો એ બધા આ link ની Google Sheet માં upload થશે. Link તમે પોતે તમારી Sheet ના Cloud screen માંથી બનાવી હોય તો જ આગળ વધો.';
+      return;
+    }
     closeAllSheets();
     toast('જોડાઈ ગયું: ' + h.j.me.name + ' — sync ચાલુ…');
     await Sync.attach(h);
@@ -100,9 +160,21 @@ async function cloudConnect(url, key, btn) {
   }
 }
 function sheetJoin(inv) {
+  if (otherSheet(inv.url)) {
+    // this device works with a Sheet already and the link is for another one: a link never changes the Sheet
+    openSheet(
+      'આ link બીજી Sheet ની છે',
+      '<div class="warn">આ device પહેલેથી ' +
+        (isMember() ? 'supervisor' : 'owner') +
+        ' તરીકે એક Google Sheet સાથે જોડાયેલું છે, અને આ link બીજી Sheet સાથે જોડવાની છે. Link થી Sheet બદલાતી નથી — <b>કંઈ બદલાયું નથી, કંઈ મોકલાયું નથી.</b></div>' +
+        '<div class="note">આ link તમારી પોતાની કે તમારા owner ની ન હોય તો તેને અવગણો. ખરેખર બીજી Sheet સાથે જોડાવું હોય તો પહેલાં ⋮ → Cloud → "આ device ને છૂટું કરો" કરો, પછી link ફરી ખોલો.</div>',
+      '<button class="btn grow" data-act="sheet-close">બરાબર</button>',
+    );
+    return;
+  }
   openSheet(
     'Cloud સાથે જોડાવું?',
-    '<div class="note">તમને મોકલેલી link માં આ app ને owner ની Google Sheet સાથે જોડવાની key છે. જોડ્યા પછી તમારી entries આપમેળે owner સુધી પહોંચશે.</div><div class="err" id="c-err"></div>',
+    '<div class="note">તમને મોકલેલી link માં આ app ને owner ની Google Sheet સાથે જોડવાની key છે. જોડ્યા પછી તમારી entries આપમેળે owner સુધી પહોંચશે. Link owner એ પોતે મોકલી હોય તો જ જોડો.</div><div class="err" id="c-err"></div>',
     '<button class="btn pri grow" data-act="join-yes">જોડો</button>',
     {
       onMount(ov) {
@@ -217,7 +289,12 @@ async function saveUser(uid, btn) {
     btn.disabled = true;
     err.textContent = 'Save થાય છે…';
     if (user.payer === '__new__') {
-      const p = putLocal({ id: newId(), t: 'payer', n: name, o: payers().length + 1 }, { silent: true });
+      // the pool made by an earlier try of this same form (the net failed after it) is used again: a second try used
+      // to leave one more pool with his name on every site
+      let p = ov.newPayer ? S.rec.get(ov.newPayer) : null;
+      if (!p || p.t !== 'payer' || p.x) p = putLocal({ id: newId(), t: 'payer', n: name, o: payers().length + 1 }, { silent: true });
+      else if (p.n !== name) p = putLocal(Object.assign({}, p, { n: name }), { silent: true });
+      ov.newPayer = p.id;
       user.payer = p.id;
       await Sync.run(); // the new pool must reach the Sheet before the user's first entry points to it
     } else {
@@ -300,7 +377,7 @@ async function cloudAct(act, el, ov) {
       await cloudConnect($('#c-url', ov).value, $('#c-key', ov).value, el);
       return true;
     case 'join-yes':
-      await cloudConnect(ov.inv.url, ov.inv.key, el);
+      await cloudConnect(ov.inv.url, ov.inv.key, el, true);
       return true;
     case 'cloud-off':
       if (!el.dataset.sure) {
@@ -311,6 +388,13 @@ async function cloudAct(act, el, ov) {
       closeAllSheets();
       await Sync.detach();
       toast('આ device cloud થી છૂટું થયું');
+      return true;
+    case 'lost-ok':
+      S.meta.lost = [];
+      persistMeta();
+      renderBadge();
+      closeAllSheets();
+      sheetCloud();
       return true;
     case 'syncnow': {
       closeAllSheets();

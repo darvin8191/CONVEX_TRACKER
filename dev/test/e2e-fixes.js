@@ -139,6 +139,7 @@ const ok = (name, cond, extra) => {
   const pErr = await a.textContent('#p-err');
   const nP1 = await a.evaluate(() => parties().length);
   ok('party: a second "TEST Steel Traders" is stopped once with a warning', /પહેલેથી છે/.test(pErr) && nP1 === 3, { pErr, nP1 });
+  await a.waitForTimeout(800); // a person reads the warning first (since 1.4 a repeat tap within 0.7 s is taken for a double tap)
   await a.click('[data-act="party-save"]');
   const nP2 = await a.evaluate(() => parties().length);
   ok('party: the second tap saves it anyway', nP2 === 4, nP2);

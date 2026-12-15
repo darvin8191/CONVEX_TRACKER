@@ -201,7 +201,7 @@ function renderTxBody(ov) {
     (bill ? '' : ' autofocus') +
     '>' +
     (D.a && isNaN(amtN)
-      ? '<div class="err">રકમ ખોટી છે</div>'
+      ? '<div class="err">રકમ ખોટી છે' + esc(commaHint(D.a)) + '</div>'
       : D.a && String(amtN) !== String(D.a).trim() && !isNaN(amtN)
         ? '<div class="small mut num">= ' + money(amtN) + '</div>'
         : '') +
@@ -278,13 +278,16 @@ function renderTxBody(ov) {
       '</div></div>'
     : '';
   sec.party = '';
-  if (T.party) {
+  // a cash purchase from a supplier ("+ રોકડ ખરીદી" on his page) is an expense that names him: the box is shown for an
+  // expense that has a party, so he can be seen, changed or taken off — and is kept on Save
+  const cashBuy = D.t === 'exp' && !!D.pt;
+  if (T.party || cashBuy) {
     const kinds = D.t === 'inc' || T.dk ? (T.dk ? ['client'] : null) : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
-    const popt = T.party === 'opt' || (isMember() && D.t !== 'pay');
+    const popt = T.party === 'opt' || cashBuy || (isMember() && D.t !== 'pay');
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
-      (bill ? 'પાર્ટી (supplier)' : 'પાર્ટી') +
+      (bill ? 'પાર્ટી (supplier)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
       (popt ? ' (optional)' : '') +
       '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
@@ -419,12 +422,27 @@ function saveTx(editId, more) {
     if (!(mr >= 0)) return void (err.textContent = 'ભાવ લખો');
     D.a = String(Math.round(mq * mr * 100) / 100);
   }
+  if (bill && String(D.q == null ? '' : D.q).trim() !== '' && !(evalAmt(D.q) >= 0)) return void (err.textContent = 'જથ્થો ખોટો છે — ફક્ત આંકડા લખો' + commaHint(D.q));
   const q = bill ? evalAmt(D.q) || 0 : 0;
+  if (D.t === 'inc') {
+    const raErr = raCheck(D); // a Gross or a deduction that cannot be read is said, never skipped
+    if (raErr) return void (err.textContent = raErr);
+  }
   if (D.t === 'inc' && raNet(D) && String(D.a).trim() === '') D.a = String(raNet(D).net); // gross − deductions = what came in
-  const a = (bill || cnt) && String(D.a).trim() === '' ? 0 : evalAmt(D.a);
+  const a = bill && String(D.a).trim() === '' ? 0 : evalAmt(D.a); // a cash count needs a figure, 0 too: an empty box is not a count
   if (!(a >= 0) || (!bill && !cnt && !(a > 0))) {
-    err.textContent = cnt ? 'ગણેલી રકમ લખો (0 પણ ચાલે)' : 'રકમ લખો (0 થી વધારે)';
+    err.textContent = (cnt ? 'ગણેલી રકમ લખો (0 પણ ચાલે)' : 'રકમ લખો (0 થી વધારે)') + commaHint(D.a);
     return;
+  }
+  if (D.t === 'inc' && raNet(D)) {
+    // the amount received and gross − deductions do not agree (an RA bill changed later keeps the amount typed before):
+    // the bank credit may well be right, so it is asked once and then saved as it stands
+    const net = raNet(D).net,
+      key = a + '|' + net;
+    if (Math.abs(a - net) >= 1 && D.raAsk !== key) {
+      D.raAsk = key;
+      return void (err.textContent = 'મળેલી રકમ ' + money(a) + ' અને Gross − કપાત ' + money(net) + ' સરખા નથી — બરાબર હોય તો ફરી Save દબાવો.');
+    }
   }
   if (mem && me().days && D.d < addDays(todayISO(), -me().days)) {
     err.textContent = me().days + ' દિવસથી જૂની તારીખની entry owner જ કરી શકે';
@@ -433,6 +451,13 @@ function saveTx(editId, more) {
   if (!D.d) {
     err.textContent = 'તારીખ લખો';
     return;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(D.d) || D.d < '1900' || parseISO(D.d).getFullYear() !== Number(D.d.slice(0, 4)))
+    return void (err.textContent = 'તારીખ ખોટી છે — વર્ષ 4 આંકડામાં લખો (દા.ત. ' + todayISO().slice(0, 4) + ')'); // a year typed "26" comes as 0026
+  // a year typed short ("26"), or a day after tomorrow: such an entry is in no month anybody opens, yet it moves the cash
+  if ((D.d < '2015-01-01' || D.d > addDays(todayISO(), 1)) && D.dAsk !== D.d) {
+    D.dAsk = D.d;
+    return void (err.textContent = 'તારીખ ' + fmtD(D.d, { year: true }) + (D.d < '2015-01-01' ? ' બહુ જૂની' : ' આવતી કાલ પછીની') + ' છે — બરાબર હોય તો ફરી Save દબાવો.');
   }
   if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
   if (T.lab && !D.l && !D.g) {
@@ -452,7 +477,8 @@ function saveTx(editId, more) {
     return;
   }
   if (D.t === 'upad' && !D.confirm && (!mem || can('upad'))) {
-    const lim = upadLimit(D.g || D.l);
+    const mine = prev && prev.t === 'upad' && !prev.x && (prev.g || prev.l) === (D.g || D.l) ? Number(prev.a) || 0 : 0;
+    const lim = upadLimit(D.g || D.l, mine);
     if (a > lim.limit) {
       D.confirm = true;
       renderTxBody(ov);
@@ -471,7 +497,7 @@ function saveTx(editId, more) {
   r.p = T.cash || cnt ? D.p : '';
   r.m = T.cash ? D.m : cnt ? 'cash' : '';
   r.c = T.cat ? D.c : T.dk ? D.c || 'emd' : '';
-  r.pt = T.party ? D.pt : '';
+  r.pt = T.party || D.t === 'exp' ? D.pt || '' : ''; // an expense keeps the supplier it was bought from (cash purchase)
   r.l = T.lab && !D.g ? D.l : '';
   if (T.lab && D.g) r.g = D.g;
   else delete r.g;
@@ -503,6 +529,8 @@ function saveTx(editId, more) {
   const saved = Object.assign({}, r);
   closeSheet();
   render();
+  const below = topSheet(); // a list the form was opened from (a gang's ઉપાડ યાદી) shows the change at once
+  if (below && below.refresh) below.refresh();
   const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || 'માલ') + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
   toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? MEMBER_TL[D.t] : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))), () => {
     if (prev) putLocal(prev);

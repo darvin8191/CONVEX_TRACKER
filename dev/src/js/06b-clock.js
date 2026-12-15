@@ -65,6 +65,7 @@ const Clock = {
   t: 0,
   date: '',
   minute: -1,
+  day: '', // the calendar day the screens stand on (see rollDay)
   tick() {
     clearTimeout(this.t);
     const dEl = document.getElementById('ck-d'),
@@ -78,11 +79,33 @@ const Clock = {
       this.fitInk();
     }
     tEl.textContent = fmtClock(now, true);
+    this.rollDay();
     if (now.getMinutes() !== this.minute) {
       this.minute = now.getMinutes();
       if (S.loaded) renderBadge(); // "છેલ્લે 10:36 PM" turns into "13 Dec, 10:36 PM" when the day changes
     }
     if (!document.hidden) this.t = setTimeout(() => this.tick(), 1000 - (Date.now() % 1000) + 4);
+  },
+  /**
+   * The app stayed open and the calendar day changed (a phone that kept it in memory overnight, a laptop window left
+   * open). The hajri tab writes on the day in UI.date, which is set when the app starts: without this the first taps of
+   * the next morning went onto yesterday, over yesterday's hajri. The hajri day goes to today; the month of the grid
+   * and of the report follow if they stood on the month that was current. While a form is open nothing moves (it was
+   * opened for a day and says so): it is done as soon as the form is closed.
+   */
+  rollDay() {
+    const t = todayISO();
+    if (t === this.day) return;
+    if (!this.day) return void (this.day = t);
+    if (!S.loaded || S.failed || UI.sheets.length) return; // tried again with the next tick
+    const prev = this.day;
+    this.day = t;
+    const jumped = UI.date !== prev && UI.date !== t; // it stood on another day, picked by hand
+    UI.date = t;
+    if (UI.ym === prev.slice(0, 7)) UI.ym = t.slice(0, 7);
+    if (UI.rym === prev.slice(0, 7)) UI.rym = t.slice(0, 7);
+    render();
+    if (jumped) toast('નવો દિવસ — હાજરી આજની તારીખ પર: ' + fmtD(t, { day: true }));
   },
   /** The last letter's ink (the year's last figure, the M of AM / PM) stands on the right gutter, not its advance box:
    *  the white a font keeps beside each letter is measured and taken back. */

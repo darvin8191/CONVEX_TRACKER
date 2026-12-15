@@ -19,8 +19,47 @@ function openSheet(title, body, foot, opts) {
     '</div>' +
     (foot ? '<div class="sh-f">' + foot + '</div>' : '') +
     '</div>';
+  // The second tap of a double tap lands in the form the first one opened: on a chip, the date, an account. A tap at the
+  // same spot within 0.45 s of opening is not acted on (it used to change the type, item or account without a word).
+  // (Anything typed in between makes the next tap a deliberate one.)
+  const op = UI.tapAt && performance.now() - UI.tapAt.t < 1000 ? UI.tapAt : null;
+  ov.addEventListener('input', () => (ov.typed = true), true);
+  // A form's message line ("…-err", at the end of the form) is brought into view when something is written in it: on a
+  // phone it is below the fold, and a Save that only wrote a message there looked as if nothing had happened (a second
+  // tap then answered a question the user never saw).
+  if (window.MutationObserver)
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        if (el && el.matches('.err[id]') && el.textContent.trim()) {
+          try {
+            el.scrollIntoView({ block: 'nearest' });
+          } catch (e) {}
+          return;
+        }
+      }
+    }).observe(ov, { childList: true, characterData: true, subtree: true });
+  if (op) {
+    const t0 = performance.now();
+    let first = true; // only the first tap in the new form can be the second half of a double tap
+    ov.addEventListener(
+      'click',
+      (e) => {
+        if (!first) return;
+        first = false;
+        if (!ov.typed && performance.now() - t0 < 450 && Math.abs(e.clientX - op.x) < 32 && Math.abs(e.clientY - op.y) < 32) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
+  }
   ov.addEventListener('click', (e) => {
-    if (e.target === ov && !opts.noDismiss) closeSheet();
+    if (e.target !== ov || opts.noDismiss) return;
+    // something typed in it is not thrown away by a tap beside the form (✕ closes it)
+    if (ov.typed) return toast('ભરેલું form બંધ કરવું હોય તો ઉપર ✕ દબાવો');
+    closeSheet();
   });
   root.appendChild(ov);
   if (opts.a4) ov.a4 = opts.a4; // true = print the sheet as it stands; a function = the papers it offers

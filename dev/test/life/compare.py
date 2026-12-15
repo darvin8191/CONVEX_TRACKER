@@ -608,7 +608,7 @@ for p in A.get('probes', []):
     cmp('probe', p['act'] + ' ' + p['phase'] + ' supervisor card text', ('ફરક ' + fmt(want, True)) if want else '✔', ('ફરક ' + it['t2'].split('ફરક ')[1].split(' ')[0]) if 'ફરક' in it.get('t2', '') else ('✔' if '✔' in it.get('t2', '') else it.get('t2')))
 cmp('run', 'no page errors on any phone', [], A['errors'][:10])
 cmp('run', 'no entry refused by the Sheet', [], A['rejects'][:5])
-cmp('run', 'Sheet script version', '1.2.2', A.get('backendVersion'))
+cmp('run', 'Sheet script version', '1.4.0', A.get('backendVersion'))
 # =============== 5. what is not by month ===============
 FA = A.get('finalAll')
 if FA:
@@ -886,10 +886,10 @@ if SH:
                 bada.append((r['id'], 'deleted', x[12]))
             continue
         i = BF.att_i[r['id']]
-        tot3 = rnd_half_up(i['h'] * 1000) / 1000
+        tot6 = rnd_half_up(i['h'] * 1000000) / 1000000  # Sheet script 1.4.0 keeps hajri as exact as the app (6 decimals; 1.2.2 kept 3)
         want_e = '' if not i['counted'] else round(i['e'] / 100, 2)
-        if abs(float(x[8]) - float(tot3)) > 1e-9:
-            bada.append((r['id'], 'tot', float(tot3), x[8]))
+        if abs(float(x[8]) - float(tot6)) > 1e-9:
+            bada.append((r['id'], 'tot', float(tot6), x[8]))
         if (want_e == '' and x[9] != '') or (want_e != '' and (not isinstance(x[9], (int, float)) or abs(x[9] - want_e) > 0.004)):
             bada.append((r['id'], 'earn', want_e, x[9]))
         if want_e != '':

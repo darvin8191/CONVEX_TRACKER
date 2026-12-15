@@ -285,6 +285,26 @@ async function exportJson() {
   const txt = JSON.stringify({ app: 'convex-tracker', v: 1, exported: new Date().toISOString(), count: recs.length, records: recs });
   await saveFile('CONVEX_TRACKER-backup-' + todayISO() + '.json', txt);
 }
+/** The kinds of record a backup can hold. */
+const TYPE_OK = new Set(['site', 'lab', 'party', 'payer', 'set', 'gang', 'att'].concat(Object.keys(TYPES)));
+/** What a backup file held, once the user said yes. */
+function applyImport(ov) {
+  const list = (ov && ov.imp) || [];
+  let n = 0;
+  for (const r of list) {
+    const loc = S.rec.get(r.id);
+    if (loc && loc.u >= (Number(r.u) || 0)) continue; // changed here meanwhile
+    delete r.rj;
+    S.rec.set(r.id, r);
+    idbQueue.push(r);
+    Sync.markDirty(r.id);
+    n++;
+  }
+  closeSheet();
+  flushIdb();
+  render();
+  toast(n + ' records import થયા (નવા / newer)');
+}
 function importJson() {
   const inp = document.createElement('input');
   inp.type = 'file';
@@ -298,20 +318,50 @@ function importJson() {
         const j = JSON.parse(rd.result);
         const list = Array.isArray(j) ? j : j.records;
         if (!Array.isArray(list)) throw new Error('format');
-        let n = 0;
+        // nothing is merged before the user has seen what the file holds: a wrong file (another person's books) used
+        // to be merged at once and queued for the Sheet
+        let nNew = 0,
+          nNewer = 0,
+          nOld = 0,
+          bad = 0;
+        const take = [],
+          siteN = [];
         for (const r of list) {
-          if (!r || !r.id || !r.t || r.t === 'pbal') continue;
+          if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 80 || typeof r.t !== 'string' || !TYPE_OK.has(r.t) || r.t === 'pbal') {
+            bad++;
+            continue;
+          }
           const loc = S.rec.get(r.id);
-          if (loc && loc.u >= (r.u || 0)) continue;
-          delete r.rj;
-          S.rec.set(r.id, r);
-          idbQueue.push(r);
-          Sync.markDirty(r.id);
-          n++;
+          if (loc && loc.u >= (Number(r.u) || 0)) {
+            nOld++;
+            continue;
+          }
+          if (loc) nNewer++;
+          else nNew++;
+          if (r.t === 'site' && !r.x && !loc) siteN.push(String(r.n || ''));
+          take.push(r);
         }
-        flushIdb();
-        render();
-        toast(n + ' records import થયા (નવા/newer)');
+        if (!take.length) return toast('આ file માં નવું કંઈ નથી' + (nOld ? ' (' + nOld + ' records આ device માં પહેલેથી છે)' : ''));
+        openSheet(
+          'Backup import કરવું?',
+          '<div class="card"><div>' +
+            nNew +
+            ' નવા records' +
+            (nNewer ? ' · ' + nNewer + ' આ device કરતાં નવા' : '') +
+            (nOld ? ' · ' + nOld + ' જૂના (લેવાશે નહીં)' : '') +
+            (bad ? ' · ' + bad + ' વાંચી શકાયા નહીં' : '') +
+            '</div>' +
+            (siteN.length ? '<div class="small" style="margin-top:6px">નવી sites: <b>' + siteN.slice(0, 6).map(esc).join(', ') + (siteN.length > 6 ? '…' : '') + '</b></div>' : '') +
+            '</div><div class="warn">Import પછી આ records ' +
+            (Sync.cfg() ? 'તમારી Google Sheet માં પણ જશે.' : 'આ device ના હિસાબમાં ગણાશે.') +
+            ' File તમારા પોતાના backup ની જ હોય તો આગળ વધો.</div>',
+          '<button class="btn pri grow" data-act="import-yes">હા, import કરો</button>',
+          {
+            onMount(ov) {
+              ov.imp = take;
+            },
+          },
+        );
       } catch (e) {
         toast('Import fail: ' + e.message);
       }

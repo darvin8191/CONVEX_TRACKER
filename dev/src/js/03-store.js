@@ -7,7 +7,8 @@ const S = {
 };
 let idbQueue = [];
 const flushIdb = debounce(() => persistMetaNow(), 150);
-let storageBad = false;
+let storageBad = false,
+  badUpTo = 0; // the end of the queue as the failed write saw it: only a write that went that far clears the warning
 function storageTrouble() {
   const first = !storageBad;
   storageBad = true;
@@ -22,7 +23,7 @@ function persistMetaNow() {
   }
   S.meta.dirty = [...Sync.dirty];
   const q = idbQueue; // entries stay queued until a write that contains them has committed,
-  const n = q.length; // so no meta (checkpoint) write can ever go to disk without the records it stands for
+  const end = (q.base || 0) + q.length; // so no meta (checkpoint) write can ever go to disk without the records it stands for
   const ids = new Set(q.map((r) => r.id));
   const recs = [];
   for (const id of ids) {
@@ -31,12 +32,24 @@ function persistMetaNow() {
   }
   return IDB.putBoth(recs, S.meta).then((ok) => {
     if (ok) {
-      if (idbQueue === q) q.splice(0, n);
-      if (storageBad) {
-        storageBad = false; // writing works again, and what was waiting is on disk now
+      if (idbQueue === q) {
+        // off the queue: exactly the entries this write contained. When several entries are saved in one go, an earlier
+        // write that was still on its way has taken some of them off already (`base` counts those) — the rest of the
+        // queue belongs to later writes and stays until one of those has committed.
+        const k = end - (q.base || 0);
+        if (k > 0) {
+          q.splice(0, k);
+          q.base = (q.base || 0) + k;
+        }
+      }
+      if (storageBad && end >= badUpTo) {
+        storageBad = false; // writing works again, and what was waiting is on disk now (an older write that ends after the failed one does not count)
         renderBadge();
       }
-    } else storageTrouble();
+    } else {
+      badUpTo = Math.max(badUpTo, end);
+      storageTrouble();
+    }
     return ok;
   });
 }
@@ -55,22 +68,25 @@ function flushNow() {
 }
 async function loadStore() {
   await IDB.open();
-  const all = await IDB.getAll('rec');
-  const metas = all && (await IDB.getAll('meta'));
-  if (!all || !metas) {
-    S.failed = true; // S.loaded stays false: nothing will be shown as saved and nothing will be written over what is on disk
-    return;
-  }
-  for (const r of all) S.rec.set(r.id, r);
-  const m = metas.find((x) => x.k === 'meta');
-  if (m) S.meta = Object.assign(S.meta, m);
-  S.loaded = true;
+  // This window becomes the one that writes BEFORE it reads: a window that was open already stops saving at that
+  // moment (putLocal and persistMetaNow ask isWriter()), and whatever it had put on disk until then is in what is read
+  // here — both stores at one moment. (Claimed after reading, an entry saved in the old window in between stayed on the
+  // device but was never sent.)
   try {
     localStorage.setItem('sh-writer', INST);
     window.addEventListener('storage', (e) => {
       if (e.key === 'sh-writer' && e.newValue !== INST) goStale();
     });
   } catch (e) {}
+  const both = await IDB.getBoth();
+  if (!both) {
+    S.failed = true; // S.loaded stays false: nothing will be shown as saved and nothing will be written over what is on disk
+    return;
+  }
+  for (const r of both.rec) S.rec.set(r.id, r);
+  const m = both.meta.find((x) => x.k === 'meta');
+  if (m) S.meta = Object.assign(S.meta, m);
+  S.loaded = true;
 }
 const INST = Date.now().toString(36) + Math.random().toString(36).slice(2);
 function isWriter() {
@@ -160,6 +176,7 @@ function nowMs() {
 function putLocal(r, opts) {
   // a change made on this device
   opts = opts || {};
+  if (!S.stale && !isWriter()) goStale(); // the app was opened in another window a moment ago: that one writes now
   if (S.stale) throw new Error('stale instance');
   const prev = S.rec.get(r.id);
   // `bu` tells the Sheet which version this change was made on: the one last received from it. While an earlier change
@@ -175,7 +192,10 @@ function putLocal(r, opts) {
   S.rec.set(r.id, r);
   Sync.dirty.add(r.id);
   idbQueue.push(r);
-  persistMetaNow(); // at once, and in ONE transaction: the entry and the list of unsent entries are saved together or not at all
+  // in ONE transaction, the entry and the list of unsent entries are saved together or not at all: written as this turn
+  // of the event loop ends (before the browser does anything else), together with whatever else was saved in it. Many
+  // saves in one go (all present, kharchi to all, a backup) are one write, not one each with everything before it again.
+  persistMeta();
   Sync.markDirty(r.id);
   if (!opts.silent) render();
   return r;
@@ -201,6 +221,7 @@ async function wipeLocal() {
   S.rec.clear();
   Sync.dirty.clear();
   idbQueue = [];
+  badUpTo = 0;
   await IDB.clear('rec');
 }
 function recs(t) {

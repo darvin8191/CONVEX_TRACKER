@@ -133,7 +133,8 @@ b,strong{font-weight:var(--wS)}
 .card>.kpis:last-child{margin-bottom:-12px;border-bottom:0;border-radius:0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px)}
 .card>.kpis:first-child{margin-top:-12px;border-top:0;border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
 .card>.kpis:first-child:last-child{border-radius:calc(var(--radius) - 1px)}
-.sh-b>.kpis{flex:none}
+/* a sheet's body scrolls; nothing in it may be squeezed (a list would shrink and hide its last rows where nobody can scroll to them) */
+.sh-b>*{flex-shrink:0}
 .inc{color:var(--inc)} .exp{color:var(--exp)} .upad{color:var(--upad)} .lin{color:var(--lin)} .lout{color:var(--lout)} .neu{color:var(--fg)}
 /* chips: filters and choices; the chosen one is solid teal */
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:4px 14px;border-radius:999px;border:var(--bw) solid var(--line2);background:var(--card);color:var(--fg2);font-weight:var(--wM);font-size:14.5px;line-height:1.25;white-space:nowrap}
@@ -281,6 +282,11 @@ table.rep tr[data-act]{cursor:pointer}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));background:var(--fg);color:#fff;padding:11px 16px;border-radius:10px;display:flex;align-items:center;gap:14px;z-index:60;max-width:92%;box-shadow:0 4px 16px rgba(15,17,21,.3);font-weight:var(--wM);font-size:15px}
 .toast button{color:#7FD6D3;font-weight:700;min-height:36px;padding:0 6px}
 #upd.toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + var(--bh) + 62px)}
+/* while a form is open, a message never lies on it: it stands over the brand bar, lets every tap through and carries no
+   UNDO (on a laptop the message of the last save used to cover the next form's Save, with UNDO of the entry before
+   under the pointer); the UPDATE banner waits until the form is closed (UPDATE reloads the page) */
+#sheets:not(:empty)~#toasts .toast{top:calc(env(safe-area-inset-top,0px) + 4px);bottom:auto;pointer-events:none}
+#sheets:not(:empty)~#toasts .toast button,#sheets:not(:empty)~#upd{display:none}
 .empty{padding:26px 14px;text-align:center;color:var(--mut);display:flex;flex-direction:column;gap:10px;align-items:center}
 .empty b{color:var(--fg);font-size:17px}
 .colpick{display:flex;flex-wrap:wrap;gap:8px}
@@ -422,9 +428,12 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.3.0';
-const SHEET_VER = '1.2.2'; // the Sheet script this app needs (1.3 changed the look and added A4 papers; the Sheet's code did not change)
-const BUILD = 'convex-tracker-443d6f44e6'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const APP_VER = '1.4.0';
+// the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
+// (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
+// the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
+const SHEET_VER = '1.4.0';
+const BUILD = 'convex-tracker-f550b71dab'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -496,9 +505,25 @@ function fmtYM(ym) {
   const [y, m] = ym.split('-').map(Number);
   return MON[m - 1] + ' ' + y;
 }
+/** Gujarati and Devanagari figures as typed on an Indian keyboard → 0-9. */
+function asciiDigits(s) {
+  return String(s == null ? '' : s).replace(/[\u0ae6-\u0aef\u0966-\u096f]/g, (c) => String(c.charCodeAt(0) - (c >= '\u0ae6' ? 0x0ae6 : 0x0966)));
+}
+/** A word more for the "write the amount" message when the reason is a comma in the wrong place. */
+function commaHint(t) {
+  return /,/.test(String(t == null ? '' : t)) && isNaN(evalAmt(t)) ? ' — comma ની જગ્યા ખોટી છે; પૈસા માટે . (point) વાપરો' : '';
+}
 function evalAmt(s) {
   // "4000+5500-150", "2*650" → number (no eval: CSP-safe)
-  s = String(s || '')
+  s = asciiDigits(s)
+    .trim()
+    .replace(/^(rs\.?|₹)\s*/i, '') // "Rs 1,250/-", "₹ 1250": the way amounts are written on a bill
+    .replace(/\/-$/, '');
+  // A comma only where figures are grouped (1,25,000 or 1,250,000). Anywhere else it is refused: a comma typed for the
+  // decimal point ("27176,58") used to be dropped, which stored an amount a hundred times too big.
+  for (const num of s.match(/[0-9.,]+/g) || []) if (num.includes(',') && !/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/.test(num)) return NaN;
+  if (/[\d.]\s+[\d.]/.test(s)) return NaN; // "4000 5500" is two numbers, not 40005500
+  s = s
     .replace(/[,₹\s]/g, '')
     .replace(/[−–]/g, '-')
     .replace(/[xX×]/g, '*')
@@ -783,6 +808,61 @@ const IDB = {
       }
     });
   },
+  /** Everything, read at one moment: { rec, meta }, or null when it could not be read. */
+  getBoth() {
+    return new Promise((res) => {
+      if (!this.ok) return res(null);
+      try {
+        const t = this.db.transaction(['rec', 'meta'], 'readonly');
+        const a = t.objectStore('rec').getAll(),
+          b = t.objectStore('meta').getAll();
+        t.oncomplete = () => res({ rec: a.result || [], meta: b.result || [] });
+        t.onerror = () => res(null);
+        t.onabort = () => res(null);
+      } catch (e) {
+        res(null);
+      }
+    });
+  },
+  /** One record of a store: undefined when it is not there, null when it could not be read. */
+  get(store, key) {
+    return new Promise((res) => {
+      if (!this.ok) return res(null);
+      try {
+        const rq = this.db.transaction(store, 'readonly').objectStore(store).get(key);
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => res(null);
+      } catch (e) {
+        res(null);
+      }
+    });
+  },
+  /**
+   * Takes these [id, u] pairs out of the list the service worker keeps of entries it delivered in the background
+   * (the 'bg' record). Read and written in one transaction, so a pair the worker adds at that moment is not lost.
+   */
+  bgTake(pairs) {
+    return new Promise((res) => {
+      if (!this.ok) return res(false);
+      try {
+        const t = this.db.transaction('meta', 'readwrite');
+        const os = t.objectStore('meta');
+        const rq = os.get('bg');
+        rq.onsuccess = () => {
+          const bg = rq.result;
+          if (!bg || !Array.isArray(bg.sent)) return;
+          const gone = new Set(pairs.map((p) => p[0] + '|' + p[1]));
+          bg.sent = bg.sent.filter((p) => !gone.has(p[0] + '|' + p[1]));
+          os.put(bg);
+        };
+        t.oncomplete = () => res(true);
+        t.onerror = () => res(false);
+        t.onabort = () => res(false);
+      } catch (e) {
+        res(false);
+      }
+    });
+  },
   put(store, vals) {
     return new Promise((res) => {
       if (!this.ok) return res(false);
@@ -855,7 +935,8 @@ const S = {
 };
 let idbQueue = [];
 const flushIdb = debounce(() => persistMetaNow(), 150);
-let storageBad = false;
+let storageBad = false,
+  badUpTo = 0; // the end of the queue as the failed write saw it: only a write that went that far clears the warning
 function storageTrouble() {
   const first = !storageBad;
   storageBad = true;
@@ -870,7 +951,7 @@ function persistMetaNow() {
   }
   S.meta.dirty = [...Sync.dirty];
   const q = idbQueue; // entries stay queued until a write that contains them has committed,
-  const n = q.length; // so no meta (checkpoint) write can ever go to disk without the records it stands for
+  const end = (q.base || 0) + q.length; // so no meta (checkpoint) write can ever go to disk without the records it stands for
   const ids = new Set(q.map((r) => r.id));
   const recs = [];
   for (const id of ids) {
@@ -879,12 +960,24 @@ function persistMetaNow() {
   }
   return IDB.putBoth(recs, S.meta).then((ok) => {
     if (ok) {
-      if (idbQueue === q) q.splice(0, n);
-      if (storageBad) {
-        storageBad = false; // writing works again, and what was waiting is on disk now
+      if (idbQueue === q) {
+        // off the queue: exactly the entries this write contained. When several entries are saved in one go, an earlier
+        // write that was still on its way has taken some of them off already (`base` counts those) — the rest of the
+        // queue belongs to later writes and stays until one of those has committed.
+        const k = end - (q.base || 0);
+        if (k > 0) {
+          q.splice(0, k);
+          q.base = (q.base || 0) + k;
+        }
+      }
+      if (storageBad && end >= badUpTo) {
+        storageBad = false; // writing works again, and what was waiting is on disk now (an older write that ends after the failed one does not count)
         renderBadge();
       }
-    } else storageTrouble();
+    } else {
+      badUpTo = Math.max(badUpTo, end);
+      storageTrouble();
+    }
     return ok;
   });
 }
@@ -903,22 +996,25 @@ function flushNow() {
 }
 async function loadStore() {
   await IDB.open();
-  const all = await IDB.getAll('rec');
-  const metas = all && (await IDB.getAll('meta'));
-  if (!all || !metas) {
-    S.failed = true; // S.loaded stays false: nothing will be shown as saved and nothing will be written over what is on disk
-    return;
-  }
-  for (const r of all) S.rec.set(r.id, r);
-  const m = metas.find((x) => x.k === 'meta');
-  if (m) S.meta = Object.assign(S.meta, m);
-  S.loaded = true;
+  // This window becomes the one that writes BEFORE it reads: a window that was open already stops saving at that
+  // moment (putLocal and persistMetaNow ask isWriter()), and whatever it had put on disk until then is in what is read
+  // here — both stores at one moment. (Claimed after reading, an entry saved in the old window in between stayed on the
+  // device but was never sent.)
   try {
     localStorage.setItem('sh-writer', INST);
     window.addEventListener('storage', (e) => {
       if (e.key === 'sh-writer' && e.newValue !== INST) goStale();
     });
   } catch (e) {}
+  const both = await IDB.getBoth();
+  if (!both) {
+    S.failed = true; // S.loaded stays false: nothing will be shown as saved and nothing will be written over what is on disk
+    return;
+  }
+  for (const r of both.rec) S.rec.set(r.id, r);
+  const m = both.meta.find((x) => x.k === 'meta');
+  if (m) S.meta = Object.assign(S.meta, m);
+  S.loaded = true;
 }
 const INST = Date.now().toString(36) + Math.random().toString(36).slice(2);
 function isWriter() {
@@ -1008,6 +1104,7 @@ function nowMs() {
 function putLocal(r, opts) {
   // a change made on this device
   opts = opts || {};
+  if (!S.stale && !isWriter()) goStale(); // the app was opened in another window a moment ago: that one writes now
   if (S.stale) throw new Error('stale instance');
   const prev = S.rec.get(r.id);
   // `bu` tells the Sheet which version this change was made on: the one last received from it. While an earlier change
@@ -1023,7 +1120,10 @@ function putLocal(r, opts) {
   S.rec.set(r.id, r);
   Sync.dirty.add(r.id);
   idbQueue.push(r);
-  persistMetaNow(); // at once, and in ONE transaction: the entry and the list of unsent entries are saved together or not at all
+  // in ONE transaction, the entry and the list of unsent entries are saved together or not at all: written as this turn
+  // of the event loop ends (before the browser does anything else), together with whatever else was saved in it. Many
+  // saves in one go (all present, kharchi to all, a backup) are one write, not one each with everything before it again.
+  persistMeta();
   Sync.markDirty(r.id);
   if (!opts.silent) render();
   return r;
@@ -1049,6 +1149,7 @@ async function wipeLocal() {
   S.rec.clear();
   Sync.dirty.clear();
   idbQueue = [];
+  badUpTo = 0;
   await IDB.clear('rec');
 }
 function recs(t) {
@@ -1309,10 +1410,11 @@ function gangStats(gid, opts) {
     basis: gangBasisOn(g, todayISO()),
   };
 }
-function upadLimit(labId) {
+/** `back` = the amount of the advance that is being edited: it is in the paid total already and must not count twice. */
+function upadLimit(labId, back) {
   const st = gangOf(labId) ? gangStats(labId) : labStats(labId);
   const div = Number(settings().div) || 2.5;
-  return { limit: Math.max(0, Math.floor(st.baki / div)), baki: st.baki };
+  return { limit: Math.max(0, Math.floor((st.baki + (Number(back) || 0)) / div)), baki: st.baki };
 }
 function poolBalances() {
   const m = new Map();
@@ -1554,7 +1656,7 @@ function recentNotes() {
 // Nothing here is needed for entry: without a cloud, or without internet, records simply wait in `dirty`.
 const REJ_WHY = {
   site: 'આ site ની છૂટ નથી',
-  date: 'તારીખ બહુ જૂની છે — owner ને કહો',
+  date: 'આ તારીખની entry ની છૂટ નથી (બહુ જૂની કે આવતી કાલ પછીની) — owner ને કહો',
   not_allowed: 'આ પ્રકારની entry ની છૂટ નથી',
   not_yours: 'આ entry તમારી નથી',
   amount: 'રકમ / જથ્થો ખોટો છે',
@@ -1570,6 +1672,10 @@ const REJ_WHY = {
   too_big: 'entry બહુ મોટી છે (note ટૂંકી કરો)',
   invalid: 'entry માં ભૂલ છે',
 };
+/** The order records are sent in (the service worker sends in the same order: sw.js). */
+function sendRank(t) {
+  return t === 'site' ? 0 : t === 'gang' ? 2 : t === 'lab' ? 3 : MASTER.has(t) ? 1 : 4;
+}
 const Sync = {
   state: 'init', // init | local | sync | pending | ok | offline | auth
   dirty: new Set(), // ids the server has not accepted yet
@@ -1581,6 +1687,10 @@ const Sync = {
   lastOk: 0,
   fails: 0,
   quotaTold: false,
+  lockP: null, // the sync that is waiting for its turn (see run)
+  lockOpts: null,
+  bgBusy: null,
+  bgReg: null, // the service worker's registration, once it is there
 
   cfg() {
     const c = S.meta.cfg;
@@ -1592,6 +1702,7 @@ const Sync = {
     if (this.cfg()) {
       if (this.state === 'ok') this.state = 'pending';
       this.schedule(1500);
+      if (!navigator.onLine || this.state === 'offline') this.bgAsk(); // no net now: the browser sends it when there is, also if the app is closed by then
     }
     renderBadge();
   },
@@ -1603,11 +1714,24 @@ const Sync = {
     for (const id of S.meta.dirty || []) this.dirty.add(id);
     this.lastOk = Number(S.meta.lastOk) || 0; // when this device last synced: kept, so it is still known after the app was closed
     window.addEventListener('online', () => this.schedule(500));
+    // leaving the app: the browser is asked first (a page that is being closed may not get to a second step)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) flushNow();
-      else this.schedule(800);
+      if (document.hidden) {
+        this.bgAsk();
+        flushNow();
+      } else this.schedule(800);
     });
-    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('pagehide', () => {
+      this.bgAsk();
+      flushNow();
+    });
+    if (this.bgOn()) {
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.ct === 'bg') this.adoptBg(); // the service worker has just delivered entries in the background
+      });
+      // kept at hand: while the app is being left there is no time to wait for it (see bgAsk)
+      navigator.serviceWorker.ready.then((reg) => (this.bgReg = reg)).catch(() => {});
+    }
     setInterval(() => {
       if (!document.hidden && this.cfg()) this.run();
     }, 120000);
@@ -1619,6 +1743,65 @@ const Sync = {
     this.state = this.dirty.size ? 'pending' : 'ok';
     renderBadge();
     this.schedule(400);
+    this.adoptBg(); // what went to the Sheet while the app was closed is not "unsent" any more
+  },
+  /** Can this browser send unsent entries with the app closed? (Background Sync: Chrome on Android and on a computer.) */
+  bgOn() {
+    return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window.SyncManager !== 'undefined' && location.protocol !== 'file:';
+  },
+  /**
+   * Unsent entries while the app goes to the background, or while there is no net: ask the browser to wake the service
+   * worker as soon as it can reach the net. The worker then sends them, also with the app closed (sw.js). Where the
+   * browser cannot do that, nothing changes: they go the next time the app is opened.
+   */
+  bgAsk() {
+    if (!this.dirty.size || !this.cfg() || S.stale || !this.bgOn()) return;
+    try {
+      // asked for at once, in the same turn: a page that is being closed does not get another one
+      if (this.bgReg && this.bgReg.sync) this.bgReg.sync.register('ct-push').catch(() => {});
+      else navigator.serviceWorker.ready.then((reg) => reg.sync && reg.sync.register('ct-push')).catch(() => {});
+    } catch (e) {}
+  },
+  /**
+   * Entries the service worker delivered while the app was closed or in the background. It writes each one down as an
+   * [id, u] pair in a record of its own ('bg'), together with the Sheet and the person it sent them for. An entry comes
+   * off the unsent list here only if this device still holds exactly that version and the list is for this same
+   * connection; anything else simply goes again with the next sync.
+   */
+  adoptBg() {
+    if (this.bgBusy) return this.bgBusy;
+    const done = (n) => {
+      this.bgBusy = null;
+      return n;
+    };
+    this.bgBusy = this.adoptBg1().then(done, () => done(0));
+    return this.bgBusy;
+  },
+  async adoptBg1() {
+    const c = this.cfg();
+    if (!c || !S.loaded || S.stale || !this.bgOn()) return 0;
+    const bg = await IDB.get('meta', 'bg');
+    if (!bg || !Array.isArray(bg.sent) || !bg.sent.length) return 0;
+    let n = 0;
+    if (this.cfg() === c && !S.stale && bg.url === c.url && bg.uid === myUid() && bg.ep === (S.meta.epoch || ''))
+      for (const p of bg.sent) {
+        const r = S.rec.get(p[0]);
+        if (r && r.u === p[1] && !r.rj && this.dirty.delete(p[0])) n++;
+      }
+    if (n) {
+      S.meta.bgl = { t: Number(bg.t) || Date.now(), n }; // shown in the Cloud sheet: when, and how many
+      if (!this.dirty.size) {
+        if (S.meta.bgl.t > this.lastOk) {
+          this.lastOk = S.meta.bgl.t; // everything this device holds was in the Sheet at that moment
+          S.meta.lastOk = this.lastOk;
+        }
+        if (this.state === 'pending') this.state = 'ok';
+      }
+      await persistMetaNow();
+      renderBadge();
+    }
+    await IDB.bgTake(bg.sent); // noted (or not for this connection): off the worker's list
+    return n;
   },
   async call(op, payload, ms, cfg) {
     cfg = cfg || this.cfg();
@@ -1649,8 +1832,10 @@ const Sync = {
       if (!r) this.dirty.delete(id);
       else out.push(r);
     }
-    // sites / labourers / parties first, so an entry never arrives before the thing it points to
-    out.sort((a, b) => (MASTER.has(a.t) ? 0 : 1) - (MASTER.has(b.t) ? 0 : 1));
+    // names before the entries that point to them, and in the order they point to each other: a site, then parties /
+    // pools / settings, then a gang, then its labourers, then entries. (A gang used to go with the entries, after its
+    // own labourers: a supervisor who started a gang with no net had them and their hajri refused.)
+    out.sort((a, b) => sendRank(a.t) - sendRank(b.t));
     const batch = out.slice(0, max);
     for (const r of batch) tried.set(r.id, r.u);
     return batch.map((r) => {
@@ -1663,7 +1848,39 @@ const Sync = {
     const m = me();
     return isMember() && (S.meta.fullAv !== m.av || Date.now() - (S.meta.lastFull || 0) > 12 * 3600000);
   },
-  async run(opts) {
+  /**
+   * One sync at a time on this device. The page and the service worker (which sends the unsent entries while the app is
+   * closed or in the background) take the same lock, so neither sends what the other is sending; and before each sync
+   * of its own the page first notes what the worker has delivered. Calls that arrive while one is waiting for its turn
+   * join it.
+   */
+  run(opts) {
+    const L = typeof navigator !== 'undefined' && navigator.locks;
+    if (!L || !L.request || !this.cfg() || S.stale || this.busy) return this.sync1(opts);
+    if (this.lockP) {
+      if (opts) this.lockOpts = Object.assign(this.lockOpts || {}, opts);
+      return this.lockP;
+    }
+    this.lockOpts = opts ? Object.assign({}, opts) : null;
+    let started = false;
+    const p = L.request('ct-sync', async () => {
+      started = true;
+      const o = this.lockOpts;
+      this.lockP = null;
+      this.lockOpts = null;
+      await this.adoptBg();
+      return this.sync1(o || undefined);
+    }).catch((e) => {
+      if (started) throw e;
+      const o = this.lockOpts; // the lock itself could not be asked for: sync as before
+      this.lockP = null;
+      this.lockOpts = null;
+      return this.sync1(o || undefined);
+    });
+    this.lockP = p;
+    return p;
+  },
+  async sync1(opts) {
     opts = opts || {};
     if (!this.cfg()) {
       this.state = 'local';
@@ -1679,6 +1896,7 @@ const Sync = {
       this.state = 'offline';
       this.err = 'Internet નથી';
       renderBadge();
+      this.bgAsk(); // the browser wakes the service worker when the net is back, also with the app closed
       return false;
     }
     this.busy = true;
@@ -1752,6 +1970,8 @@ const Sync = {
             idbQueue.push(x.cur);
             if (x.why === 'changed') conflicts++;
             else closedN++;
+            // kept until he has looked: a message that is gone after seven seconds is no sign that his change did not go
+            S.meta.lost = (S.meta.lost || []).filter((o) => o.id !== x.id).concat([{ id: x.id, why: x.why, t: Date.now() }]).slice(-30);
             changed = true;
             continue;
           }
@@ -1853,6 +2073,7 @@ const Sync = {
         this.fails++;
         this.state = 'offline';
         this.schedule(Math.min(300000, 5000 * Math.pow(2, this.fails - 1)));
+        this.bgAsk(); // no answer from the Sheet: should the app be closed before the next try, the browser sends them
       }
     }
     this.busy = false;
@@ -1864,11 +2085,14 @@ const Sync = {
       this.state = this.dirty.size ? 'pending' : 'ok';
     }
     flushNow();
+    if (this.dirty.size && document.hidden) this.bgAsk(); // still unsent and the app is not in front: the worker tries when the net allows
     renderBadge();
     if (changed) render();
-    if (conflicts) toast(conflicts + ' entry બીજાએ બદલી હતી — એમની વિગત મૂકી છે. તમારો ફેરફાર જોઈતો હોય તો ફરી કરો');
-    if (closedN) toast(closedN + ' entry owner એ ચકાસી / બંધ કરી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
-    if (rejected.length) toast(rejected.length + ' entry cloud એ સ્વીકારી નહીં: ' + (REJ_WHY[rejected[0].why] || rejected[0].why) + ' (લાલ નિશાની વાળી)');
+    const told = []; // in one message: three in a row covered each other
+    if (conflicts) told.push(conflicts + ' entry બીજાએ બદલી હતી — એમની વિગત મૂકી છે. તમારો ફેરફાર જોઈતો હોય તો ફરી કરો');
+    if (closedN) told.push(closedN + ' entry owner એ ચકાસી / બંધ કરી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
+    if (rejected.length) told.push(rejected.length + ' entry cloud એ સ્વીકારી નહીં: ' + (REJ_WHY[rejected[0].why] || rejected[0].why) + ' (લાલ નિશાની વાળી)');
+    if (told.length) toast(told.join(' · '));
     let fresh = false; // something saved during this run that this run did not send
     for (const id of this.dirty) if (!tried.has(id) || (S.rec.get(id) || {}).u !== tried.get(id)) fresh = true;
     if (okRun && quotaHit && !fresh && !this.again) {
@@ -1898,6 +2122,11 @@ const Sync = {
     this.gen++;
     if ((member || wasMember) && !same) await wipeLocal();
     if (!same) this.lastOk = 0; // another Sheet or another person: this connection has not synced yet
+    if (!same) {
+      S.meta.bgl = null;
+      S.meta.lost = [];
+      await IDB.del('meta', ['bg']); // what the service worker delivered was for the other connection
+    }
     Object.assign(S.meta, { cfg: { url: h.url, key: h.key }, me: h.j.me, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: h.j.info || null, off: h.j.now - Date.now(), users: {}, lastOk: this.lastOk });
     if (!member) for (const id of S.rec.keys()) this.dirty.add(id);
     this.state = 'pending';
@@ -1909,7 +2138,8 @@ const Sync = {
     const member = isMember();
     this.gen++;
     this.lastOk = 0;
-    Object.assign(S.meta, { cfg: null, me: null, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: null, users: {}, lastOk: 0 });
+    Object.assign(S.meta, { cfg: null, me: null, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: null, users: {}, lastOk: 0, bgl: null, lost: [] });
+    await IDB.del('meta', ['bg']);
     if (member) await wipeLocal();
     this.state = 'local';
     this.err = '';
@@ -2069,6 +2299,7 @@ const Clock = {
   t: 0,
   date: '',
   minute: -1,
+  day: '', // the calendar day the screens stand on (see rollDay)
   tick() {
     clearTimeout(this.t);
     const dEl = document.getElementById('ck-d'),
@@ -2082,11 +2313,33 @@ const Clock = {
       this.fitInk();
     }
     tEl.textContent = fmtClock(now, true);
+    this.rollDay();
     if (now.getMinutes() !== this.minute) {
       this.minute = now.getMinutes();
       if (S.loaded) renderBadge(); // "છેલ્લે 10:36 PM" turns into "13 Dec, 10:36 PM" when the day changes
     }
     if (!document.hidden) this.t = setTimeout(() => this.tick(), 1000 - (Date.now() % 1000) + 4);
+  },
+  /**
+   * The app stayed open and the calendar day changed (a phone that kept it in memory overnight, a laptop window left
+   * open). The hajri tab writes on the day in UI.date, which is set when the app starts: without this the first taps of
+   * the next morning went onto yesterday, over yesterday's hajri. The hajri day goes to today; the month of the grid
+   * and of the report follow if they stood on the month that was current. While a form is open nothing moves (it was
+   * opened for a day and says so): it is done as soon as the form is closed.
+   */
+  rollDay() {
+    const t = todayISO();
+    if (t === this.day) return;
+    if (!this.day) return void (this.day = t);
+    if (!S.loaded || S.failed || UI.sheets.length) return; // tried again with the next tick
+    const prev = this.day;
+    this.day = t;
+    const jumped = UI.date !== prev && UI.date !== t; // it stood on another day, picked by hand
+    UI.date = t;
+    if (UI.ym === prev.slice(0, 7)) UI.ym = t.slice(0, 7);
+    if (UI.rym === prev.slice(0, 7)) UI.rym = t.slice(0, 7);
+    render();
+    if (jumped) toast('નવો દિવસ — હાજરી આજની તારીખ પર: ' + fmtD(t, { day: true }));
   },
   /** The last letter's ink (the year's last figure, the M of AM / PM) stands on the right gutter, not its advance box:
    *  the white a font keeps beside each letter is measured and taken back. */
@@ -2234,6 +2487,8 @@ function renderBadge() {
   let rjN = 0;
   for (const r of S.rec.values()) if (r.rj) rjN++;
   if (rjN && (Sync.state === 'ok' || Sync.state === 'pending')) return set('off', 'alert', rjN + ' ગઈ નથી');
+  const lostN = (S.meta.lost || []).length; // changes of his the Sheet did not take (somebody else had changed / checked the entry): shown until he has looked
+  if (lostN && (Sync.state === 'ok' || Sync.state === 'pending')) return set('off', 'alert', lostN + ' ફેરફાર ગયો નથી');
   switch (Sync.state) {
     case 'local':
       return set('local', 'cloud', 'Cloud જોડો');
@@ -2329,9 +2584,17 @@ function gridRows(site, ym, scope) {
     const g = l.g ? gangOf(l.g) : null;
     const st = labStats(l.id, ym, site.id);
     const own = !(g && g.pm !== 'member'); // paid himself (no gang, or a gang paid one by one)
-    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) && attOn(l.id, d).s === site.id ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
+    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) && attOn(l.id, d).s === site.id ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, addDays: st.days });
   }
   const inMonth = (r) => !r.x && (r.d || '').startsWith(ym);
+  // Hajri written on the gang itself (head counts) this month. The total of the grid adds every labourer's row and
+  // these: a gang's days by name are in its members' rows already. By what is stored, not by how the gang is counted
+  // today — a gang that was switched between "by name" and "by heads" holds both kinds.
+  const headDays = (g) => {
+    let t = 0;
+    for (const r of S.rec.values()) if (r.t === 'att' && r.g === g.id && !r.l && inMonth(r)) t += attHajri(r);
+    return t;
+  };
   for (const g of gangsForSite(site.id)) {
     if (scope === LOOSE || (scope && g.id !== scope)) continue;
     const st = gangStats(g.id, { ym });
@@ -2352,7 +2615,7 @@ function gridRows(site, ym, scope) {
         paid: st.paid,
         baki: st.baki,
         sum: true,
-        sumDays: cnt, // a gang by names: its days are already in its members' rows
+        addDays: headDays(g), // its days by name are in its members' rows
         mapa: st.byMapa,
       });
     } else {
@@ -2364,13 +2627,14 @@ function gridRows(site, ym, scope) {
         if (r.t === 'mapa' && earnCounts(r)) earned += r.a || 0;
         else if (r.t === 'upad' || r.t === 'settle') paid += r.a || 0;
       }
-      if (earned || paid)
-        rows.push({ kind: 'gang', id: g.id, wk: g.wk || 'chut', n: g.n + ' — ગેંગ પર સીધું', cells: days.map(() => null), days: 0, earned: Math.round(earned * 100) / 100, paid, baki: Math.round((earned - paid) * 100) / 100, sum: true, sumDays: false });
+      const hd = headDays(g); // head counts from before it was switched to "by name"
+      if (earned || paid || hd)
+        rows.push({ kind: 'gang', id: g.id, wk: g.wk || 'chut', n: g.n + ' — ગેંગ પર સીધું', cells: days.map(() => null), days: hd, earned: Math.round(earned * 100) / 100, paid, baki: Math.round((earned - paid) * 100) / 100, sum: true, addDays: hd });
     }
   }
   const tot = { days: 0, earned: 0, paid: 0 };
   for (const r of rows) {
-    if (r.sumDays) tot.days += r.days;
+    tot.days += r.addDays || 0;
     if (r.sum) {
       tot.earned += r.earned;
       tot.paid += r.paid;
@@ -2741,9 +3005,80 @@ function gangPage(g, d) {
         g.id +
         '">હિસાબ ચૂકવ્યો</button></div>'
       : '') +
+    // every advance / kharchi of the gang in one list (also those given to its members one by one)
+    (rates ? '<button class="btn wide" style="margin-top:8px" data-act="gang-list" data-g="' + g.id + '">ઉપાડ યાદી · ' + gangMoney(g.id).length + '</button>' : '') +
     '</div>';
   h += g.md === 'count' ? countRows(g, d) : memberRows(g, d);
   return h;
+}
+/** Advances, kharchi, final payments and measurement bills of a gang: on the gang and on its members; newest first. */
+function gangMoney(gid) {
+  const mem = new Set(gangMembers(gid).map((l) => l.id));
+  const out = [];
+  for (const r of S.rec.values()) if (!r.x && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && (r.g === gid || (r.l && mem.has(r.l)))) out.push(r);
+  return out.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.u - a.u));
+}
+/**
+ * "ઉપાડ યાદી": the whole list of one gang's advances and kharchi (and final payments, measurement bills), month by month,
+ * with the gang's totals on top — what the contractor's account is settled from. A row opens the entry; A4 gives the
+ * gang's account on paper.
+ */
+function sheetGangList(gid) {
+  const g = gangOf(gid);
+  if (!g) return;
+  const ov = openSheet('ઉપાડ યાદી — ' + g.n, gangListBody(gid), '', { a4: () => [['gang', 'ગેંગ ખાતું', () => docGang(gid)]] });
+  ov.refresh = () => {
+    if (gangOf(gid)) $('.sh-b', ov).innerHTML = gangListBody(gid); // an entry opened from the list and saved: the list follows
+  };
+}
+function gangListBody(gid) {
+  const ent = gangMoney(gid);
+  const st = gangStats(gid);
+  const mt = new Map();
+  for (const r of ent) {
+    const m = r.d.slice(0, 7);
+    const t = mt.get(m) || { up: 0, se: 0 };
+    if (r.t === 'upad') t.up = r2(t.up + r.a);
+    else if (r.t === 'settle') t.se = r2(t.se + r.a);
+    mt.set(m, t);
+  }
+  const chMap = challanCounts();
+  let list = '',
+    lastM = '';
+  for (const r of ent) {
+    const m = r.d.slice(0, 7);
+    if (m !== lastM) {
+      if (lastM) list += '</div>';
+      lastM = m;
+      const t = mt.get(m);
+      list +=
+        '<div class="dayhdr"><span>' +
+        fmtYM(m) +
+        '</span><span class="sp"></span>' +
+        (t.up ? '<span class="upad num">ઉપાડ ' + money(t.up) + '</span>' : '') +
+        (t.se ? '<span class="exp num">હિસાબ ' + money(t.se) + '</span>' : '') +
+        '</div><div class="list">';
+    }
+    list += txLine(r, chMap);
+  }
+  if (lastM) list += '</div>';
+  return (
+    '<div class="kpis"><div class="kpi"><div class="l">કુલ ઉપાડ / ખર્ચી</div><div class="v num upad">' +
+      money(st.upad) +
+      '</div></div><div class="kpi"><div class="l">હિસાબ ચૂકવ્યો</div><div class="v num">' +
+      money(st.settle) +
+      '</div></div><div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
+      money(st.earned) +
+      '</div></div><div class="kpi"><div class="l">બાકી (કુલ)</div><div class="v num ' +
+      (st.baki >= 0 ? 'inc' : 'exp') +
+      '">' +
+      money(st.baki) +
+      '</div></div></div>' +
+      (ent.length ? list : '<div class="note">હજી કોઈ ઉપાડ / ખર્ચી નથી.</div>') +
+      '<div class="small mut" style="margin-top:8px">' +
+      ent.length +
+      ' entries — entry પર tap કરી જોઈ / બદલી શકાય. ઉપર A4 માં આખું ગેંગ ખાતું (print / PDF, ઠેકેદારની સહી સાથે).</div>'
+  );
 }
 /** One labourer's row: name and bhav, A / ½ / P / 1½ / 2, OT hours, and an advance button where he is paid himself. */
 function labRow(l, d, withUpad) {
@@ -3041,8 +3376,12 @@ function sheetGang(id, wk) {
             const pf = $('#g-pmf', ov); // heads without names, or a contract by measurement: always paid to the contractor
             if (pf) pf.hidden = G.md === 'count' || G.bs === 'mapa';
           }
+          if (b && b.closest('[data-grp]').dataset.grp === 'bs') G.bsTouched = true;
           const bf = e.target.closest('[data-bf]');
-          if (bf) $('#g-bf', ov).value = bf.dataset.bf;
+          if (bf) {
+            $('#g-bf', ov).value = bf.dataset.bf;
+            G.bsTouched = true;
+          }
           const sw = e.target.closest('#g-act');
           if (sw) {
             const on = sw.dataset.on === '1' ? 0 : 1;
@@ -3050,6 +3389,8 @@ function sheetGang(id, wk) {
             sw.classList.toggle('on', !!on);
           }
         });
+        const bfBox = $('#g-bf', ov);
+        if (bfBox) bfBox.addEventListener('input', () => (G.bsTouched = true)); // the day a change of the way of payment starts
       },
     },
   );
@@ -3067,6 +3408,11 @@ function gangFirstDay(gid) {
 function curRateList(rates) {
   return rateOnList(rates, todayISO());
 }
+/** Does any hajri of this gang hold heads or OT hours of that skill? */
+function skillUsed(gid, k) {
+  for (const r of S.rec.values()) if (r.t === 'att' && !r.x && r.g === gid && ((Number((r.c || {})[k]) || 0) > 0 || (Number((r.oh || {})[k]) || 0) > 0)) return true;
+  return false;
+}
 function saveGang(id) {
   const ov = topSheet();
   const G = ov.G;
@@ -3074,6 +3420,7 @@ function saveGang(id) {
   const n = $('#g-n', ov).value.trim();
   if (!n) return void (err.textContent = 'નામ લખો');
   const ex = id ? gangOf(id) : null;
+  if (!ex && !UI.site && sites().length > 1) return void (err.textContent = 'ઉપર "બધી sites" છે — ગેંગ કઈ site ની છે તે માટે પહેલા ઉપરથી site પસંદ કરો');
   const sid = ex ? ex.s : UI.site || (sites()[0] || {}).id;
   if (!sid) return void (err.textContent = 'પહેલા site પસંદ કરો');
   const dup = sameName(gangsForSite(sid), n, id);
@@ -3090,8 +3437,10 @@ function saveGang(id) {
     if (bf <= gangFirstDay(ex ? ex.id : '')) bf = '2000-01-01'; // from its first day = the whole account
     let bsl = ((ex && ex.bsl) || []).slice();
     if (!bsl.length) bsl = [{ f: '2000-01-01', b: 'att' }];
-    // from that day on, this way only (later changes are replaced); days before keep the way they were settled
-    if (gangBasisOn({ bsl }, bf) !== G.bs || bsl.some((x) => x.f > bf && (x.b === 'mapa' ? 'mapa' : 'att') !== G.bs)) {
+    // from that day on, this way only (later changes are replaced); days before keep the way they were settled.
+    // Only when the way or its day was touched in this form: a Save for another reason (the name, a bhav, stop / start)
+    // must not replace a change that was entered for a day still to come.
+    if ((!ex || G.bsTouched) && (gangBasisOn({ bsl }, bf) !== G.bs || bsl.some((x) => x.f > bf && (x.b === 'mapa' ? 'mapa' : 'att') !== G.bs))) {
       bsl = bsl.filter((x) => x.f < bf);
       bsl.push({ f: bf, b: G.bs });
       bsl.sort((a, b) => (a.f < b.f ? -1 : 1));
@@ -3105,14 +3454,23 @@ function saveGang(id) {
     let i = 0;
     for (const row of $$('.skrow', ov)) {
       const l = $('[data-skl]', row).value.trim();
-      const rv = evalAmt($('[data-skr]', row).value || '0');
-      if (!l) continue;
-      if (!(rv >= 0)) return void (err.textContent = l + ' નો ભાવ ખોટો છે');
       let k = row.dataset.k;
-      if (!k) k = 's' + Date.now().toString(36).slice(-4) + i++;
       const prev = old.get(k);
+      if (!l) {
+        // a name made empty takes the skill out of the gang — not one that has hajri: its heads of past days would
+        // still count as hajri but earn nothing any more, and would have no line on their day's page
+        if (ex && k && skillUsed(ex.id, k)) return void (err.textContent = '"' + ((prev && prev.l) || k) + '" ની હાજરી ભરેલી છે — એ કાઢી શકાય નહીં. નામ પાછું લખો; હવે ન વપરાતો હોય તો ફક્ત હાજરી 0 રાખો.');
+        continue;
+      }
+      const rt = $('[data-skr]', row).value.trim();
+      // an empty bhav box on a skill that has a bhav = no change (as in the labourer's form), never "0 from that day"
+      const rv = rt === '' ? (prev ? rateOnList(prev.rates, rf) : 0) : evalAmt(rt);
+      if (!(rv >= 0)) return void (err.textContent = l + ' નો ભાવ ખોટો છે');
+      if (!k) k = 's' + Date.now().toString(36).slice(-4) + i++;
       let rates = prev && prev.rates && prev.rates.length ? prev.rates.slice() : [];
-      if (!rates.length) rates = [{ f: '2000-01-01', r: rv }];
+      // the first real bhav of a skill is for all its days (as for a labourer): a gang a supervisor started, or one
+      // saved without a bhav, holds "0 from the start", and hajri filled before the bhav was typed must not earn ₹0
+      if (!rates.some((x) => Number(x.r) > 0)) rates = [{ f: '2000-01-01', r: rv }];
       else if (rateOnList(rates, rf) !== rv) {
         rates = rates.filter((x) => x.f !== rf);
         rates.push({ f: rf, r: rv });
@@ -3845,8 +4203,8 @@ function viewReport() {
         money(ls.theyOwe) +
         '</span></div></div>'
       : '') +
-    (Math.round(cl.retDue) ? '<div class="kpi"><div class="l">Client પાસે Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
-    (isOwner() && Math.round(depositsSummary().due) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>' : '') +
+    (Math.round(Math.abs(cl.retDue)) ? '<div class="kpi"><div class="l">Client પાસે Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
+    (isOwner() && Math.round(Math.abs(depositsSummary().due)) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
@@ -3949,7 +4307,7 @@ function raCard() {
     '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
     money(all.retDue || 0) +
     '</div></div>' +
-    (isOwner() && Math.round(depositsSummary().due)
+    (isOwner() && Math.round(Math.abs(depositsSummary().due))
       ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>'
       : '') +
     '<div class="kpi"><div class="l">TDS (FY ' +
@@ -3985,8 +4343,47 @@ function openSheet(title, body, foot, opts) {
     '</div>' +
     (foot ? '<div class="sh-f">' + foot + '</div>' : '') +
     '</div>';
+  // The second tap of a double tap lands in the form the first one opened: on a chip, the date, an account. A tap at the
+  // same spot within 0.45 s of opening is not acted on (it used to change the type, item or account without a word).
+  // (Anything typed in between makes the next tap a deliberate one.)
+  const op = UI.tapAt && performance.now() - UI.tapAt.t < 1000 ? UI.tapAt : null;
+  ov.addEventListener('input', () => (ov.typed = true), true);
+  // A form's message line ("…-err", at the end of the form) is brought into view when something is written in it: on a
+  // phone it is below the fold, and a Save that only wrote a message there looked as if nothing had happened (a second
+  // tap then answered a question the user never saw).
+  if (window.MutationObserver)
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        if (el && el.matches('.err[id]') && el.textContent.trim()) {
+          try {
+            el.scrollIntoView({ block: 'nearest' });
+          } catch (e) {}
+          return;
+        }
+      }
+    }).observe(ov, { childList: true, characterData: true, subtree: true });
+  if (op) {
+    const t0 = performance.now();
+    let first = true; // only the first tap in the new form can be the second half of a double tap
+    ov.addEventListener(
+      'click',
+      (e) => {
+        if (!first) return;
+        first = false;
+        if (!ov.typed && performance.now() - t0 < 450 && Math.abs(e.clientX - op.x) < 32 && Math.abs(e.clientY - op.y) < 32) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
+  }
   ov.addEventListener('click', (e) => {
-    if (e.target === ov && !opts.noDismiss) closeSheet();
+    if (e.target !== ov || opts.noDismiss) return;
+    // something typed in it is not thrown away by a tap beside the form (✕ closes it)
+    if (ov.typed) return toast('ભરેલું form બંધ કરવું હોય તો ઉપર ✕ દબાવો');
+    closeSheet();
   });
   root.appendChild(ov);
   if (opts.a4) ov.a4 = opts.a4; // true = print the sheet as it stands; a function = the papers it offers
@@ -4193,7 +4590,9 @@ function sheetLab(id, gid) {
   const isNew = !id;
   const mem = isMember();
   const rate = isNew ? '' : curRate(l);
-  const gs = gangsForSite(l.s || UI.site).filter((g) => g.md !== 'count' && (g.act !== false || g.id === l.g));
+  // his own gang is always in the list, also when it is counted by heads now or is stopped: a list without it would
+  // show "no gang" and any Save of this form would take him (and his old hajri money) out of the gang
+  const gs = gangsForSite(l.s || UI.site).filter((g) => g.id === l.g || (g.md !== 'count' && g.act !== false));
   const body =
     '<div class="fld"><label>નામ</label><input class="inp" id="l-n" value="' +
     esc(l.n) +
@@ -4372,7 +4771,13 @@ function sheetLabDetail(id) {
     ov.kind = 'labdetail';
     return;
   }
-  const prev = a.baki - m.baki;
+  // what was still due before the open month: everything, less this month and less the months after it (the card of
+  // an earlier month used to show a later month's due here)
+  let later = 0,
+    lastYm = ym;
+  for (const r of S.rec.values()) if (!r.x && r.l === id && r.d && r.d.slice(0, 7) > lastYm) lastYm = r.d.slice(0, 7);
+  for (let mm = addMonths(ym, 1); mm <= lastYm; mm = addMonths(mm, 1)) later += labStats(id, mm).baki;
+  const prev = Math.round((a.baki - m.baki - later) * 100) / 100;
   const lim = upadLimit(id);
   const rows = [];
   for (const r of S.rec.values()) if (!r.x && r.l === id && (r.t === 'upad' || r.t === 'settle') && r.d.startsWith(ym)) rows.push(r);
@@ -4645,7 +5050,7 @@ function renderTxBody(ov) {
     (bill ? '' : ' autofocus') +
     '>' +
     (D.a && isNaN(amtN)
-      ? '<div class="err">રકમ ખોટી છે</div>'
+      ? '<div class="err">રકમ ખોટી છે' + esc(commaHint(D.a)) + '</div>'
       : D.a && String(amtN) !== String(D.a).trim() && !isNaN(amtN)
         ? '<div class="small mut num">= ' + money(amtN) + '</div>'
         : '') +
@@ -4722,13 +5127,16 @@ function renderTxBody(ov) {
       '</div></div>'
     : '';
   sec.party = '';
-  if (T.party) {
+  // a cash purchase from a supplier ("+ રોકડ ખરીદી" on his page) is an expense that names him: the box is shown for an
+  // expense that has a party, so he can be seen, changed or taken off — and is kept on Save
+  const cashBuy = D.t === 'exp' && !!D.pt;
+  if (T.party || cashBuy) {
     const kinds = D.t === 'inc' || T.dk ? (T.dk ? ['client'] : null) : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
-    const popt = T.party === 'opt' || (isMember() && D.t !== 'pay');
+    const popt = T.party === 'opt' || cashBuy || (isMember() && D.t !== 'pay');
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
-      (bill ? 'પાર્ટી (supplier)' : 'પાર્ટી') +
+      (bill ? 'પાર્ટી (supplier)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
       (popt ? ' (optional)' : '') +
       '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
@@ -4863,12 +5271,27 @@ function saveTx(editId, more) {
     if (!(mr >= 0)) return void (err.textContent = 'ભાવ લખો');
     D.a = String(Math.round(mq * mr * 100) / 100);
   }
+  if (bill && String(D.q == null ? '' : D.q).trim() !== '' && !(evalAmt(D.q) >= 0)) return void (err.textContent = 'જથ્થો ખોટો છે — ફક્ત આંકડા લખો' + commaHint(D.q));
   const q = bill ? evalAmt(D.q) || 0 : 0;
+  if (D.t === 'inc') {
+    const raErr = raCheck(D); // a Gross or a deduction that cannot be read is said, never skipped
+    if (raErr) return void (err.textContent = raErr);
+  }
   if (D.t === 'inc' && raNet(D) && String(D.a).trim() === '') D.a = String(raNet(D).net); // gross − deductions = what came in
-  const a = (bill || cnt) && String(D.a).trim() === '' ? 0 : evalAmt(D.a);
+  const a = bill && String(D.a).trim() === '' ? 0 : evalAmt(D.a); // a cash count needs a figure, 0 too: an empty box is not a count
   if (!(a >= 0) || (!bill && !cnt && !(a > 0))) {
-    err.textContent = cnt ? 'ગણેલી રકમ લખો (0 પણ ચાલે)' : 'રકમ લખો (0 થી વધારે)';
+    err.textContent = (cnt ? 'ગણેલી રકમ લખો (0 પણ ચાલે)' : 'રકમ લખો (0 થી વધારે)') + commaHint(D.a);
     return;
+  }
+  if (D.t === 'inc' && raNet(D)) {
+    // the amount received and gross − deductions do not agree (an RA bill changed later keeps the amount typed before):
+    // the bank credit may well be right, so it is asked once and then saved as it stands
+    const net = raNet(D).net,
+      key = a + '|' + net;
+    if (Math.abs(a - net) >= 1 && D.raAsk !== key) {
+      D.raAsk = key;
+      return void (err.textContent = 'મળેલી રકમ ' + money(a) + ' અને Gross − કપાત ' + money(net) + ' સરખા નથી — બરાબર હોય તો ફરી Save દબાવો.');
+    }
   }
   if (mem && me().days && D.d < addDays(todayISO(), -me().days)) {
     err.textContent = me().days + ' દિવસથી જૂની તારીખની entry owner જ કરી શકે';
@@ -4877,6 +5300,13 @@ function saveTx(editId, more) {
   if (!D.d) {
     err.textContent = 'તારીખ લખો';
     return;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(D.d) || D.d < '1900' || parseISO(D.d).getFullYear() !== Number(D.d.slice(0, 4)))
+    return void (err.textContent = 'તારીખ ખોટી છે — વર્ષ 4 આંકડામાં લખો (દા.ત. ' + todayISO().slice(0, 4) + ')'); // a year typed "26" comes as 0026
+  // a year typed short ("26"), or a day after tomorrow: such an entry is in no month anybody opens, yet it moves the cash
+  if ((D.d < '2015-01-01' || D.d > addDays(todayISO(), 1)) && D.dAsk !== D.d) {
+    D.dAsk = D.d;
+    return void (err.textContent = 'તારીખ ' + fmtD(D.d, { year: true }) + (D.d < '2015-01-01' ? ' બહુ જૂની' : ' આવતી કાલ પછીની') + ' છે — બરાબર હોય તો ફરી Save દબાવો.');
   }
   if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
   if (T.lab && !D.l && !D.g) {
@@ -4896,7 +5326,8 @@ function saveTx(editId, more) {
     return;
   }
   if (D.t === 'upad' && !D.confirm && (!mem || can('upad'))) {
-    const lim = upadLimit(D.g || D.l);
+    const mine = prev && prev.t === 'upad' && !prev.x && (prev.g || prev.l) === (D.g || D.l) ? Number(prev.a) || 0 : 0;
+    const lim = upadLimit(D.g || D.l, mine);
     if (a > lim.limit) {
       D.confirm = true;
       renderTxBody(ov);
@@ -4915,7 +5346,7 @@ function saveTx(editId, more) {
   r.p = T.cash || cnt ? D.p : '';
   r.m = T.cash ? D.m : cnt ? 'cash' : '';
   r.c = T.cat ? D.c : T.dk ? D.c || 'emd' : '';
-  r.pt = T.party ? D.pt : '';
+  r.pt = T.party || D.t === 'exp' ? D.pt || '' : ''; // an expense keeps the supplier it was bought from (cash purchase)
   r.l = T.lab && !D.g ? D.l : '';
   if (T.lab && D.g) r.g = D.g;
   else delete r.g;
@@ -4947,6 +5378,8 @@ function saveTx(editId, more) {
   const saved = Object.assign({}, r);
   closeSheet();
   render();
+  const below = topSheet(); // a list the form was opened from (a gang's ઉપાડ યાદી) shows the change at once
+  if (below && below.refresh) below.refresh();
   const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || 'માલ') + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
   toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? MEMBER_TL[D.t] : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))), () => {
     if (prev) putLocal(prev);
@@ -5482,7 +5915,7 @@ function myPoolCard() {
       ': <b class="num">' +
       money(st.last.a) +
       '</b>' +
-      (Math.round(st.lastDiff) ? ' · ફરક <b class="num ' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">' + money(st.lastDiff, true) + '</b>' : ' · <span class="inc">✔ મળે છે</span>') +
+      (Math.round(Math.abs(st.lastDiff)) ? ' · ફરક <b class="num ' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">' + money(st.lastDiff, true) + '</b>' : ' · <span class="inc">✔ મળે છે</span>') +
       '</div>';
   for (const x of st.unacked.slice(0, 3))
     h +=
@@ -5642,7 +6075,7 @@ function saveCount() {
   closeAllSheets();
   render();
   const st = poolStatement(r.p);
-  toast('ગણતરી નોંધી: ' + money(a) + (Math.round(st.lastDiff) ? ' · ફરક ' + money(st.lastDiff, true) : ' · ✔ મળે છે'));
+  toast('ગણતરી નોંધી: ' + money(a) + (Math.round(Math.abs(st.lastDiff)) ? ' · ફરક ' + money(st.lastDiff, true) : ' · ✔ મળે છે'));
 }
 /** Owner: mark entries as checked (a supervisor can no longer change them). */
 function verifyIds(ids, on) {
@@ -5760,7 +6193,7 @@ function supervisorCard() {
       if (p.sv) for (const r of S.rec.values()) if (r.by === p.sv && needsCheck(r)) unv++;
       const bits = [];
       if (st.unacked.length) bits.push('<span class="upad">⏳ ' + st.unacked.length + ' સ્વીકાર બાકી</span>');
-      if (st.last) bits.push('ગણતરી ' + fmtD(st.last.d) + (Math.round(st.lastDiff) ? ' <span class="' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">ફરક ' + money(st.lastDiff, true) + '</span>' : ' ✔'));
+      if (st.last) bits.push('ગણતરી ' + fmtD(st.last.d) + (Math.round(Math.abs(st.lastDiff)) ? ' <span class="' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">ફરક ' + money(st.lastDiff, true) + '</span>' : ' ✔'));
       if (unv) bits.push('<span class="upad">' + unv + ' ચકાસવાની</span>');
       return (
         '<button class="it" data-act="pool-open" data-p="' +
@@ -5798,6 +6231,32 @@ function raNet(D) {
     if (v > 0) k += v;
   }
   return { g, k, net: Math.round((g - k) * 100) / 100 };
+}
+/** The kinds of party an entry of this type may name (null = any): the entry form's own rule. */
+function partyKinds(t) {
+  if (t === 'inc') return null;
+  if ((TYPES[t] || {}).dk) return ['client'];
+  if (['lin', 'lrep', 'lout', 'lrec'].includes(t)) return ['lender'];
+  return ['vendor', 'mukadam'];
+}
+/**
+ * What is wrong with the RA boxes as they were typed ('' = nothing). A box that cannot be read ("2%", a comma for the
+ * point) used to be skipped, and deductions typed without a Gross were not kept at all: the whole gross was then
+ * recorded as received, or the TDS / retention was missing from the year's figures. Now it is said and nothing is saved.
+ */
+function raCheck(D) {
+  const gsT = String(D.gs == null ? '' : D.gs).trim();
+  if (gsT && !(evalAmt(gsT) > 0)) return 'Gross બિલ રકમ ખોટી છે — ફક્ત આંકડા લખો' + commaHint(gsT);
+  let any = false;
+  for (const [x, l] of DED) {
+    const t = String((D.dd || {})[x] == null ? '' : (D.dd || {})[x]).trim();
+    if (!t) continue;
+    const v = evalAmt(t);
+    if (!(v >= 0)) return l + ' ની કપાત ખોટી છે — ટકા નહીં, રકમ લખો (ફક્ત આંકડા)' + commaHint(t);
+    if (v > 0) any = true;
+  }
+  if (any && !gsT) return 'કપાત લખી છે તો Gross બિલ રકમ પણ લખો (મળેલી રકમ + કપાત)';
+  return '';
 }
 function raSection(D) {
   if (!(D.showRa || D.gs || D.ra || D.rel))
@@ -5969,9 +6428,9 @@ function sheetKharchi(scope) {
 function saveKharchi() {
   const ov = topSheet();
   if (isMember() && isLockedDay(UI.site, UI.date)) return void ($('#k-err', ov).textContent = BLOCK_WHY.locked);
-  const a = evalAmt($('#k-a', ov).value);
+  const a = Math.round(evalAmt($('#k-a', ov).value) * 100) / 100; // to the paisa, like every other amount
   if (!(a > 0)) {
-    $('#k-err', ov).textContent = 'રકમ લખો';
+    $('#k-err', ov).textContent = 'રકમ લખો' + commaHint($('#k-a', ov).value);
     return;
   }
   const p = isMember() ? me().payer || '' : ($('#k-p .on', ov) || { dataset: {} }).dataset.p;
@@ -5984,6 +6443,16 @@ function saveKharchi() {
   if (!ids.length) {
     $('#k-err', ov).textContent = 'કોઈ મજૂર પસંદ નથી';
     return;
+  }
+  if (!isMember() || can('upad')) {
+    // above the advance limit of some of them: said once, saved on the second tap (as for a single advance)
+    const over = ids.filter((l) => a > upadLimit(l).limit);
+    const key = a + '|' + ids.join();
+    if (over.length && ov.dataset.overOk !== key) {
+      ov.dataset.overOk = key;
+      $('#k-err', ov).textContent = over.length + ' મજૂરની limit થી વધારે (' + over.slice(0, 3).map((l) => nameOf(l)).join(', ') + (over.length > 3 ? '…' : '') + ') — છતાં નોંધવું હોય તો ફરી Save દબાવો.';
+      return;
+    }
   }
   const made = [];
   for (const l of ids) {
@@ -6245,6 +6714,38 @@ function saveCats() {
 
 /* ---------- cloud (own Google Sheet), users, invite links ---------- */
 const PERM_L = PERMS;
+/** Changes made on this device that the Sheet did not take, because somebody else had changed, checked or closed the
+ *  entry meanwhile. The entry now shows the stored version; this list stays until the user has looked at it. */
+const LOST_WHY = { changed: 'બીજાએ આ entry બદલી હતી', verified: 'owner એ ચકાસી લીધી હતી', locked: 'એ દિવસનો હિસાબ owner એ બંધ કર્યો હતો' };
+function lostCard() {
+  const list = S.meta.lost || [];
+  if (!list.length) return '';
+  return (
+    '<div class="card" id="lostcard"><div class="exp" style="font-weight:700">⚠ તમારા ' +
+    list.length +
+    ' ફેરફાર Sheet માં ગયા નથી</div><div class="small mut">નીચેની entries માં અત્યારે Sheet ની વિગત દેખાય છે. તમારો ફેરફાર હજી જોઈતો હોય તો entry ખોલીને ફરી કરો.</div>' +
+    list
+      .slice(-10)
+      .reverse()
+      .map((o) => {
+        const r = S.rec.get(o.id);
+        const what = r ? [r.d ? fmtD(r.d) : '', r.t === 'att' ? 'હાજરી' + (r.l ? ' · ' + esc(nameOf(r.l)) : '') : (TYPES[r.t] || {}).l || r.t, r.a ? money(r.a) : ''].filter(Boolean).join(' · ') : 'entry';
+        return '<div class="small" style="margin-top:6px">' + what + ' — ' + (LOST_WHY[o.why] || o.why) + '</div>';
+      })
+      .join('') +
+    '<div class="chipwrap" style="margin-top:8px"><button class="btn sm" data-act="lost-ok">બરાબર, જોઈ લીધું</button></div></div>'
+  );
+}
+/** One line of the Cloud sheet: unsent entries also go with the app closed (where the browser can do that), and when that last happened. */
+function bgLine() {
+  if (!Sync.bgOn()) return '<div class="small mut" id="bgline" style="margin-top:6px">આ browser માં app બંધ હોય ત્યારે sync થતું નથી — બાકી entries app ખોલો ત્યારે જશે.</div>';
+  const l = S.meta.bgl;
+  return (
+    '<div class="small mut" id="bgline" style="margin-top:6px">App બંધ હોય તો પણ બાકી entries net મળતાં આપમેળે Sheet માં જાય છે' +
+    (l && l.t ? ' · છેલ્લે એ રીતે ' + (Number(l.n) || 0) + ' entry, ' + esc(fmtWhen(l.t)) : '') +
+    '.</div>'
+  );
+}
 function fmtAgo(ms) {
   if (!ms) return 'ક્યારેય નહીં';
   const m = Math.round((Date.now() - ms) / 60000);
@@ -6283,7 +6784,10 @@ function sheetCloud() {
       (Sync.lastOk ? fmtAgo(Sync.lastOk) : 'net ચાલુ હોય ત્યારે આપમેળે થશે') +
       '</div></div></div><div class="small mut" style="margin-top:8px">' +
       [Sync.err ? esc(Sync.err) : '', S.meta.bv ? 'Sheet script v' + esc(S.meta.bv) : ''].filter(Boolean).join(' · ') +
-      '</div></div>' +
+      '</div>' +
+      bgLine() +
+      '</div>' +
+      lostCard() +
       (S.meta.bv && !verGE(S.meta.bv, SHEET_VER)
         ? '<div class="warn">⚠ Sheet નો code (v' +
           esc(S.meta.bv) +
@@ -6308,13 +6812,27 @@ function sheetCloud() {
     '',
   );
 }
-async function cloudConnect(url, key, btn) {
+/** This device already works with a Sheet, and `url` is another one. */
+function otherSheet(url) {
+  const cur = Sync.cfg();
+  return !!cur && cur.url !== String(url || '').trim();
+}
+const OTHER_SHEET_MSG = 'આ device પહેલેથી એક Google Sheet સાથે જોડાયેલું છે. બીજી Sheet સાથે જોડવું હોય તો પહેલાં Cloud માં "આ device ને છૂટું કરો" કરો.';
+async function cloudConnect(url, key, btn, viaLink) {
   const ov = topSheet();
   const err = ov && $('#c-err', ov);
   try {
+    // A device that works with one Sheet is never moved to another in one step: its entries would be sent to wherever
+    // the new address points. It has to be disconnected first, by hand. (Checked before anything is sent anywhere.)
+    if (otherSheet(url)) {
+      if (err) err.textContent = OTHER_SHEET_MSG;
+      else toast(OTHER_SHEET_MSG);
+      return;
+    }
     if (btn) btn.disabled = true;
     if (err) err.textContent = 'તપાસું છું… (પહેલી વાર 10 સેકન્ડ લાગી શકે)';
     const h = await Sync.hello(url, key);
+    if (otherSheet(h.url)) throw new Error(OTHER_SHEET_MSG);
     const same = !!(S.meta.me && S.meta.cfg && S.meta.me.uid === h.j.me.uid && S.meta.cfg.url === h.url);
     if ((h.j.me.role === 'member' || isMember()) && S.rec.size && !same && !(btn && btn.dataset.sure)) {
       if (btn) {
@@ -6333,6 +6851,17 @@ async function cloudConnect(url, key, btn) {
           '" તરીકે જોડાવાથી તે આ device માંથી ભૂંસાઈ જશે.';
       return;
     }
+    if (viaLink && h.j.me.role !== 'member' && !isMember() && !Sync.cfg() && S.rec.size && !(btn && btn.dataset.sure)) {
+      // a link that joins this device as the owner of a Sheet: everything this device holds would be sent up to it. A
+      // link can come from anybody, so that is said in words and needs a second tap.
+      if (btn) {
+        btn.dataset.sure = '1';
+        btn.disabled = false;
+        btn.textContent = 'હા, આ મારી પોતાની Sheet ની link છે — જોડો';
+      }
+      if (err) err.textContent = 'આ device માં ' + S.rec.size + ' records છે. જોડશો તો એ બધા આ link ની Google Sheet માં upload થશે. Link તમે પોતે તમારી Sheet ના Cloud screen માંથી બનાવી હોય તો જ આગળ વધો.';
+      return;
+    }
     closeAllSheets();
     toast('જોડાઈ ગયું: ' + h.j.me.name + ' — sync ચાલુ…');
     await Sync.attach(h);
@@ -6345,9 +6874,21 @@ async function cloudConnect(url, key, btn) {
   }
 }
 function sheetJoin(inv) {
+  if (otherSheet(inv.url)) {
+    // this device works with a Sheet already and the link is for another one: a link never changes the Sheet
+    openSheet(
+      'આ link બીજી Sheet ની છે',
+      '<div class="warn">આ device પહેલેથી ' +
+        (isMember() ? 'supervisor' : 'owner') +
+        ' તરીકે એક Google Sheet સાથે જોડાયેલું છે, અને આ link બીજી Sheet સાથે જોડવાની છે. Link થી Sheet બદલાતી નથી — <b>કંઈ બદલાયું નથી, કંઈ મોકલાયું નથી.</b></div>' +
+        '<div class="note">આ link તમારી પોતાની કે તમારા owner ની ન હોય તો તેને અવગણો. ખરેખર બીજી Sheet સાથે જોડાવું હોય તો પહેલાં ⋮ → Cloud → "આ device ને છૂટું કરો" કરો, પછી link ફરી ખોલો.</div>',
+      '<button class="btn grow" data-act="sheet-close">બરાબર</button>',
+    );
+    return;
+  }
   openSheet(
     'Cloud સાથે જોડાવું?',
-    '<div class="note">તમને મોકલેલી link માં આ app ને owner ની Google Sheet સાથે જોડવાની key છે. જોડ્યા પછી તમારી entries આપમેળે owner સુધી પહોંચશે.</div><div class="err" id="c-err"></div>',
+    '<div class="note">તમને મોકલેલી link માં આ app ને owner ની Google Sheet સાથે જોડવાની key છે. જોડ્યા પછી તમારી entries આપમેળે owner સુધી પહોંચશે. Link owner એ પોતે મોકલી હોય તો જ જોડો.</div><div class="err" id="c-err"></div>',
     '<button class="btn pri grow" data-act="join-yes">જોડો</button>',
     {
       onMount(ov) {
@@ -6462,7 +7003,12 @@ async function saveUser(uid, btn) {
     btn.disabled = true;
     err.textContent = 'Save થાય છે…';
     if (user.payer === '__new__') {
-      const p = putLocal({ id: newId(), t: 'payer', n: name, o: payers().length + 1 }, { silent: true });
+      // the pool made by an earlier try of this same form (the net failed after it) is used again: a second try used
+      // to leave one more pool with his name on every site
+      let p = ov.newPayer ? S.rec.get(ov.newPayer) : null;
+      if (!p || p.t !== 'payer' || p.x) p = putLocal({ id: newId(), t: 'payer', n: name, o: payers().length + 1 }, { silent: true });
+      else if (p.n !== name) p = putLocal(Object.assign({}, p, { n: name }), { silent: true });
+      ov.newPayer = p.id;
       user.payer = p.id;
       await Sync.run(); // the new pool must reach the Sheet before the user's first entry points to it
     } else {
@@ -6545,7 +7091,7 @@ async function cloudAct(act, el, ov) {
       await cloudConnect($('#c-url', ov).value, $('#c-key', ov).value, el);
       return true;
     case 'join-yes':
-      await cloudConnect(ov.inv.url, ov.inv.key, el);
+      await cloudConnect(ov.inv.url, ov.inv.key, el, true);
       return true;
     case 'cloud-off':
       if (!el.dataset.sure) {
@@ -6556,6 +7102,13 @@ async function cloudAct(act, el, ov) {
       closeAllSheets();
       await Sync.detach();
       toast('આ device cloud થી છૂટું થયું');
+      return true;
+    case 'lost-ok':
+      S.meta.lost = [];
+      persistMeta();
+      renderBadge();
+      closeAllSheets();
+      sheetCloud();
       return true;
     case 'syncnow': {
       closeAllSheets();
@@ -6938,6 +7491,26 @@ async function exportJson() {
   const txt = JSON.stringify({ app: 'convex-tracker', v: 1, exported: new Date().toISOString(), count: recs.length, records: recs });
   await saveFile('CONVEX_TRACKER-backup-' + todayISO() + '.json', txt);
 }
+/** The kinds of record a backup can hold. */
+const TYPE_OK = new Set(['site', 'lab', 'party', 'payer', 'set', 'gang', 'att'].concat(Object.keys(TYPES)));
+/** What a backup file held, once the user said yes. */
+function applyImport(ov) {
+  const list = (ov && ov.imp) || [];
+  let n = 0;
+  for (const r of list) {
+    const loc = S.rec.get(r.id);
+    if (loc && loc.u >= (Number(r.u) || 0)) continue; // changed here meanwhile
+    delete r.rj;
+    S.rec.set(r.id, r);
+    idbQueue.push(r);
+    Sync.markDirty(r.id);
+    n++;
+  }
+  closeSheet();
+  flushIdb();
+  render();
+  toast(n + ' records import થયા (નવા / newer)');
+}
 function importJson() {
   const inp = document.createElement('input');
   inp.type = 'file';
@@ -6951,20 +7524,50 @@ function importJson() {
         const j = JSON.parse(rd.result);
         const list = Array.isArray(j) ? j : j.records;
         if (!Array.isArray(list)) throw new Error('format');
-        let n = 0;
+        // nothing is merged before the user has seen what the file holds: a wrong file (another person's books) used
+        // to be merged at once and queued for the Sheet
+        let nNew = 0,
+          nNewer = 0,
+          nOld = 0,
+          bad = 0;
+        const take = [],
+          siteN = [];
         for (const r of list) {
-          if (!r || !r.id || !r.t || r.t === 'pbal') continue;
+          if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 80 || typeof r.t !== 'string' || !TYPE_OK.has(r.t) || r.t === 'pbal') {
+            bad++;
+            continue;
+          }
           const loc = S.rec.get(r.id);
-          if (loc && loc.u >= (r.u || 0)) continue;
-          delete r.rj;
-          S.rec.set(r.id, r);
-          idbQueue.push(r);
-          Sync.markDirty(r.id);
-          n++;
+          if (loc && loc.u >= (Number(r.u) || 0)) {
+            nOld++;
+            continue;
+          }
+          if (loc) nNewer++;
+          else nNew++;
+          if (r.t === 'site' && !r.x && !loc) siteN.push(String(r.n || ''));
+          take.push(r);
         }
-        flushIdb();
-        render();
-        toast(n + ' records import થયા (નવા/newer)');
+        if (!take.length) return toast('આ file માં નવું કંઈ નથી' + (nOld ? ' (' + nOld + ' records આ device માં પહેલેથી છે)' : ''));
+        openSheet(
+          'Backup import કરવું?',
+          '<div class="card"><div>' +
+            nNew +
+            ' નવા records' +
+            (nNewer ? ' · ' + nNewer + ' આ device કરતાં નવા' : '') +
+            (nOld ? ' · ' + nOld + ' જૂના (લેવાશે નહીં)' : '') +
+            (bad ? ' · ' + bad + ' વાંચી શકાયા નહીં' : '') +
+            '</div>' +
+            (siteN.length ? '<div class="small" style="margin-top:6px">નવી sites: <b>' + siteN.slice(0, 6).map(esc).join(', ') + (siteN.length > 6 ? '…' : '') + '</b></div>' : '') +
+            '</div><div class="warn">Import પછી આ records ' +
+            (Sync.cfg() ? 'તમારી Google Sheet માં પણ જશે.' : 'આ device ના હિસાબમાં ગણાશે.') +
+            ' File તમારા પોતાના backup ની જ હોય તો આગળ વધો.</div>',
+          '<button class="btn pri grow" data-act="import-yes">હા, import કરો</button>',
+          {
+            onMount(ov) {
+              ov.imp = take;
+            },
+          },
+        );
       } catch (e) {
         toast('Import fail: ' + e.message);
       }
@@ -8422,7 +9025,7 @@ function sheetAttNum(labId) {
 
 /* ---------- events ---------- */
 const OWNER_ACTS = new Set(
-  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
+  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json import-yes users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
     ' ',
   ),
 );
@@ -8453,12 +9056,29 @@ const PERM_ACTS = {
   kharchi: 'upad',
   'kharchi-save': 'upad',
 };
+document.addEventListener('pointerdown', (e) => (UI.tapAt = { x: e.clientX, y: e.clientY, t: performance.now() }), true);
+/** What a form holds at this moment (its boxes and chosen chips): a tap after a change is never taken for a double tap. */
+function formSig(ov) {
+  if (!ov) return '';
+  return [...ov.querySelectorAll('input,select,textarea')].map((e) => (e.type === 'checkbox' ? e.checked : e.value)).join('\u0001') + '\u0002' + [...ov.querySelectorAll('.on')].map((e) => e.textContent).join('\u0001');
+}
+/** Buttons that save, delete or confirm — some ask for a second tap after a warning. */
+const TAP2_RE = /-save$|-del$|^(join-yes|cloud-connect|cloud-off|user-key)$/;
 document.addEventListener('click', async (e) => {
   if (!S.loaded || S.stale) return; // nothing is acted on before the stored data is in, or in a copy that was replaced by a newer window
   const el = e.target.closest('[data-act],[data-t],[data-c],[data-p],[data-m],[data-p2],[data-m2],[data-d]');
   if (!el) return;
   const act = el.dataset.act;
   const ov = topSheet();
+  if (act && TAP2_RE.test(act)) {
+    // the same button tapped again within 0.7 s, its form open and unchanged in between, is a double tap, not an answer:
+    // a warning that asks for a second tap ("same challan", "above the limit", "same name", "sure?") has to be seen first
+    const now = performance.now(),
+      l = UI.tap2,
+      sig = formSig(ov);
+    if (l && l.act === act && l.ov === ov && now - l.t < 700 && l.sig === sig) return;
+    UI.tap2 = { act, ov, t: now, sig };
+  }
   // chip selections inside tx sheet
   if (!act && ov && ov.D && $('#txb', ov) && $('#txb', ov).contains(el)) {
     readTxForm(ov);
@@ -8466,6 +9086,10 @@ document.addEventListener('click', async (e) => {
     if (el.dataset.t) {
       D.t = el.dataset.t;
       D.confirm = false;
+      // a party that does not belong to the new kind of entry is not carried along (a client on an expense, a supplier
+      // on a loan): the entry would name somebody it has nothing to do with
+      const ks = partyKinds(D.t);
+      if (D.pt && ks && !ks.includes((S.rec.get(D.pt) || {}).k)) D.pt = '';
     } else if (el.dataset.c !== undefined) D.c = el.dataset.c;
     else if (el.dataset.p2) D.p2 = el.dataset.p2;
     else if (el.dataset.m2) D.m2 = el.dataset.m2;
@@ -8567,6 +9191,13 @@ document.addEventListener('click', async (e) => {
     }
     case 'cat-rm': {
       const st = Object.assign({}, settings());
+      const cat = (st.cats || [])[Number(el.dataset.ci)];
+      let used = 0;
+      if (cat) for (const r of S.rec.values()) if (!r.x && r.c === cat.id && TYPES[r.t] && TYPES[r.t].cat) used++;
+      if (used) {
+        toast('"' + cat.l + '" ' + used + ' entry માં વપરાય છે — કાઢી શકાય નહીં (એ entries ની category પહેલાં બદલો)');
+        break;
+      }
       st.cats = (st.cats || []).filter((c, i) => i !== Number(el.dataset.ci));
       putLocal(st, { silent: true });
       closeSheet();
@@ -8621,6 +9252,9 @@ document.addEventListener('click', async (e) => {
       break;
     case 'import-json':
       importJson();
+      break;
+    case 'import-yes':
+      applyImport(ov);
       break;
     case 'sheet-close':
       closeSheet();
@@ -8888,6 +9522,10 @@ document.addEventListener('click', async (e) => {
       addWorkKind(ov);
       break;
     case 'gang-sk-add':
+      if ($$('.skrow', ov).length >= 8) {
+        toast('એક ગેંગમાં વધુમાં વધુ 8 પ્રકાર');
+        break;
+      }
       $('#g-sk', ov).insertAdjacentHTML('beforeend', '<div class="row skrow" data-k=""><input class="inp grow" data-skl placeholder="દા.ત. ફોરમેન"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" placeholder="ભાવ"></div>');
       break;
     case 'atth':
@@ -8895,7 +9533,10 @@ document.addEventListener('click', async (e) => {
       break;
     case 'atth-save': {
       const h = evalAmt($('#ot-h', ov).value || '0');
-      if (!(h >= 0 && h <= 24)) break;
+      if (!(h >= 0 && h <= 24)) {
+        toast('OT કલાક 0 થી 24 વચ્ચે લખો');
+        break;
+      }
       closeSheet();
       const a = attOn(el.dataset.l, UI.date);
       setAtt(el.dataset.l, a ? a.v : 1, h);
@@ -8912,13 +9553,19 @@ document.addEventListener('click', async (e) => {
       break;
     case 'gcnt-save': {
       const v = evalAmt($('#gn-v', ov).value || '0');
-      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) break;
+      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) {
+        toast(el.dataset.ot ? 'OT કલાક 0 થી 9999 વચ્ચે લખો' : 'સંખ્યા 0 થી 999 વચ્ચે લખો');
+        break;
+      }
       closeSheet();
       stepGang(el.dataset.g, el.dataset.k, 0, v, !!el.dataset.ot);
       break;
     }
     case 'gupad':
       sheetTx({ t: 'upad', g: el.dataset.g, s: UI.site });
+      break;
+    case 'gang-list':
+      sheetGangList(el.dataset.g);
       break;
     case 'gmapa':
       sheetTx({ t: 'mapa', g: el.dataset.g, s: UI.site, qu: 'sqft' });
@@ -9054,7 +9701,10 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && Prt.doc) return closeA4();
-  if (e.key === 'Escape' && UI.sheets.length) closeSheet();
+  if (e.key === 'Escape' && UI.sheets.length) {
+    if (topSheet().typed) return toast('ભરેલું form બંધ કરવું હોય તો ઉપર ✕ દબાવો'); // Esc pressed by mistake does not throw away what was typed
+    closeSheet();
+  }
   if (e.key === 'Enter' && e.target && e.target.id === 't-a') {
     const b = $('[data-act="tx-save"]', topSheet());
     if (b) b.click();
@@ -9079,7 +9729,15 @@ function showUpdate(worker) {
   el.id = 'upd';
   el.className = 'toast';
   el.innerHTML = '<span>નવું version આવ્યું છે</span><button>UPDATE</button>';
-  el.querySelector('button').onclick = () => worker.postMessage('skipWaiting');
+  el.querySelector('button').onclick = async () => {
+    // the version waiting NOW: when two releases came while the app stayed open, the first one is gone already
+    let w = worker;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.waiting) w = reg.waiting;
+    } catch (e) {}
+    w.postMessage('skipWaiting');
+  };
   document.body.appendChild(el);
 }
 function registerSW() {

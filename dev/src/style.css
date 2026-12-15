@@ -116,7 +116,8 @@ b,strong{font-weight:var(--wS)}
 .card>.kpis:last-child{margin-bottom:-12px;border-bottom:0;border-radius:0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px)}
 .card>.kpis:first-child{margin-top:-12px;border-top:0;border-radius:calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0}
 .card>.kpis:first-child:last-child{border-radius:calc(var(--radius) - 1px)}
-.sh-b>.kpis{flex:none}
+/* a sheet's body scrolls; nothing in it may be squeezed (a list would shrink and hide its last rows where nobody can scroll to them) */
+.sh-b>*{flex-shrink:0}
 .inc{color:var(--inc)} .exp{color:var(--exp)} .upad{color:var(--upad)} .lin{color:var(--lin)} .lout{color:var(--lout)} .neu{color:var(--fg)}
 /* chips: filters and choices; the chosen one is solid teal */
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:4px 14px;border-radius:999px;border:var(--bw) solid var(--line2);background:var(--card);color:var(--fg2);font-weight:var(--wM);font-size:14.5px;line-height:1.25;white-space:nowrap}
@@ -264,6 +265,11 @@ table.rep tr[data-act]{cursor:pointer}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom,0px));background:var(--fg);color:#fff;padding:11px 16px;border-radius:10px;display:flex;align-items:center;gap:14px;z-index:60;max-width:92%;box-shadow:0 4px 16px rgba(15,17,21,.3);font-weight:var(--wM);font-size:15px}
 .toast button{color:#7FD6D3;font-weight:700;min-height:36px;padding:0 6px}
 #upd.toast{bottom:auto;top:calc(env(safe-area-inset-top,0px) + var(--bh) + 62px)}
+/* while a form is open, a message never lies on it: it stands over the brand bar, lets every tap through and carries no
+   UNDO (on a laptop the message of the last save used to cover the next form's Save, with UNDO of the entry before
+   under the pointer); the UPDATE banner waits until the form is closed (UPDATE reloads the page) */
+#sheets:not(:empty)~#toasts .toast{top:calc(env(safe-area-inset-top,0px) + 4px);bottom:auto;pointer-events:none}
+#sheets:not(:empty)~#toasts .toast button,#sheets:not(:empty)~#upd{display:none}
 .empty{padding:26px 14px;text-align:center;color:var(--mut);display:flex;flex-direction:column;gap:10px;align-items:center}
 .empty b{color:var(--fg);font-size:17px}
 .colpick{display:flex;flex-wrap:wrap;gap:8px}

@@ -535,7 +535,9 @@ const near = (a, b) => Math.abs(a - b) < 0.005;
     closeAllSheets();
     sheetGang(g.id);
   });
+  await a.waitForTimeout(500); // a person looks at the form first (a tap at the spot of the last tap, just after a form opens, is taken for a double tap)
   await a.click('[data-act="gang-del"]');
+  await a.waitForTimeout(800); // a person reads the warning first (since 1.4 a repeat tap within 0.7 s is taken for a double tap)
   await a.click('[data-act="gang-del"]');
   ok('an empty gang deletes after a second tap', await a.evaluate(() => !gangsAll().some((g) => g.n === 'TEST ખાલી ગેંગ')));
 

@@ -283,9 +283,80 @@ function gangPage(g, d) {
         g.id +
         '">હિસાબ ચૂકવ્યો</button></div>'
       : '') +
+    // every advance / kharchi of the gang in one list (also those given to its members one by one)
+    (rates ? '<button class="btn wide" style="margin-top:8px" data-act="gang-list" data-g="' + g.id + '">ઉપાડ યાદી · ' + gangMoney(g.id).length + '</button>' : '') +
     '</div>';
   h += g.md === 'count' ? countRows(g, d) : memberRows(g, d);
   return h;
+}
+/** Advances, kharchi, final payments and measurement bills of a gang: on the gang and on its members; newest first. */
+function gangMoney(gid) {
+  const mem = new Set(gangMembers(gid).map((l) => l.id));
+  const out = [];
+  for (const r of S.rec.values()) if (!r.x && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && (r.g === gid || (r.l && mem.has(r.l)))) out.push(r);
+  return out.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.u - a.u));
+}
+/**
+ * "ઉપાડ યાદી": the whole list of one gang's advances and kharchi (and final payments, measurement bills), month by month,
+ * with the gang's totals on top — what the contractor's account is settled from. A row opens the entry; A4 gives the
+ * gang's account on paper.
+ */
+function sheetGangList(gid) {
+  const g = gangOf(gid);
+  if (!g) return;
+  const ov = openSheet('ઉપાડ યાદી — ' + g.n, gangListBody(gid), '', { a4: () => [['gang', 'ગેંગ ખાતું', () => docGang(gid)]] });
+  ov.refresh = () => {
+    if (gangOf(gid)) $('.sh-b', ov).innerHTML = gangListBody(gid); // an entry opened from the list and saved: the list follows
+  };
+}
+function gangListBody(gid) {
+  const ent = gangMoney(gid);
+  const st = gangStats(gid);
+  const mt = new Map();
+  for (const r of ent) {
+    const m = r.d.slice(0, 7);
+    const t = mt.get(m) || { up: 0, se: 0 };
+    if (r.t === 'upad') t.up = r2(t.up + r.a);
+    else if (r.t === 'settle') t.se = r2(t.se + r.a);
+    mt.set(m, t);
+  }
+  const chMap = challanCounts();
+  let list = '',
+    lastM = '';
+  for (const r of ent) {
+    const m = r.d.slice(0, 7);
+    if (m !== lastM) {
+      if (lastM) list += '</div>';
+      lastM = m;
+      const t = mt.get(m);
+      list +=
+        '<div class="dayhdr"><span>' +
+        fmtYM(m) +
+        '</span><span class="sp"></span>' +
+        (t.up ? '<span class="upad num">ઉપાડ ' + money(t.up) + '</span>' : '') +
+        (t.se ? '<span class="exp num">હિસાબ ' + money(t.se) + '</span>' : '') +
+        '</div><div class="list">';
+    }
+    list += txLine(r, chMap);
+  }
+  if (lastM) list += '</div>';
+  return (
+    '<div class="kpis"><div class="kpi"><div class="l">કુલ ઉપાડ / ખર્ચી</div><div class="v num upad">' +
+      money(st.upad) +
+      '</div></div><div class="kpi"><div class="l">હિસાબ ચૂકવ્યો</div><div class="v num">' +
+      money(st.settle) +
+      '</div></div><div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
+      money(st.earned) +
+      '</div></div><div class="kpi"><div class="l">બાકી (કુલ)</div><div class="v num ' +
+      (st.baki >= 0 ? 'inc' : 'exp') +
+      '">' +
+      money(st.baki) +
+      '</div></div></div>' +
+      (ent.length ? list : '<div class="note">હજી કોઈ ઉપાડ / ખર્ચી નથી.</div>') +
+      '<div class="small mut" style="margin-top:8px">' +
+      ent.length +
+      ' entries — entry પર tap કરી જોઈ / બદલી શકાય. ઉપર A4 માં આખું ગેંગ ખાતું (print / PDF, ઠેકેદારની સહી સાથે).</div>'
+  );
 }
 /** One labourer's row: name and bhav, A / ½ / P / 1½ / 2, OT hours, and an advance button where he is paid himself. */
 function labRow(l, d, withUpad) {
@@ -583,8 +654,12 @@ function sheetGang(id, wk) {
             const pf = $('#g-pmf', ov); // heads without names, or a contract by measurement: always paid to the contractor
             if (pf) pf.hidden = G.md === 'count' || G.bs === 'mapa';
           }
+          if (b && b.closest('[data-grp]').dataset.grp === 'bs') G.bsTouched = true;
           const bf = e.target.closest('[data-bf]');
-          if (bf) $('#g-bf', ov).value = bf.dataset.bf;
+          if (bf) {
+            $('#g-bf', ov).value = bf.dataset.bf;
+            G.bsTouched = true;
+          }
           const sw = e.target.closest('#g-act');
           if (sw) {
             const on = sw.dataset.on === '1' ? 0 : 1;
@@ -592,6 +667,8 @@ function sheetGang(id, wk) {
             sw.classList.toggle('on', !!on);
           }
         });
+        const bfBox = $('#g-bf', ov);
+        if (bfBox) bfBox.addEventListener('input', () => (G.bsTouched = true)); // the day a change of the way of payment starts
       },
     },
   );
@@ -609,6 +686,11 @@ function gangFirstDay(gid) {
 function curRateList(rates) {
   return rateOnList(rates, todayISO());
 }
+/** Does any hajri of this gang hold heads or OT hours of that skill? */
+function skillUsed(gid, k) {
+  for (const r of S.rec.values()) if (r.t === 'att' && !r.x && r.g === gid && ((Number((r.c || {})[k]) || 0) > 0 || (Number((r.oh || {})[k]) || 0) > 0)) return true;
+  return false;
+}
 function saveGang(id) {
   const ov = topSheet();
   const G = ov.G;
@@ -616,6 +698,7 @@ function saveGang(id) {
   const n = $('#g-n', ov).value.trim();
   if (!n) return void (err.textContent = 'નામ લખો');
   const ex = id ? gangOf(id) : null;
+  if (!ex && !UI.site && sites().length > 1) return void (err.textContent = 'ઉપર "બધી sites" છે — ગેંગ કઈ site ની છે તે માટે પહેલા ઉપરથી site પસંદ કરો');
   const sid = ex ? ex.s : UI.site || (sites()[0] || {}).id;
   if (!sid) return void (err.textContent = 'પહેલા site પસંદ કરો');
   const dup = sameName(gangsForSite(sid), n, id);
@@ -632,8 +715,10 @@ function saveGang(id) {
     if (bf <= gangFirstDay(ex ? ex.id : '')) bf = '2000-01-01'; // from its first day = the whole account
     let bsl = ((ex && ex.bsl) || []).slice();
     if (!bsl.length) bsl = [{ f: '2000-01-01', b: 'att' }];
-    // from that day on, this way only (later changes are replaced); days before keep the way they were settled
-    if (gangBasisOn({ bsl }, bf) !== G.bs || bsl.some((x) => x.f > bf && (x.b === 'mapa' ? 'mapa' : 'att') !== G.bs)) {
+    // from that day on, this way only (later changes are replaced); days before keep the way they were settled.
+    // Only when the way or its day was touched in this form: a Save for another reason (the name, a bhav, stop / start)
+    // must not replace a change that was entered for a day still to come.
+    if ((!ex || G.bsTouched) && (gangBasisOn({ bsl }, bf) !== G.bs || bsl.some((x) => x.f > bf && (x.b === 'mapa' ? 'mapa' : 'att') !== G.bs))) {
       bsl = bsl.filter((x) => x.f < bf);
       bsl.push({ f: bf, b: G.bs });
       bsl.sort((a, b) => (a.f < b.f ? -1 : 1));
@@ -647,14 +732,23 @@ function saveGang(id) {
     let i = 0;
     for (const row of $$('.skrow', ov)) {
       const l = $('[data-skl]', row).value.trim();
-      const rv = evalAmt($('[data-skr]', row).value || '0');
-      if (!l) continue;
-      if (!(rv >= 0)) return void (err.textContent = l + ' નો ભાવ ખોટો છે');
       let k = row.dataset.k;
-      if (!k) k = 's' + Date.now().toString(36).slice(-4) + i++;
       const prev = old.get(k);
+      if (!l) {
+        // a name made empty takes the skill out of the gang — not one that has hajri: its heads of past days would
+        // still count as hajri but earn nothing any more, and would have no line on their day's page
+        if (ex && k && skillUsed(ex.id, k)) return void (err.textContent = '"' + ((prev && prev.l) || k) + '" ની હાજરી ભરેલી છે — એ કાઢી શકાય નહીં. નામ પાછું લખો; હવે ન વપરાતો હોય તો ફક્ત હાજરી 0 રાખો.');
+        continue;
+      }
+      const rt = $('[data-skr]', row).value.trim();
+      // an empty bhav box on a skill that has a bhav = no change (as in the labourer's form), never "0 from that day"
+      const rv = rt === '' ? (prev ? rateOnList(prev.rates, rf) : 0) : evalAmt(rt);
+      if (!(rv >= 0)) return void (err.textContent = l + ' નો ભાવ ખોટો છે');
+      if (!k) k = 's' + Date.now().toString(36).slice(-4) + i++;
       let rates = prev && prev.rates && prev.rates.length ? prev.rates.slice() : [];
-      if (!rates.length) rates = [{ f: '2000-01-01', r: rv }];
+      // the first real bhav of a skill is for all its days (as for a labourer): a gang a supervisor started, or one
+      // saved without a bhav, holds "0 from the start", and hajri filled before the bhav was typed must not earn ₹0
+      if (!rates.some((x) => Number(x.r) > 0)) rates = [{ f: '2000-01-01', r: rv }];
       else if (rateOnList(rates, rf) !== rv) {
         rates = rates.filter((x) => x.f !== rf);
         rates.push({ f: rf, r: rv });

@@ -277,6 +277,7 @@ const ok = (name, cond, extra) => {
   await a.click('[data-act="cloud"]');
   await a.click('[data-act="cloud-off"]');
   const off2 = await a.$('[data-act="cloud-off"]');
+  if (off2) await a.waitForTimeout(800); // a person reads "sure?" first
   if (off2) await off2.click(); // "sure?" second tap, where the app asks
   await a.waitForFunction(() => Sync.state === 'local');
   ok('a device set free of the cloud claims no sync time any more', await a.evaluate(() => Sync.lastOk === 0 && !S.meta.lastOk && !document.querySelector('#badge .b2')));

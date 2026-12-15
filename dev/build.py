@@ -8,6 +8,7 @@ dist/apps-script/Code.gs is the backend to paste into the Google Sheet's Apps Sc
 """
 import glob
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -90,7 +91,13 @@ def main():
             with open(p, 'rb') as f:
                 h.update(name.encode() + f.read())
     version = 'convex-tracker-' + h.hexdigest()[:10]
-    write(read(SRC, 'static', 'sw.js').replace('__VERSION__', version), DIST, 'sw.js')
+    # the service worker sends unsent entries in the page's own order: it gets the list of "names first" types from the page's source
+    masters = re.search(r"^const MASTER = new Set\(\[([^\]]*)\]\);$", js, re.M)
+    master_list = re.findall(r"'([a-z]+)'", masters.group(1))
+    assert master_list and 'site' in master_list, 'MASTER not found in 01-constants.js'
+    sw = read(SRC, 'static', 'sw.js')
+    assert sw.count('__VERSION__') == 1 and sw.count('__MASTER__') == 1
+    write(sw.replace('__VERSION__', version).replace('__MASTER__', json.dumps(master_list)), DIST, 'sw.js')
     # the page carries its own version, so the service worker installs a version only with its own index.html
     write(html.replace('__BUILD__', version), DIST, 'index.html')
     write('', DIST, '.nojekyll')

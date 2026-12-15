@@ -3,7 +3,7 @@
 // Nothing here is needed for entry: without a cloud, or without internet, records simply wait in `dirty`.
 const REJ_WHY = {
   site: 'આ site ની છૂટ નથી',
-  date: 'તારીખ બહુ જૂની છે — owner ને કહો',
+  date: 'આ તારીખની entry ની છૂટ નથી (બહુ જૂની કે આવતી કાલ પછીની) — owner ને કહો',
   not_allowed: 'આ પ્રકારની entry ની છૂટ નથી',
   not_yours: 'આ entry તમારી નથી',
   amount: 'રકમ / જથ્થો ખોટો છે',
@@ -19,6 +19,10 @@ const REJ_WHY = {
   too_big: 'entry બહુ મોટી છે (note ટૂંકી કરો)',
   invalid: 'entry માં ભૂલ છે',
 };
+/** The order records are sent in (the service worker sends in the same order: sw.js). */
+function sendRank(t) {
+  return t === 'site' ? 0 : t === 'gang' ? 2 : t === 'lab' ? 3 : MASTER.has(t) ? 1 : 4;
+}
 const Sync = {
   state: 'init', // init | local | sync | pending | ok | offline | auth
   dirty: new Set(), // ids the server has not accepted yet
@@ -30,6 +34,10 @@ const Sync = {
   lastOk: 0,
   fails: 0,
   quotaTold: false,
+  lockP: null, // the sync that is waiting for its turn (see run)
+  lockOpts: null,
+  bgBusy: null,
+  bgReg: null, // the service worker's registration, once it is there
 
   cfg() {
     const c = S.meta.cfg;
@@ -41,6 +49,7 @@ const Sync = {
     if (this.cfg()) {
       if (this.state === 'ok') this.state = 'pending';
       this.schedule(1500);
+      if (!navigator.onLine || this.state === 'offline') this.bgAsk(); // no net now: the browser sends it when there is, also if the app is closed by then
     }
     renderBadge();
   },
@@ -52,11 +61,24 @@ const Sync = {
     for (const id of S.meta.dirty || []) this.dirty.add(id);
     this.lastOk = Number(S.meta.lastOk) || 0; // when this device last synced: kept, so it is still known after the app was closed
     window.addEventListener('online', () => this.schedule(500));
+    // leaving the app: the browser is asked first (a page that is being closed may not get to a second step)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) flushNow();
-      else this.schedule(800);
+      if (document.hidden) {
+        this.bgAsk();
+        flushNow();
+      } else this.schedule(800);
     });
-    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('pagehide', () => {
+      this.bgAsk();
+      flushNow();
+    });
+    if (this.bgOn()) {
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.ct === 'bg') this.adoptBg(); // the service worker has just delivered entries in the background
+      });
+      // kept at hand: while the app is being left there is no time to wait for it (see bgAsk)
+      navigator.serviceWorker.ready.then((reg) => (this.bgReg = reg)).catch(() => {});
+    }
     setInterval(() => {
       if (!document.hidden && this.cfg()) this.run();
     }, 120000);
@@ -68,6 +90,65 @@ const Sync = {
     this.state = this.dirty.size ? 'pending' : 'ok';
     renderBadge();
     this.schedule(400);
+    this.adoptBg(); // what went to the Sheet while the app was closed is not "unsent" any more
+  },
+  /** Can this browser send unsent entries with the app closed? (Background Sync: Chrome on Android and on a computer.) */
+  bgOn() {
+    return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window.SyncManager !== 'undefined' && location.protocol !== 'file:';
+  },
+  /**
+   * Unsent entries while the app goes to the background, or while there is no net: ask the browser to wake the service
+   * worker as soon as it can reach the net. The worker then sends them, also with the app closed (sw.js). Where the
+   * browser cannot do that, nothing changes: they go the next time the app is opened.
+   */
+  bgAsk() {
+    if (!this.dirty.size || !this.cfg() || S.stale || !this.bgOn()) return;
+    try {
+      // asked for at once, in the same turn: a page that is being closed does not get another one
+      if (this.bgReg && this.bgReg.sync) this.bgReg.sync.register('ct-push').catch(() => {});
+      else navigator.serviceWorker.ready.then((reg) => reg.sync && reg.sync.register('ct-push')).catch(() => {});
+    } catch (e) {}
+  },
+  /**
+   * Entries the service worker delivered while the app was closed or in the background. It writes each one down as an
+   * [id, u] pair in a record of its own ('bg'), together with the Sheet and the person it sent them for. An entry comes
+   * off the unsent list here only if this device still holds exactly that version and the list is for this same
+   * connection; anything else simply goes again with the next sync.
+   */
+  adoptBg() {
+    if (this.bgBusy) return this.bgBusy;
+    const done = (n) => {
+      this.bgBusy = null;
+      return n;
+    };
+    this.bgBusy = this.adoptBg1().then(done, () => done(0));
+    return this.bgBusy;
+  },
+  async adoptBg1() {
+    const c = this.cfg();
+    if (!c || !S.loaded || S.stale || !this.bgOn()) return 0;
+    const bg = await IDB.get('meta', 'bg');
+    if (!bg || !Array.isArray(bg.sent) || !bg.sent.length) return 0;
+    let n = 0;
+    if (this.cfg() === c && !S.stale && bg.url === c.url && bg.uid === myUid() && bg.ep === (S.meta.epoch || ''))
+      for (const p of bg.sent) {
+        const r = S.rec.get(p[0]);
+        if (r && r.u === p[1] && !r.rj && this.dirty.delete(p[0])) n++;
+      }
+    if (n) {
+      S.meta.bgl = { t: Number(bg.t) || Date.now(), n }; // shown in the Cloud sheet: when, and how many
+      if (!this.dirty.size) {
+        if (S.meta.bgl.t > this.lastOk) {
+          this.lastOk = S.meta.bgl.t; // everything this device holds was in the Sheet at that moment
+          S.meta.lastOk = this.lastOk;
+        }
+        if (this.state === 'pending') this.state = 'ok';
+      }
+      await persistMetaNow();
+      renderBadge();
+    }
+    await IDB.bgTake(bg.sent); // noted (or not for this connection): off the worker's list
+    return n;
   },
   async call(op, payload, ms, cfg) {
     cfg = cfg || this.cfg();
@@ -98,8 +179,10 @@ const Sync = {
       if (!r) this.dirty.delete(id);
       else out.push(r);
     }
-    // sites / labourers / parties first, so an entry never arrives before the thing it points to
-    out.sort((a, b) => (MASTER.has(a.t) ? 0 : 1) - (MASTER.has(b.t) ? 0 : 1));
+    // names before the entries that point to them, and in the order they point to each other: a site, then parties /
+    // pools / settings, then a gang, then its labourers, then entries. (A gang used to go with the entries, after its
+    // own labourers: a supervisor who started a gang with no net had them and their hajri refused.)
+    out.sort((a, b) => sendRank(a.t) - sendRank(b.t));
     const batch = out.slice(0, max);
     for (const r of batch) tried.set(r.id, r.u);
     return batch.map((r) => {
@@ -112,7 +195,39 @@ const Sync = {
     const m = me();
     return isMember() && (S.meta.fullAv !== m.av || Date.now() - (S.meta.lastFull || 0) > 12 * 3600000);
   },
-  async run(opts) {
+  /**
+   * One sync at a time on this device. The page and the service worker (which sends the unsent entries while the app is
+   * closed or in the background) take the same lock, so neither sends what the other is sending; and before each sync
+   * of its own the page first notes what the worker has delivered. Calls that arrive while one is waiting for its turn
+   * join it.
+   */
+  run(opts) {
+    const L = typeof navigator !== 'undefined' && navigator.locks;
+    if (!L || !L.request || !this.cfg() || S.stale || this.busy) return this.sync1(opts);
+    if (this.lockP) {
+      if (opts) this.lockOpts = Object.assign(this.lockOpts || {}, opts);
+      return this.lockP;
+    }
+    this.lockOpts = opts ? Object.assign({}, opts) : null;
+    let started = false;
+    const p = L.request('ct-sync', async () => {
+      started = true;
+      const o = this.lockOpts;
+      this.lockP = null;
+      this.lockOpts = null;
+      await this.adoptBg();
+      return this.sync1(o || undefined);
+    }).catch((e) => {
+      if (started) throw e;
+      const o = this.lockOpts; // the lock itself could not be asked for: sync as before
+      this.lockP = null;
+      this.lockOpts = null;
+      return this.sync1(o || undefined);
+    });
+    this.lockP = p;
+    return p;
+  },
+  async sync1(opts) {
     opts = opts || {};
     if (!this.cfg()) {
       this.state = 'local';
@@ -128,6 +243,7 @@ const Sync = {
       this.state = 'offline';
       this.err = 'Internet નથી';
       renderBadge();
+      this.bgAsk(); // the browser wakes the service worker when the net is back, also with the app closed
       return false;
     }
     this.busy = true;
@@ -201,6 +317,8 @@ const Sync = {
             idbQueue.push(x.cur);
             if (x.why === 'changed') conflicts++;
             else closedN++;
+            // kept until he has looked: a message that is gone after seven seconds is no sign that his change did not go
+            S.meta.lost = (S.meta.lost || []).filter((o) => o.id !== x.id).concat([{ id: x.id, why: x.why, t: Date.now() }]).slice(-30);
             changed = true;
             continue;
           }
@@ -302,6 +420,7 @@ const Sync = {
         this.fails++;
         this.state = 'offline';
         this.schedule(Math.min(300000, 5000 * Math.pow(2, this.fails - 1)));
+        this.bgAsk(); // no answer from the Sheet: should the app be closed before the next try, the browser sends them
       }
     }
     this.busy = false;
@@ -313,11 +432,14 @@ const Sync = {
       this.state = this.dirty.size ? 'pending' : 'ok';
     }
     flushNow();
+    if (this.dirty.size && document.hidden) this.bgAsk(); // still unsent and the app is not in front: the worker tries when the net allows
     renderBadge();
     if (changed) render();
-    if (conflicts) toast(conflicts + ' entry બીજાએ બદલી હતી — એમની વિગત મૂકી છે. તમારો ફેરફાર જોઈતો હોય તો ફરી કરો');
-    if (closedN) toast(closedN + ' entry owner એ ચકાસી / બંધ કરી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
-    if (rejected.length) toast(rejected.length + ' entry cloud એ સ્વીકારી નહીં: ' + (REJ_WHY[rejected[0].why] || rejected[0].why) + ' (લાલ નિશાની વાળી)');
+    const told = []; // in one message: three in a row covered each other
+    if (conflicts) told.push(conflicts + ' entry બીજાએ બદલી હતી — એમની વિગત મૂકી છે. તમારો ફેરફાર જોઈતો હોય તો ફરી કરો');
+    if (closedN) told.push(closedN + ' entry owner એ ચકાસી / બંધ કરી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
+    if (rejected.length) told.push(rejected.length + ' entry cloud એ સ્વીકારી નહીં: ' + (REJ_WHY[rejected[0].why] || rejected[0].why) + ' (લાલ નિશાની વાળી)');
+    if (told.length) toast(told.join(' · '));
     let fresh = false; // something saved during this run that this run did not send
     for (const id of this.dirty) if (!tried.has(id) || (S.rec.get(id) || {}).u !== tried.get(id)) fresh = true;
     if (okRun && quotaHit && !fresh && !this.again) {
@@ -347,6 +469,11 @@ const Sync = {
     this.gen++;
     if ((member || wasMember) && !same) await wipeLocal();
     if (!same) this.lastOk = 0; // another Sheet or another person: this connection has not synced yet
+    if (!same) {
+      S.meta.bgl = null;
+      S.meta.lost = [];
+      await IDB.del('meta', ['bg']); // what the service worker delivered was for the other connection
+    }
     Object.assign(S.meta, { cfg: { url: h.url, key: h.key }, me: h.j.me, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: h.j.info || null, off: h.j.now - Date.now(), users: {}, lastOk: this.lastOk });
     if (!member) for (const id of S.rec.keys()) this.dirty.add(id);
     this.state = 'pending';
@@ -358,7 +485,8 @@ const Sync = {
     const member = isMember();
     this.gen++;
     this.lastOk = 0;
-    Object.assign(S.meta, { cfg: null, me: null, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: null, users: {}, lastOk: 0 });
+    Object.assign(S.meta, { cfg: null, me: null, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: null, users: {}, lastOk: 0, bgl: null, lost: [] });
+    await IDB.del('meta', ['bg']);
     if (member) await wipeLocal();
     this.state = 'local';
     this.err = '';

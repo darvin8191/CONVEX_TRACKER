@@ -1,6 +1,6 @@
 
 /* ---------------- sync: push then pull, in one call ---------------- */
-function push_(me, recs) {
+function push_(me, recs, cpRead) {
   var acc = [],
     rej = [],
     fix = [], // stored versions a supervisor's phone should take as they are, because nothing new was stored for what it sent
@@ -8,7 +8,7 @@ function push_(me, recs) {
     today = todayIST_(),
     M = me.role === 'owner' ? null : mastersState_(),
     OM = null, // masters, read only when an owner's batch holds a labourer
-    since = M ? Math.max(Number(props_().getProperty('S_' + me.uid)) || 0, Number(me.created) || 0) : 0, // his previous sync
+    since = M ? Math.max(lastSitting_(me), Number(me.created) || 0) : 0, // his previous sitting
     viewD = addDays_(today, -MEMBER_WINDOW_DAYS),
     X = {}, // latest stored tx / att versions, read only when a member's batch needs them
     prev = function (id, name) {
@@ -16,7 +16,19 @@ function push_(me, recs) {
       return X[name][id];
     },
     left = M ? rowsLeft_(me) : Infinity,
-    renamed = false;
+    renamed = false,
+    NW = {}, // owner: what was stored after the rows his phone has read (the versions it has not seen yet)
+    unseen = function (id, name) {
+      if (!cpRead) return null; // what his phone has read is not known (another Sheet): nothing to compare with
+      if (!NW[name]) {
+        var sh = log_(name),
+          last = sh.getLastRow(),
+          from = Math.max(2, (Math.floor(Number(cpRead[name])) || 1) + 1);
+        if (!(from <= last + 1)) from = 2;
+        NW[name] = from <= last ? latest_(readJson_(sh, from, last)) : {};
+      }
+      return NW[name][id];
+    };
   // masters first, so a labourer created in this batch exists before his attendance is checked
   var sorted = recs.slice().sort(function (a, b) {
     return (a && MASTER_T[a.t] ? 0 : 1) - (b && MASTER_T[b.t] ? 0 : 1);
@@ -43,6 +55,17 @@ function push_(me, recs) {
     }
     var name = tabOf_(v.rec.t),
       was = M ? (name === 'm' ? M[v.rec.id] : X[name] && X[name][v.rec.id]) : null;
+    if (!M && name !== 'm' && typeof v.bu === 'number') {
+      // The owner changed (or ticked ✔) an entry that was stored already; his phone says which version it showed him.
+      // If somebody else changed or deleted that entry after the rows his phone had read — a supervisor's correction
+      // that had not reached it yet — nothing is written over it blind: he gets the stored version back and makes his
+      // change again on top of it. (Before, one ✔ on a copy two minutes old put a corrected or deleted entry back.)
+      var nv = unseen(v.rec.id, name);
+      if (nv && nv.u !== v.bu && nv.w && nv.w !== me.uid) {
+        if (!same_(nv, v.rec)) return rej.push({ id: v.rec.id, why: 'changed', cur: nv });
+        if (nv.ak && !v.rec.ak) v.rec.ak = nv.ak; // all he changed is his ✔: the supervisor's "મળ્યા ✔" he had not seen yet stays
+      }
+    }
     if (!was && v.lockErr) return rej.push({ id: v.rec.id, why: v.lockErr }); // a new entry in a closed period
     if (was) {
       // a supervisor changes something that is stored already
@@ -78,6 +101,7 @@ function push_(me, recs) {
     rows[name].push(v.rec);
     if (M && name === 'm') M[v.rec.id] = v.rec;
     if (X[name]) X[name][v.rec.id] = v.rec;
+    if (NW[name]) NW[name][v.rec.id] = v.rec;
     acc.push(v.rec.id);
   });
   ['m', 'tx', 'att'].forEach(function (name) {
@@ -171,21 +195,62 @@ function opHello_(me) {
   return out;
 }
 
+/**
+ * The hidden logs only ever grow. If one is shorter than this script last saw it — the Sheet was put back to an older
+ * version (File → Version history → Restore), or rows of a log were deleted by hand — entries are missing from it while
+ * every device believes it has sent them and keeps its place past the end. A new EPOCH tells each device "this is not
+ * the Sheet you last talked to": an owner's device then sends everything it holds once more and reads the Sheet from
+ * the first row, a supervisor's device takes a complete refresh, and the readable tabs are read again from the start.
+ * `note` = only write down the heights (after rows were added).
+ */
+function logGuard_(note) {
+  var P = props_(),
+    hw = {},
+    shrunk = false,
+    moved = false;
+  try {
+    hw = JSON.parse(P.getProperty('HW') || '{}') || {};
+  } catch (e) {
+    hw = {};
+  }
+  ['m', 'tx', 'att'].forEach(function (name) {
+    var last = log_(name).getLastRow(),
+      was = Number(hw[name]) || 0;
+    if (last < was) shrunk = true;
+    if (last !== was) {
+      hw[name] = last;
+      moved = true;
+    }
+  });
+  if (shrunk && !note) {
+    P.setProperty('EPOCH', Utilities.getUuid().slice(0, 8));
+    P.deleteProperty('MP');
+  }
+  if (moved) P.setProperty('HW', JSON.stringify(hw));
+  return shrunk && !note;
+}
 function opSync_(me, req) {
+  try {
+    logGuard_(false);
+  } catch (e) {} // "setup_needed" and the like are reported by the calls below
   var out = { ok: true, now: Date.now(), v: VERSION, me: pubUser_(me), epoch: props_().getProperty('EPOCH') || '' };
   var recs = Array.isArray(req.recs) ? req.recs : [];
   if (recs.length > 500) return { ok: false, err: 'too_many' };
+  var sameEpoch = !req.epoch || req.epoch === out.epoch;
   if (recs.length) {
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(25000)) return { ok: false, err: 'busy' };
     try {
-      out.res = push_(me, recs);
+      // an owner's place in the logs (`since`) says which rows his phone has read; it means nothing for another Sheet
+      out.res = push_(me, recs, me.role === 'owner' && sameEpoch && req.since && typeof req.since === 'object' ? req.since : null);
     } finally {
       SpreadsheetApp.flush(); // "call SpreadsheetApp.flush() prior to releasing the lock" (Lock.releaseLock docs)
+      try {
+        logGuard_(true); // the new heights, only once the rows are written: another call never sees a height above the log
+      } catch (e) {}
       lock.releaseLock();
     }
   }
-  var sameEpoch = !req.epoch || req.epoch === out.epoch;
   if (!sameEpoch) out.reset = true; // different backend than the app last talked to: start from the beginning
   try {
     var p = pull_(me, sameEpoch ? req : { full: true });
@@ -354,7 +419,7 @@ function attCalc_(r, M) {
     out.tot = v + oh / h;
     out.earn = out.tot * (lab ? rateOn_(lab.rates, r.d || '') : 0);
   }
-  out.tot = Math.round(out.tot * 1000) / 1000;
+  out.tot = Math.round(out.tot * 1e6) / 1e6; // as exact as the app keeps it (7.5 hours a hajri gives 1.133333): a month's column adds up to the app's total
   out.earn = Math.round(out.earn * 100) / 100;
   // a day its gang is paid by measurement: the hajri is kept to compare, and earns nothing here (the measurement bill does)
   var lb = r.l ? M[r.l] : null,
@@ -386,7 +451,18 @@ function steelKg_(br) {
 function isMat_(r) {
   return r.t === 'bill' && !!(r.it || r.q || r.q2 || r.veh || r.ch || r.wn || r.br);
 }
-function matRow_(r, M, U) {
+function matRow_(r, M, U, has) {
+  if (!isMat_(r)) {
+    // An entry that is not a material receipt. If it never had a row here, it gets none. If it has one, it WAS a receipt
+    // and was changed into another kind of entry (or lost its material details): the row stays, without quantities and
+    // amount and marked as taken out — before, it stayed as a live receipt with its amount for ever.
+    if (!has) return null;
+    var nq = function (id) {
+      var x = typeof id === 'string' && id ? M[id] : null;
+      return x ? x.n || '' : '';
+    };
+    return [r.id, r.d || '', nq(r.s), '', nq(r.pt), '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', r.n || '', '', r.by ? U[r.by] || r.by : '', status_(r), new Date(r.u || 0), 'હા — હવે માલની entry નથી (' + (TYPE_L[r.t] || r.t) + ')'];
+  }
   if (r.x) {
     var nx = function (id) {
       var x = typeof id === 'string' && id ? M[id] : null;
@@ -533,7 +609,7 @@ function upsertMirror_(def, recs, M, U) {
   for (var id in lat) {
     var row = null;
     try {
-      row = (def.row || rowFor_)(lat[id], M, U);
+      row = (def.row || rowFor_)(lat[id], M, U, !!idRow[id]);
     } catch (e) {} // one odd record must not stop the mirror for everybody
     if (!row) continue;
     row = row.map(cell_);
@@ -637,7 +713,9 @@ function refreshMirror_(maxMs) {
         if (!r) return;
         var key = MIRROR[r.t] && r.t !== 'mat' ? r.t : TX_T[r.t] ? 'tx' : null;
         if (key) (byTab[key] = byTab[key] || []).push(r);
-        if (isMat_(r)) (byTab.mat = byTab.mat || []).push(r); // a material receipt also gets its own row with every detail
+        // a material receipt also gets its own row with every detail; every other entry goes past that tab too, so that
+        // a receipt changed into something else is marked there (matRow_ gives no row to what never was a receipt)
+        if (TX_T[r.t]) (byTab.mat = byTab.mat || []).push(r);
       });
       for (var key in byTab) {
         try {

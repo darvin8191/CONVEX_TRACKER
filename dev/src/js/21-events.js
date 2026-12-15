@@ -1,6 +1,6 @@
 /* ---------- events ---------- */
 const OWNER_ACTS = new Set(
-  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
+  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json import-yes users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
     ' ',
   ),
 );
@@ -31,12 +31,29 @@ const PERM_ACTS = {
   kharchi: 'upad',
   'kharchi-save': 'upad',
 };
+document.addEventListener('pointerdown', (e) => (UI.tapAt = { x: e.clientX, y: e.clientY, t: performance.now() }), true);
+/** What a form holds at this moment (its boxes and chosen chips): a tap after a change is never taken for a double tap. */
+function formSig(ov) {
+  if (!ov) return '';
+  return [...ov.querySelectorAll('input,select,textarea')].map((e) => (e.type === 'checkbox' ? e.checked : e.value)).join('\u0001') + '\u0002' + [...ov.querySelectorAll('.on')].map((e) => e.textContent).join('\u0001');
+}
+/** Buttons that save, delete or confirm — some ask for a second tap after a warning. */
+const TAP2_RE = /-save$|-del$|^(join-yes|cloud-connect|cloud-off|user-key)$/;
 document.addEventListener('click', async (e) => {
   if (!S.loaded || S.stale) return; // nothing is acted on before the stored data is in, or in a copy that was replaced by a newer window
   const el = e.target.closest('[data-act],[data-t],[data-c],[data-p],[data-m],[data-p2],[data-m2],[data-d]');
   if (!el) return;
   const act = el.dataset.act;
   const ov = topSheet();
+  if (act && TAP2_RE.test(act)) {
+    // the same button tapped again within 0.7 s, its form open and unchanged in between, is a double tap, not an answer:
+    // a warning that asks for a second tap ("same challan", "above the limit", "same name", "sure?") has to be seen first
+    const now = performance.now(),
+      l = UI.tap2,
+      sig = formSig(ov);
+    if (l && l.act === act && l.ov === ov && now - l.t < 700 && l.sig === sig) return;
+    UI.tap2 = { act, ov, t: now, sig };
+  }
   // chip selections inside tx sheet
   if (!act && ov && ov.D && $('#txb', ov) && $('#txb', ov).contains(el)) {
     readTxForm(ov);
@@ -44,6 +61,10 @@ document.addEventListener('click', async (e) => {
     if (el.dataset.t) {
       D.t = el.dataset.t;
       D.confirm = false;
+      // a party that does not belong to the new kind of entry is not carried along (a client on an expense, a supplier
+      // on a loan): the entry would name somebody it has nothing to do with
+      const ks = partyKinds(D.t);
+      if (D.pt && ks && !ks.includes((S.rec.get(D.pt) || {}).k)) D.pt = '';
     } else if (el.dataset.c !== undefined) D.c = el.dataset.c;
     else if (el.dataset.p2) D.p2 = el.dataset.p2;
     else if (el.dataset.m2) D.m2 = el.dataset.m2;
@@ -145,6 +166,13 @@ document.addEventListener('click', async (e) => {
     }
     case 'cat-rm': {
       const st = Object.assign({}, settings());
+      const cat = (st.cats || [])[Number(el.dataset.ci)];
+      let used = 0;
+      if (cat) for (const r of S.rec.values()) if (!r.x && r.c === cat.id && TYPES[r.t] && TYPES[r.t].cat) used++;
+      if (used) {
+        toast('"' + cat.l + '" ' + used + ' entry માં વપરાય છે — કાઢી શકાય નહીં (એ entries ની category પહેલાં બદલો)');
+        break;
+      }
       st.cats = (st.cats || []).filter((c, i) => i !== Number(el.dataset.ci));
       putLocal(st, { silent: true });
       closeSheet();
@@ -199,6 +227,9 @@ document.addEventListener('click', async (e) => {
       break;
     case 'import-json':
       importJson();
+      break;
+    case 'import-yes':
+      applyImport(ov);
       break;
     case 'sheet-close':
       closeSheet();
@@ -466,6 +497,10 @@ document.addEventListener('click', async (e) => {
       addWorkKind(ov);
       break;
     case 'gang-sk-add':
+      if ($$('.skrow', ov).length >= 8) {
+        toast('એક ગેંગમાં વધુમાં વધુ 8 પ્રકાર');
+        break;
+      }
       $('#g-sk', ov).insertAdjacentHTML('beforeend', '<div class="row skrow" data-k=""><input class="inp grow" data-skl placeholder="દા.ત. ફોરમેન"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" placeholder="ભાવ"></div>');
       break;
     case 'atth':
@@ -473,7 +508,10 @@ document.addEventListener('click', async (e) => {
       break;
     case 'atth-save': {
       const h = evalAmt($('#ot-h', ov).value || '0');
-      if (!(h >= 0 && h <= 24)) break;
+      if (!(h >= 0 && h <= 24)) {
+        toast('OT કલાક 0 થી 24 વચ્ચે લખો');
+        break;
+      }
       closeSheet();
       const a = attOn(el.dataset.l, UI.date);
       setAtt(el.dataset.l, a ? a.v : 1, h);
@@ -490,13 +528,19 @@ document.addEventListener('click', async (e) => {
       break;
     case 'gcnt-save': {
       const v = evalAmt($('#gn-v', ov).value || '0');
-      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) break;
+      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) {
+        toast(el.dataset.ot ? 'OT કલાક 0 થી 9999 વચ્ચે લખો' : 'સંખ્યા 0 થી 999 વચ્ચે લખો');
+        break;
+      }
       closeSheet();
       stepGang(el.dataset.g, el.dataset.k, 0, v, !!el.dataset.ot);
       break;
     }
     case 'gupad':
       sheetTx({ t: 'upad', g: el.dataset.g, s: UI.site });
+      break;
+    case 'gang-list':
+      sheetGangList(el.dataset.g);
       break;
     case 'gmapa':
       sheetTx({ t: 'mapa', g: el.dataset.g, s: UI.site, qu: 'sqft' });
@@ -632,7 +676,10 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && Prt.doc) return closeA4();
-  if (e.key === 'Escape' && UI.sheets.length) closeSheet();
+  if (e.key === 'Escape' && UI.sheets.length) {
+    if (topSheet().typed) return toast('ભરેલું form બંધ કરવું હોય તો ઉપર ✕ દબાવો'); // Esc pressed by mistake does not throw away what was typed
+    closeSheet();
+  }
   if (e.key === 'Enter' && e.target && e.target.id === 't-a') {
     const b = $('[data-act="tx-save"]', topSheet());
     if (b) b.click();

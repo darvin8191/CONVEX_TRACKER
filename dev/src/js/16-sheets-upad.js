@@ -57,9 +57,9 @@ function sheetKharchi(scope) {
 function saveKharchi() {
   const ov = topSheet();
   if (isMember() && isLockedDay(UI.site, UI.date)) return void ($('#k-err', ov).textContent = BLOCK_WHY.locked);
-  const a = evalAmt($('#k-a', ov).value);
+  const a = Math.round(evalAmt($('#k-a', ov).value) * 100) / 100; // to the paisa, like every other amount
   if (!(a > 0)) {
-    $('#k-err', ov).textContent = 'રકમ લખો';
+    $('#k-err', ov).textContent = 'રકમ લખો' + commaHint($('#k-a', ov).value);
     return;
   }
   const p = isMember() ? me().payer || '' : ($('#k-p .on', ov) || { dataset: {} }).dataset.p;
@@ -72,6 +72,16 @@ function saveKharchi() {
   if (!ids.length) {
     $('#k-err', ov).textContent = 'કોઈ મજૂર પસંદ નથી';
     return;
+  }
+  if (!isMember() || can('upad')) {
+    // above the advance limit of some of them: said once, saved on the second tap (as for a single advance)
+    const over = ids.filter((l) => a > upadLimit(l).limit);
+    const key = a + '|' + ids.join();
+    if (over.length && ov.dataset.overOk !== key) {
+      ov.dataset.overOk = key;
+      $('#k-err', ov).textContent = over.length + ' મજૂરની limit થી વધારે (' + over.slice(0, 3).map((l) => nameOf(l)).join(', ') + (over.length > 3 ? '…' : '') + ') — છતાં નોંધવું હોય તો ફરી Save દબાવો.';
+      return;
+    }
   }
   const made = [];
   for (const l of ids) {

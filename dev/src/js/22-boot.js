@@ -5,7 +5,15 @@ function showUpdate(worker) {
   el.id = 'upd';
   el.className = 'toast';
   el.innerHTML = '<span>નવું version આવ્યું છે</span><button>UPDATE</button>';
-  el.querySelector('button').onclick = () => worker.postMessage('skipWaiting');
+  el.querySelector('button').onclick = async () => {
+    // the version waiting NOW: when two releases came while the app stayed open, the first one is gone already
+    let w = worker;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.waiting) w = reg.waiting;
+    } catch (e) {}
+    w.postMessage('skipWaiting');
+  };
   document.body.appendChild(el);
 }
 function registerSW() {

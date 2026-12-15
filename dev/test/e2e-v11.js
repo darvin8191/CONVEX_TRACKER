@@ -184,6 +184,7 @@ const ok = (name, cond, extra) => {
   await b.click('[data-act="tx-save"]');
   const dupMsg = await b.innerText('#t-err');
   ok('the same challan of the same supplier is caught before saving', /ચલણ 0045/.test(dupMsg) && /ફરી Save/.test(dupMsg), dupMsg);
+  await b.waitForTimeout(800); // a person reads the warning first (since 1.4 a repeat tap within 0.7 s is taken for a double tap)
   await b.click('[data-act="tx-save"]');
   await synced(b);
 

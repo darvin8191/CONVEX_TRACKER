@@ -39,7 +39,7 @@ function myPoolCard() {
       ': <b class="num">' +
       money(st.last.a) +
       '</b>' +
-      (Math.round(st.lastDiff) ? ' · ફરક <b class="num ' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">' + money(st.lastDiff, true) + '</b>' : ' · <span class="inc">✔ મળે છે</span>') +
+      (Math.round(Math.abs(st.lastDiff)) ? ' · ફરક <b class="num ' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">' + money(st.lastDiff, true) + '</b>' : ' · <span class="inc">✔ મળે છે</span>') +
       '</div>';
   for (const x of st.unacked.slice(0, 3))
     h +=
@@ -199,7 +199,7 @@ function saveCount() {
   closeAllSheets();
   render();
   const st = poolStatement(r.p);
-  toast('ગણતરી નોંધી: ' + money(a) + (Math.round(st.lastDiff) ? ' · ફરક ' + money(st.lastDiff, true) : ' · ✔ મળે છે'));
+  toast('ગણતરી નોંધી: ' + money(a) + (Math.round(Math.abs(st.lastDiff)) ? ' · ફરક ' + money(st.lastDiff, true) : ' · ✔ મળે છે'));
 }
 /** Owner: mark entries as checked (a supervisor can no longer change them). */
 function verifyIds(ids, on) {
@@ -317,7 +317,7 @@ function supervisorCard() {
       if (p.sv) for (const r of S.rec.values()) if (r.by === p.sv && needsCheck(r)) unv++;
       const bits = [];
       if (st.unacked.length) bits.push('<span class="upad">⏳ ' + st.unacked.length + ' સ્વીકાર બાકી</span>');
-      if (st.last) bits.push('ગણતરી ' + fmtD(st.last.d) + (Math.round(st.lastDiff) ? ' <span class="' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">ફરક ' + money(st.lastDiff, true) + '</span>' : ' ✔'));
+      if (st.last) bits.push('ગણતરી ' + fmtD(st.last.d) + (Math.round(Math.abs(st.lastDiff)) ? ' <span class="' + (st.lastDiff < 0 ? 'exp' : 'inc') + '">ફરક ' + money(st.lastDiff, true) + '</span>' : ' ✔'));
       if (unv) bits.push('<span class="upad">' + unv + ' ચકાસવાની</span>');
       return (
         '<button class="it" data-act="pool-open" data-p="' +

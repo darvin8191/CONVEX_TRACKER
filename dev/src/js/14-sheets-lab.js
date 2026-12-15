@@ -5,7 +5,9 @@ function sheetLab(id, gid) {
   const isNew = !id;
   const mem = isMember();
   const rate = isNew ? '' : curRate(l);
-  const gs = gangsForSite(l.s || UI.site).filter((g) => g.md !== 'count' && (g.act !== false || g.id === l.g));
+  // his own gang is always in the list, also when it is counted by heads now or is stopped: a list without it would
+  // show "no gang" and any Save of this form would take him (and his old hajri money) out of the gang
+  const gs = gangsForSite(l.s || UI.site).filter((g) => g.id === l.g || (g.md !== 'count' && g.act !== false));
   const body =
     '<div class="fld"><label>નામ</label><input class="inp" id="l-n" value="' +
     esc(l.n) +
@@ -184,7 +186,13 @@ function sheetLabDetail(id) {
     ov.kind = 'labdetail';
     return;
   }
-  const prev = a.baki - m.baki;
+  // what was still due before the open month: everything, less this month and less the months after it (the card of
+  // an earlier month used to show a later month's due here)
+  let later = 0,
+    lastYm = ym;
+  for (const r of S.rec.values()) if (!r.x && r.l === id && r.d && r.d.slice(0, 7) > lastYm) lastYm = r.d.slice(0, 7);
+  for (let mm = addMonths(ym, 1); mm <= lastYm; mm = addMonths(mm, 1)) later += labStats(id, mm).baki;
+  const prev = Math.round((a.baki - m.baki - later) * 100) / 100;
   const lim = upadLimit(id);
   const rows = [];
   for (const r of S.rec.values()) if (!r.x && r.l === id && (r.t === 'upad' || r.t === 'settle') && r.d.startsWith(ym)) rows.push(r);

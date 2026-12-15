@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.2.2';
+var VERSION = '1.4.0';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -66,6 +66,7 @@ function doGet() {
 
 function doPost(e) {
   var res;
+  ROLE = ''; // who is asking is found out anew for every call: Google keeps this script's variables between calls
   try {
     res = handle_(JSON.parse(e.postData.contents));
   } catch (err) {
@@ -262,6 +263,7 @@ function opUserDel_(uid) {
   props_().setProperty('N_' + uid, String(u.name || '')); // his entries keep showing his name
   if (u.kh) props_().deleteProperty('K_' + u.kh);
   props_().deleteProperty('S_' + uid);
+  props_().deleteProperty('P_' + uid);
   CacheService.getScriptCache().remove('KH');
   return { ok: true };
 }
@@ -321,7 +323,21 @@ function touchSeen_(me) {
     k = 'seen_' + me.uid;
   if (c.get(k)) return;
   c.put(k, '1', 1800);
-  props_().setProperty('S_' + me.uid, String(Date.now()));
+  var P = props_(),
+    old = P.getProperty('S_' + me.uid);
+  if (old) P.setProperty('P_' + me.uid, old); // the sitting before this one (see lastSitting_)
+  P.setProperty('S_' + me.uid, String(Date.now()));
+}
+/**
+ * When this member's phone last talked to the Sheet before the present sitting. Entries are judged by the day they were
+ * made, never before this time. Within a sitting (30 minutes from its first call) the time of that first call does not
+ * count: a phone that was offline for days, said hello or sent a first batch, and then sends its older entries used to
+ * have them judged from today.
+ */
+function lastSitting_(me) {
+  var P = props_(),
+    s = Number(P.getProperty('S_' + me.uid)) || 0;
+  return Date.now() - s < 1800000 ? Number(P.getProperty('P_' + me.uid)) || 0 : s;
 }
 
 /* ---------------- log tabs ---------------- */
@@ -438,9 +454,10 @@ function checkOwner_(me, r) {
   if (r.u > Date.now() + 300000) r.u = Date.now();
   if (!r.by) r.by = me.uid;
   delete r.mb; // set by this script only, on a supervisor's change (see mergeLab_)
-  delete r.bu; // "made on the version with this time stamp": only read for a supervisor's change (see push_)
+  var bu = r.bu; // "made on the version with this time stamp": read in push_, never stored
+  delete r.bu;
   r.w = me.uid; // who wrote this version
-  return { rec: r };
+  return { rec: r, bu: bu };
 }
 /**
  * Labourers are the one record both sides edit: the owner sets bhav / site, a supervisor may fix name / phone / active.

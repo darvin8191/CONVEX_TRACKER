@@ -5,8 +5,11 @@
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.3.0';
-const SHEET_VER = '1.2.2'; // the Sheet script this app needs (1.3 changed the look and added A4 papers; the Sheet's code did not change)
+const APP_VER = '1.4.0';
+// the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
+// (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
+// the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
+const SHEET_VER = '1.4.0';
 const BUILD = '__BUILD__'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -79,9 +82,25 @@ function fmtYM(ym) {
   const [y, m] = ym.split('-').map(Number);
   return MON[m - 1] + ' ' + y;
 }
+/** Gujarati and Devanagari figures as typed on an Indian keyboard → 0-9. */
+function asciiDigits(s) {
+  return String(s == null ? '' : s).replace(/[\u0ae6-\u0aef\u0966-\u096f]/g, (c) => String(c.charCodeAt(0) - (c >= '\u0ae6' ? 0x0ae6 : 0x0966)));
+}
+/** A word more for the "write the amount" message when the reason is a comma in the wrong place. */
+function commaHint(t) {
+  return /,/.test(String(t == null ? '' : t)) && isNaN(evalAmt(t)) ? ' — comma ની જગ્યા ખોટી છે; પૈસા માટે . (point) વાપરો' : '';
+}
 function evalAmt(s) {
   // "4000+5500-150", "2*650" → number (no eval: CSP-safe)
-  s = String(s || '')
+  s = asciiDigits(s)
+    .trim()
+    .replace(/^(rs\.?|₹)\s*/i, '') // "Rs 1,250/-", "₹ 1250": the way amounts are written on a bill
+    .replace(/\/-$/, '');
+  // A comma only where figures are grouped (1,25,000 or 1,250,000). Anywhere else it is refused: a comma typed for the
+  // decimal point ("27176,58") used to be dropped, which stored an amount a hundred times too big.
+  for (const num of s.match(/[0-9.,]+/g) || []) if (num.includes(',') && !/^\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/.test(num)) return NaN;
+  if (/[\d.]\s+[\d.]/.test(s)) return NaN; // "4000 5500" is two numbers, not 40005500
+  s = s
     .replace(/[,₹\s]/g, '')
     .replace(/[−–]/g, '-')
     .replace(/[xX×]/g, '*')

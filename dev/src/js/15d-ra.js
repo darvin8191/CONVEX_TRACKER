@@ -17,6 +17,32 @@ function raNet(D) {
   }
   return { g, k, net: Math.round((g - k) * 100) / 100 };
 }
+/** The kinds of party an entry of this type may name (null = any): the entry form's own rule. */
+function partyKinds(t) {
+  if (t === 'inc') return null;
+  if ((TYPES[t] || {}).dk) return ['client'];
+  if (['lin', 'lrep', 'lout', 'lrec'].includes(t)) return ['lender'];
+  return ['vendor', 'mukadam'];
+}
+/**
+ * What is wrong with the RA boxes as they were typed ('' = nothing). A box that cannot be read ("2%", a comma for the
+ * point) used to be skipped, and deductions typed without a Gross were not kept at all: the whole gross was then
+ * recorded as received, or the TDS / retention was missing from the year's figures. Now it is said and nothing is saved.
+ */
+function raCheck(D) {
+  const gsT = String(D.gs == null ? '' : D.gs).trim();
+  if (gsT && !(evalAmt(gsT) > 0)) return 'Gross બિલ રકમ ખોટી છે — ફક્ત આંકડા લખો' + commaHint(gsT);
+  let any = false;
+  for (const [x, l] of DED) {
+    const t = String((D.dd || {})[x] == null ? '' : (D.dd || {})[x]).trim();
+    if (!t) continue;
+    const v = evalAmt(t);
+    if (!(v >= 0)) return l + ' ની કપાત ખોટી છે — ટકા નહીં, રકમ લખો (ફક્ત આંકડા)' + commaHint(t);
+    if (v > 0) any = true;
+  }
+  if (any && !gsT) return 'કપાત લખી છે તો Gross બિલ રકમ પણ લખો (મળેલી રકમ + કપાત)';
+  return '';
+}
 function raSection(D) {
   if (!(D.showRa || D.gs || D.ra || D.rel))
     return '<div class="chipwrap"><button class="chip sm" data-act="mat-tog" data-v="showRa">+ RA બિલ / કપાત (gross, TDS, retention)</button></div>';

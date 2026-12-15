@@ -31,9 +31,17 @@ function gridRows(site, ym, scope) {
     const g = l.g ? gangOf(l.g) : null;
     const st = labStats(l.id, ym, site.id);
     const own = !(g && g.pm !== 'member'); // paid himself (no gang, or a gang paid one by one)
-    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) && attOn(l.id, d).s === site.id ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, sumDays: true });
+    rows.push({ kind: 'lab', id: l.id, n: l.n, cells: days.map((d) => (attOn(l.id, d) && attOn(l.id, d).s === site.id ? attHajri(attOn(l.id, d)) : null)), days: st.days, earned: st.earned, paid: own ? st.paid : null, baki: own ? st.baki : null, sum: own, addDays: st.days });
   }
   const inMonth = (r) => !r.x && (r.d || '').startsWith(ym);
+  // Hajri written on the gang itself (head counts) this month. The total of the grid adds every labourer's row and
+  // these: a gang's days by name are in its members' rows already. By what is stored, not by how the gang is counted
+  // today — a gang that was switched between "by name" and "by heads" holds both kinds.
+  const headDays = (g) => {
+    let t = 0;
+    for (const r of S.rec.values()) if (r.t === 'att' && r.g === g.id && !r.l && inMonth(r)) t += attHajri(r);
+    return t;
+  };
   for (const g of gangsForSite(site.id)) {
     if (scope === LOOSE || (scope && g.id !== scope)) continue;
     const st = gangStats(g.id, { ym });
@@ -54,7 +62,7 @@ function gridRows(site, ym, scope) {
         paid: st.paid,
         baki: st.baki,
         sum: true,
-        sumDays: cnt, // a gang by names: its days are already in its members' rows
+        addDays: headDays(g), // its days by name are in its members' rows
         mapa: st.byMapa,
       });
     } else {
@@ -66,13 +74,14 @@ function gridRows(site, ym, scope) {
         if (r.t === 'mapa' && earnCounts(r)) earned += r.a || 0;
         else if (r.t === 'upad' || r.t === 'settle') paid += r.a || 0;
       }
-      if (earned || paid)
-        rows.push({ kind: 'gang', id: g.id, wk: g.wk || 'chut', n: g.n + ' — ગેંગ પર સીધું', cells: days.map(() => null), days: 0, earned: Math.round(earned * 100) / 100, paid, baki: Math.round((earned - paid) * 100) / 100, sum: true, sumDays: false });
+      const hd = headDays(g); // head counts from before it was switched to "by name"
+      if (earned || paid || hd)
+        rows.push({ kind: 'gang', id: g.id, wk: g.wk || 'chut', n: g.n + ' — ગેંગ પર સીધું', cells: days.map(() => null), days: hd, earned: Math.round(earned * 100) / 100, paid, baki: Math.round((earned - paid) * 100) / 100, sum: true, addDays: hd });
     }
   }
   const tot = { days: 0, earned: 0, paid: 0 };
   for (const r of rows) {
-    if (r.sumDays) tot.days += r.days;
+    tot.days += r.addDays || 0;
     if (r.sum) {
       tot.earned += r.earned;
       tot.paid += r.paid;
