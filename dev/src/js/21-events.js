@@ -214,6 +214,26 @@ document.addEventListener('click', async (e) => {
     case 'fab':
       sheetNew();
       break;
+    case 'a4':
+      openA4();
+      break;
+    case 'a4-doc':
+      openA4(el.dataset.k);
+      break;
+    case 'a4-close':
+      closeA4();
+      break;
+    case 'a4-print':
+      printA4(); // straight from the tap, or a phone will not open its print screen
+      break;
+    case 'a4-pdf':
+      pdfA4(el);
+      break;
+    case 'a4-zoom':
+      Prt.zoom = !Prt.zoom;
+      $('#prt-z').textContent = Prt.zoom ? 'આખું પાનું' : 'મોટું';
+      fitA4();
+      break;
     case 'tx-new':
       closeAllSheets();
       sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
@@ -611,6 +631,7 @@ document.addEventListener('change', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && Prt.doc) return closeA4();
   if (e.key === 'Escape' && UI.sheets.length) closeSheet();
   if (e.key === 'Enter' && e.target && e.target.id === 't-a') {
     const b = $('[data-act="tx-save"]', topSheet());

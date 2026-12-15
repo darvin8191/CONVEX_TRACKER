@@ -10,7 +10,11 @@ function openSheet(title, body, foot, opts) {
   ov.innerHTML =
     '<div class="sh" role="dialog" aria-modal="true"><div class="sh-h"><h3>' +
     esc(title) +
-    '</h3><button class="ico" data-act="sheet-close" aria-label="બંધ કરો"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sh-b">' +
+    '</h3>' +
+    (opts.a4 ? '<button class="ico a4" data-act="a4" aria-label="A4 માં જુઓ, print કે PDF" title="A4 — જુઓ / Print / PDF">' + icon('printer') + '<span>A4</span></button>' : '') +
+    '<button class="ico" data-act="sheet-close" aria-label="બંધ કરો">' +
+    icon('x') +
+    '</button></div><div class="sh-b">' +
     body +
     '</div>' +
     (foot ? '<div class="sh-f">' + foot + '</div>' : '') +
@@ -19,6 +23,7 @@ function openSheet(title, body, foot, opts) {
     if (e.target === ov && !opts.noDismiss) closeSheet();
   });
   root.appendChild(ov);
+  if (opts.a4) ov.a4 = opts.a4; // true = print the sheet as it stands; a function = the papers it offers
   UI.sheets.push({ id, el: ov, opts });
   if (opts.onMount) opts.onMount(ov);
   fitKpis(ov);
@@ -49,7 +54,7 @@ function topSheet() {
 let toastTimer = null;
 function toast(msg, undo) {
   const root = $('#toasts');
-  root.innerHTML = '<div class="toast"><span>' + esc(msg) + '</span>' + (undo ? '<button data-act="toast-undo">UNDO</button>' : '') + '</div>';
+  root.innerHTML = '<div class="toast" role="status"><span>' + esc(msg) + '</span>' + (undo ? '<button data-act="toast-undo">UNDO</button>' : '') + '</div>';
   clearTimeout(toastTimer);
   UI.undo = undo || null;
   toastTimer = setTimeout(

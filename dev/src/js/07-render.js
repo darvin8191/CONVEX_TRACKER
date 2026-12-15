@@ -16,7 +16,7 @@ function render() {
   }
   vc.innerHTML = html;
   const fab = $('#fab');
-  fab.classList.toggle('hid', UI.view === 'report' || !sites().length || (isMember() && UI.view === 'hajri' && !can('att')));
+  fab.classList.toggle('hid', !sites().length || (isMember() && ((UI.view === 'hajri' && !can('att')) || (UI.view === 'report' && !memberTypes().length && !can('att')))));
   renderBadge();
   afterRender();
 }
@@ -69,47 +69,60 @@ function renderTop() {
       esc(s.code || '•') +
       '</span><span class="nm">' +
       esc(s.n) +
-      '</span><span class="car">▾</span>';
+      '</span><span class="car">' +
+      icon('caret') +
+      '</span>';
   } else
     el.innerHTML =
       '<span class="code" style="background:var(--neu-bg)">ALL</span><span class="nm">' +
       (sites().length ? 'બધી sites' : isMember() ? 'Site મળી નથી' : 'Site ઉમેરો') +
-      '</span><span class="car">▾</span>';
-  $('#outbtn').classList.toggle('on', !!UI.outdoor);
+      '</span><span class="car">' +
+      icon('caret') +
+      '</span>';
 }
 function renderTabs() {
   const allowed = allowedViews();
+  let n = 0;
   $$('#tabs a').forEach((a) => {
+    const show = allowed.includes(a.dataset.v);
     a.classList.toggle('on', a.dataset.v === UI.view);
-    a.hidden = !allowed.includes(a.dataset.v);
+    a.hidden = !show;
+    if (show) a.style.order = 2 * n++;
   });
+  // the "+" stands in the middle of an even number of tabs (2 + 2, 1 + 1), else at the end, under the right thumb
+  const fab = $('#fab');
+  if (fab) fab.style.order = n % 2 === 0 && n ? n - 1 : 2 * n;
 }
+/** The sync cell of the strip: what state it is in, and under it when this device last synced. */
 function renderBadge() {
   const b = $('#badge');
   if (!b) return;
   const n = Sync.dirty.size;
-  if (storageBad) {
-    b.className = 'badge off';
-    b.textContent = '⚠ save થતું નથી';
-    return;
-  }
+  const set = (cls, ic, txt) => {
+    const cloud = !!Sync.cfg();
+    const last = !cloud ? '' : Sync.lastOk ? 'છેલ્લે ' + fmtWhen(Sync.lastOk) : 'હજી sync બાકી';
+    b.className = 'badge ' + cls;
+    b.innerHTML = '<span class="b1">' + (ic ? icon(ic) : '') + '<span>' + txt + '</span></span>' + (last ? '<span class="b2">' + last + '</span>' : '');
+    b.title = cloud && Sync.lastOk ? 'છેલ્લું sync: ' + fmtWhenFull(Sync.lastOk) : '';
+  };
+  if (storageBad) return set('off', 'alert', 'save થતું નથી');
   let rjN = 0;
   for (const r of S.rec.values()) if (r.rj) rjN++;
-  if (rjN && (Sync.state === 'ok' || Sync.state === 'pending')) {
-    b.className = 'badge off';
-    b.textContent = '⚠ ' + rjN + ' ગઈ નથી';
-    return;
+  if (rjN && (Sync.state === 'ok' || Sync.state === 'pending')) return set('off', 'alert', rjN + ' ગઈ નથી');
+  switch (Sync.state) {
+    case 'local':
+      return set('local', 'cloud', 'Cloud જોડો');
+    case 'sync':
+      return set('pend spin', 'sync', 'Sync ચાલુ');
+    case 'pending':
+      return set('pend', 'clock', n + ' બાકી');
+    case 'ok':
+      return set('ok', '', '✓ Sync');
+    case 'offline':
+      return set('off', 'alert', n ? n + ' બાકી' : 'Offline');
+    case 'auth':
+      return set('off', 'alert', 'key બંધ');
+    default:
+      return set('local', '', '…');
   }
-  const map = {
-    init: ['…', 'local'],
-    local: ['☁ જોડો', 'local'],
-    sync: ['⟳ sync', 'pend'],
-    pending: ['⏳ ' + n, 'pend'],
-    ok: ['✓ sync', 'ok'],
-    offline: ['⚠ ' + (n ? n + ' બાકી' : 'offline'), 'off'],
-    auth: ['⚠ key', 'off'],
-  };
-  const m = map[Sync.state] || map.init;
-  b.className = 'badge ' + m[1];
-  b.textContent = m[0];
 }

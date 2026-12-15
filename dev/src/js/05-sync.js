@@ -50,6 +50,7 @@ const Sync = {
   },
   init() {
     for (const id of S.meta.dirty || []) this.dirty.add(id);
+    this.lastOk = Number(S.meta.lastOk) || 0; // when this device last synced: kept, so it is still known after the app was closed
     window.addEventListener('online', () => this.schedule(500));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) flushNow();
@@ -308,6 +309,7 @@ const Sync = {
       this.fails = 0;
       this.err = '';
       this.lastOk = Date.now();
+      S.meta.lastOk = this.lastOk; // goes to disk with the checkpoint, in the flush just below
       this.state = this.dirty.size ? 'pending' : 'ok';
     }
     flushNow();
@@ -344,7 +346,8 @@ const Sync = {
     const wasMember = isMember(); // this phone holds a supervisor's cut-down copies: never upload those as the owner
     this.gen++;
     if ((member || wasMember) && !same) await wipeLocal();
-    Object.assign(S.meta, { cfg: { url: h.url, key: h.key }, me: h.j.me, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: h.j.info || null, off: h.j.now - Date.now(), users: {} });
+    if (!same) this.lastOk = 0; // another Sheet or another person: this connection has not synced yet
+    Object.assign(S.meta, { cfg: { url: h.url, key: h.key }, me: h.j.me, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: h.j.info || null, off: h.j.now - Date.now(), users: {}, lastOk: this.lastOk });
     if (!member) for (const id of S.rec.keys()) this.dirty.add(id);
     this.state = 'pending';
     persistMeta();
@@ -354,7 +357,8 @@ const Sync = {
   async detach() {
     const member = isMember();
     this.gen++;
-    Object.assign(S.meta, { cfg: null, me: null, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: null, users: {} });
+    this.lastOk = 0;
+    Object.assign(S.meta, { cfg: null, me: null, epoch: '', cp: {}, lastFull: 0, fullAv: 0, info: null, users: {}, lastOk: 0 });
     if (member) await wipeLocal();
     this.state = 'local';
     this.err = '';

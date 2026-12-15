@@ -3,10 +3,12 @@ function sheetSettings() {
   const st = settings();
   const cloud = Sync.cfg();
   const cloudLine =
-    '<button data-act="cloud"><div class="grow"><div>☁ Cloud — ' +
+    '<button data-act="cloud"><div class="grow"><div>' +
+    icon('cloud') +
+    ' Cloud — ' +
     (cloud ? 'જોડાયેલું છે' : 'જોડાયેલું નથી') +
     '</div><div class="sub">' +
-    (cloud ? 'છેલ્લું sync ' + fmtAgo(Sync.lastOk) + (Sync.dirty.size ? ' · ' + Sync.dirty.size + ' બાકી' : '') : 'તમારી Google Sheet સાથે જોડો — phone અને laptop sync થશે') +
+    (cloud ? 'છેલ્લું sync: ' + (Sync.lastOk ? fmtWhen(Sync.lastOk) + ' (' + fmtAgo(Sync.lastOk) + ')' : 'હજી થયું નથી') + (Sync.dirty.size ? ' · ' + Sync.dirty.size + ' બાકી' : '') : 'તમારી Google Sheet સાથે જોડો — phone અને laptop sync થશે') +
     '</div></div><span>›</span></button>';
   const outdoor =
     '<div class="tog"><span>☀ Outdoor mode (તડકામાં વાંચવા)</span><button class="sw' + (UI.outdoor ? ' on' : '') + '" data-act="outdoor"></button></div>';

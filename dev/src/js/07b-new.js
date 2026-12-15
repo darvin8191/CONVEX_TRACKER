@@ -5,26 +5,26 @@ function sheetNew() {
   const gd = g ? ' data-g="' + g.id + '"' : '';
   const gp = g && g.pm !== 'member' ? gd : ''; // money to the gang only where it is paid through its contractor
   const big = [];
-  const add = (cls, ic, label, attrs) => big.push('<button class="' + cls + '" ' + attrs + '><span class="ic">' + ic + '</span>' + label + '</button>');
+  const add = (cls, ic, label, attrs) => big.push('<button class="' + cls + '" ' + attrs + '><span class="ic">' + icon(ic) + '</span>' + label + '</button>');
   if (!sites().length) {
-    if (isOwner()) add('inc', '🏗', 'નવી site', 'data-act="site-new"');
+    if (isOwner()) add('inc', 'site', 'નવી site', 'data-act="site-new"');
   } else {
-    if (can('att')) add('inc', '✓', 'હાજરી', 'data-act="new-hajri"');
-    if (can('exp')) add('exp', '₹', 'ખર્ચ', 'data-act="tx-new" data-t="exp"');
-    if (can('mat')) add('neu', '🚚', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
+    if (can('att')) add('inc', 'hajri', 'હાજરી', 'data-act="new-hajri"');
+    if (can('exp')) add('exp', 'rupee', 'ખર્ચ', 'data-act="tx-new" data-t="exp"');
+    if (can('mat')) add('neu', 'truck', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
     if (can('upad')) {
-      add('upad', '↗', 'ઉપાડ / ખર્ચી', 'data-act="tx-new" data-t="upad"' + gp);
-      add('upad', '✔', 'મજૂર હિસાબ ચૂકવ્યો', 'data-act="tx-new" data-t="settle"' + gp);
-      add('upad', '📐', 'માપ બિલ (ઠેકો)', 'data-act="tx-new" data-t="mapa"' + gp);
+      add('upad', 'up', 'ઉપાડ / ખર્ચી', 'data-act="tx-new" data-t="upad"' + gp);
+      add('upad', 'paid', 'મજૂર હિસાબ ચૂકવ્યો', 'data-act="tx-new" data-t="settle"' + gp);
+      add('upad', 'ruler', 'માપ બિલ (ઠેકો)', 'data-act="tx-new" data-t="mapa"' + gp);
     }
-    if (can('pay')) add('exp', '⇄', 'પાર્ટીને ચૂકવ્યા', 'data-act="tx-new" data-t="pay"');
-    if (can('inc')) add('inc', '+₹', 'આવક (RA)', 'data-act="tx-new" data-t="inc"');
+    if (can('pay')) add('exp', 'swap', 'પાર્ટીને ચૂકવ્યા', 'data-act="tx-new" data-t="pay"');
+    if (can('inc')) add('inc', 'income', 'આવક (RA)', 'data-act="tx-new" data-t="inc"');
     if (!mem) {
-      add('lin', '⤵', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
-      add('neu', '⇆', 'Transfer', 'data-act="tx-new" data-t="xfer"');
-      if (depOk()) add('lin', '🏦', 'ડિપોઝિટ (EMD / SD)', 'data-act="tx-new" data-t="dep"');
+      add('lin', 'loan', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
+      add('neu', 'xfer', 'Transfer', 'data-act="tx-new" data-t="xfer"');
+      if (depOk()) add('lin', 'bank', 'ડિપોઝિટ (EMD / SD)', 'data-act="tx-new" data-t="dep"');
     }
-    if (memberTypes().includes('cnt') || !mem) add('neu', '🧮', 'રોકડ ગણતરી', mem ? 'data-act="cnt-new"' : 'data-act="tx-new" data-t="cnt"');
+    if (memberTypes().includes('cnt') || !mem) add('neu', 'calc', 'રોકડ ગણતરી', mem ? 'data-act="cnt-new"' : 'data-act="tx-new" data-t="cnt"');
   }
   const small = [];
   if (sites().length && can('att')) small.push('<button class="chip" data-act="gang-new">+ ગેંગ</button>', '<button class="chip" data-act="lab-new"' + gd + '>+ મજૂર</button>');

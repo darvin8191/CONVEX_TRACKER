@@ -32,16 +32,21 @@ function sheetCloud() {
       (Sync.state === 'ok' && !rjN ? 'inc' : Sync.state === 'ok' || Sync.state === 'offline' || Sync.state === 'auth' ? 'exp' : 'upad') +
       '" style="font-weight:700">' +
       (stL[Sync.state] || Sync.state) +
-      '</div><div class="small mut">છેલ્લું sync: ' +
-      fmtAgo(Sync.lastOk) +
-      (Sync.err ? ' · ' + esc(Sync.err) : '') +
-      (S.meta.bv ? ' · Sheet script v' + esc(S.meta.bv) : '') +
+      '</div><div class="kpis" style="margin-top:10px"><div class="kpi"><div class="l">છેલ્લું sync ક્યારે થયું</div><div class="v num" id="lastsync" style="font-size:16px;white-space:normal">' +
+      (Sync.lastOk ? fmtLongDate(new Date(Sync.lastOk)) + '<br>' + fmtClock(new Date(Sync.lastOk), true) : 'હજી થયું નથી') +
+      '</div><div class="l">' +
+      (Sync.lastOk ? fmtAgo(Sync.lastOk) : 'net ચાલુ હોય ત્યારે આપમેળે થશે') +
+      '</div></div></div><div class="small mut" style="margin-top:8px">' +
+      [Sync.err ? esc(Sync.err) : '', S.meta.bv ? 'Sheet script v' + esc(S.meta.bv) : ''].filter(Boolean).join(' · ') +
       '</div></div>' +
-      (S.meta.bv && S.meta.bv < APP_VER
+      (S.meta.bv && !verGE(S.meta.bv, SHEET_VER)
         ? '<div class="warn">⚠ Sheet નો code (v' +
           esc(S.meta.bv) +
-          ') app (v' +
+          ') app ને જોઈતા v' +
+          SHEET_VER +
+          ' (app v' +
           APP_VER +
+          ')' +
           ') કરતાં જૂનો છે — ' +
           (isOwner() ? 'નવો Code.gs paste કરી Deploy → Manage deployments → Edit → New version કરો.' : 'owner ને કહો.') +
           '</div>'

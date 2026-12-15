@@ -1,7 +1,22 @@
 // CONVEX_TRACKER service worker: keeps the app itself on the device so it opens with no internet.
 // Data never passes through here — records live in IndexedDB and sync calls go straight to the network.
 const VERSION = '__VERSION__';
-const ASSETS = ['./', './index.html', './manifest.json', './xlsx.full.min.js', './qrcode.js', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './xlsx.full.min.js',
+  './qrcode.js',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  // the brand's own fonts, kept on the device: the app looks the same with no internet, and a printed page too
+  './inter-400.woff2',
+  './inter-500.woff2',
+  './inter-600.woff2',
+  './inter-700.woff2',
+  './notosansgujarati.woff2',
+];
 self.addEventListener('install', (e) => {
   e.waitUntil(
     (async () => {

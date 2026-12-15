@@ -1,0 +1,12 @@
+dev/dist/
+release/
+node_modules/
+__pycache__/
+*.zip
+dev/test/life/*.json
+dev/test/life/*.xlsx
+dev/test/life/*.log
+dev/test/life/notebook.md
+dev/test/visual/out/
+dev/test/visual/a4-out/
+dev/preview/out/

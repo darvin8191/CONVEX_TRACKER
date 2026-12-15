@@ -9,6 +9,7 @@ dist/apps-script/Code.gs is the backend to paste into the Google Sheet's Apps Sc
 import glob
 import hashlib
 import os
+import re
 import shutil
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -40,14 +41,16 @@ HEAD = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CONVEX_TRACKER</title>
-<meta name="theme-color" content="#FAFAF7">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Gujarati:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" href="inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="inter-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="notosansgujarati.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 %s</style>
 </head>
@@ -55,9 +58,23 @@ HEAD = """<!doctype html>
 """
 
 
+def logo_symbols():
+    """The two drawings of the logo (Full with the hair gap, Small with the gap opened), exactly as in the brand kit,
+    as SVG symbols the page reuses: the brand bar and every A4 page take their logo from here."""
+    out = []
+    for sym, name in (('lg-full', 'logo_full_colour.svg'), ('lg-small', 'logo_small_colour.svg')):
+        svg = read(SRC, 'brand', name)
+        box = re.search(r'viewBox="([^"]+)"', svg).group(1)
+        paths = ''.join(re.findall(r'<path[^>]*>', svg))
+        paths = re.sub(r'></path>', '/>', paths).replace('">', '"/>') if '/>' not in paths else paths
+        assert box == '0 -120.37 838.7 207.6' and paths.count('<path') == 2, name
+        out.append('<symbol id="%s" viewBox="%s">%s</symbol>' % (sym, box, paths))
+    return '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' + ''.join(out) + '</svg>'
+
+
 def main():
     css = read(SRC, 'style.css') + EXTRA_CSS
-    body = read(SRC, 'body.html')
+    body = read(SRC, 'body.html').replace('<!--LOGOS-->', logo_symbols())
     js = '\n'.join(read(f) for f in sorted(glob.glob(os.path.join(SRC, 'js', '*.js'))))
     html = HEAD % css + body + '<script>\n' + js + '</script>\n</body>\n</html>\n'
     os.makedirs(DIST, exist_ok=True)

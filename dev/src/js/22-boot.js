@@ -4,7 +4,6 @@ function showUpdate(worker) {
   const el = document.createElement('div');
   el.id = 'upd';
   el.className = 'toast';
-  el.style.cssText = 'bottom:auto;top:calc(64px + env(safe-area-inset-top,0px))';
   el.innerHTML = '<span>નવું version આવ્યું છે</span><button>UPDATE</button>';
   el.querySelector('button').onclick = () => worker.postMessage('skipWaiting');
   document.body.appendChild(el);

@@ -19,16 +19,20 @@ shutil.rmtree(OUT, ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, 'dist'), OUT)
 dev = os.path.join(OUT, 'dev')
 os.makedirs(dev)
-for f in ('build.py', 'package.py'):
+for f in ('build.py', 'package.py', 'to_root.py'):
     shutil.copy(os.path.join(ROOT, f), dev)
+# what a build or a test run leaves behind in a clone is never committed
+with open(os.path.join(OUT, '.gitignore'), 'w', encoding='utf-8', newline='\n') as f:
+    f.write('dev/dist/\nrelease/\nnode_modules/\n__pycache__/\n*.zip\ndev/test/life/*.json\ndev/test/life/*.xlsx\ndev/test/life/*.log\ndev/test/life/notebook.md\n'
+            'dev/test/visual/out/\ndev/test/visual/a4-out/\ndev/preview/out/\n')
 def generated(folder, names):
-    # the lifecycle test's own outputs (entries, results, Excel, logs) are not part of the code
-    if os.path.basename(folder) != 'life':
-        return []
-    return [n for n in names if n.endswith(('.json', '.xlsx', '.log')) or n in ('notebook.md', '__pycache__')]
+    # outputs are not part of the code: the lifecycle test's entries, results, Excel and logs; pictures, papers, demo pages
+    if os.path.basename(folder) == 'life':
+        return [n for n in names if n.endswith(('.json', '.xlsx', '.log')) or n in ('notebook.md', '__pycache__')]
+    return [n for n in names if n in ('out', 'a4-out', '__pycache__')]
 
 
-for d in ('src', 'test', 'apps-script'):
+for d in ('src', 'test', 'apps-script', 'preview'):
     shutil.copytree(os.path.join(ROOT, d), os.path.join(dev, d), ignore=generated)
 ver = re.search(r"APP_VER = '([^']+)'", open(os.path.join(ROOT, 'src', 'js', '00-utils.js'), encoding='utf-8').read()).group(1)
 zpath = os.path.join(REL, 'CONVEX_TRACKER-v%s.zip' % ver)

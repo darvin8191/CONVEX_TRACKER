@@ -139,6 +139,7 @@ function sheetPool(pid) {
         '">Share (WhatsApp)</button>' +
         (unv ? '<button class="btn pri" data-act="pool-verify" data-p="' + esc(pid) + '">✔ ' + unv + ' ચકાસ્યા</button>' : '')
       : '<button class="btn pri grow" data-act="cnt-new">🧮 રોકડ ગણી</button>'),
+    { a4: () => [['pool', 'હિસાબ', () => docPool(pid)]] },
   );
 }
 function poolShareText(pid) {

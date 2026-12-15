@@ -6,6 +6,8 @@
 - **Data** તમારી પોતાની **Google Sheet** માં sync થાય છે (તમારા Google account ની Apps Script મારફતે). કોઈ server નથી, કોઈ subscription નથી.
 - **Owner ફક્ત તમે.** બીજા દરેક (partner, manager, supervisor) ને તમે જ access આપો છો: કઈ site અને શું કરી શકે (દરેક કામનું અલગ ✓). એને ફક્ત એ જ દેખાય; બાકીનો હિસાબ એના phone સુધી જતો જ નથી — આ નિયમ Sheet ની script માં લાગુ થાય છે, ફક્ત app માં છુપાવેલો નથી.
 - **એક જ "+"** — હાજરી, ખર્ચ, માલ, ઉપાડ / ખર્ચી, માપ બિલ, ચૂકવણી, આવક, ઉછીના, Transfer: બધી entry એક જ બટનથી. Site પસંદ કરેલી હોય તો ફરી પૂછતું નથી.
+- **ઉપર હંમેશા:** Convex Build નો logo, આજનો વાર અને આખી તારીખ, અને seconds સાથેની ચાલુ ઘડિયાળ (દા.ત. `Monday, 14 December 2026` · `10:37:05 PM`) — form ખુલ્લું હોય ત્યારે પણ. એની નીચેની પટ્ટીમાં site, sync ની સ્થિતિ અને **છેલ્લું sync ક્યારે થયું**, **A4** અને Settings.
+- **A4:** જે screen પર હો એ A4 પાના પર — જુઓ, print કરો, કે PDF બનાવો (નીચે "A4 — જુઓ / Print / PDF").
 - આ repo માં ફક્ત code છે. કોઈ data, URL કે key અહીં નથી અને ક્યારેય મૂકવા નહીં.
 
 ---
@@ -167,10 +169,30 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 
 ---
 
+## A4 — જુઓ / Print / PDF
+
+ઉપરની પટ્ટીમાં **A4** દબાવો: જે screen ખુલ્લી છે એનું પાનું A4 પર ગોઠવાઈને દેખાય છે (હિસાબ વાળી sheet — મજૂર ખાતું, supervisor હિસાબ — માં પણ ઉપર **A4** છે).
+
+| ક્યાંથી | કયું પાનું |
+|---|---|
+| હાજરી | એ દિવસનું **હાજરી પત્રક** (દરેક નામ, A / ½ / P, OT, મજૂરી, સહીની જગ્યા) · **માસિક હાજરી પત્રક** (આડું A4) · ખુલ્લી ગેંગનું **ગેંગ ખાતું** (મહિના પ્રમાણે + દરેક ઉપાડ / હિસાબ / માપ બિલ) |
+| ખર્ચ | **ખર્ચ યાદી** — એ જ સમયગાળો, tab અને શોધ; દિવસ પ્રમાણે |
+| પાર્ટી | **પાર્ટી યાદી**, કે ખુલ્લી પાર્ટીનું **ખાતું** (જૂનાથી નવું, દરેક લાઇન પછી બાકી) |
+| રિપોર્ટ | ખુલ્લો tab — સારાંશ, રોજમેળ, મજૂરી, માલ, પાર્ટી, RA / TDS |
+| મજૂર / supervisor ની sheet | **મજૂર ખાતું** · **Supervisor હિસાબ** |
+
+- **Print / PDF સાચવો** — phone કે laptop નું પોતાનું print ખુલે છે; ત્યાં printer પસંદ કરો કે **Save as PDF** (સાચી PDF: અક્ષર અક્ષર જ રહે, મોટું કરો તોય ચોખ્ખું).
+- **PDF મોકલો** — PDF file બનીને share થાય છે (WhatsApp, Drive…). આમાં દરેક પાનું ચોખ્ખું ચિત્ર હોય છે, જેથી ગુજરાતી અક્ષર બરાબર જોડાયેલા રહે.
+- **મોટું** — પાનું પૂરા માપે; phone પર બે આંગળીથી પણ મોટું થાય.
+- દરેક પાના પર: ઉપર ડાબે logo, જમણે પાનાનું નામ અને site, નીચે print ની તારીખ-સમય, સરનામું અને "Page 1 of 3". ચારે બાજુ 12 mm નો એક જ હાંસિયો; logo ની ઊભી લીટી, કોઠાની ધાર અને લખાણ એ જ હાંસિયા પર (માપીને, 0.05 mm ની અંદર).
+- રકમ પૈસા સુધી ચોક્કસ છપાય છે (કોઈ column માં એક પણ રકમ પૈસા વાળી હોય તો આખા column માં `.00` દેખાય, જેથી દશાંશ એકબીજાની નીચે રહે). Screen પર એ જ રકમ રૂપિયામાં round દેખાય છે — આંકડો એક જ છે.
+
+---
+
 ## Update
 
 - **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે (upload પછી GitHub ને થોડી મિનિટ લાગે; ત્યાં સુધી જૂનું version ચાલે). Settings ના નીચે version અને build દેખાય છે.
-- Cloud screen માં "Sheet script v…" દેખાય છે; app કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો.
+- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.3.0 ને Sheet script 1.2.2 જોઈએ: 1.3 માં દેખાવ, ઘડિયાળ અને A4 બદલાયાં, Sheet નો code નહીં.)
 - **Backend (Code.gs):** Apps Script માં નવો code paste → Save → **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. *"New deployment" ક્યારેય નહીં* — URL બદલાઈ જશે અને બધા devices માં ફરી નાખવો પડશે.
 
 ## Backup અને મુશ્કેલી વખતે
@@ -195,6 +217,8 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 - Supervisor ના phone માં છેલ્લા ~2 મહિનાનો જ data રહે છે (એના ખાતાનું જૂનું બાકી એક opening આંકડા તરીકે). ઉપાડ / રિપોર્ટ ✓ વાળા user ને મજૂરી અને site ના આંકડા શરૂઆતથી મળે છે, એટલે એનું બાકી તમારા જેવું જ રહે.
 - એક મજૂર એક site નો. એની entries થયા પછી site બદલાતી નથી; બીજી site પર કામ કરે તો ત્યાં નવો મજૂર ઉમેરો.
 - Sheet ના tabs માં delete કરેલી line રહે છે, પણ રકમ / હાજરી ખાલી (Deleted column માં "હા — ₹…") — column નો SUM ખોટો ન થાય.
+- App હંમેશા સફેદ (Convex Build ના રંગ: સફેદ, કાળો, teal) — phone dark mode માં હોય તોય. તડકા માટે Settings → ☀ Outdoor mode.
+- "PDF મોકલો" Chrome (Android, laptop) માં ચાલે છે; બીજા browser માં ન બને તો "Print / PDF સાચવો" વાપરો. iPhone માં home-screen app માંથી print ન ખૂલે તો Safari માં ખોલો.
 - Bill / ચલણ ના photo નથી (ચલણ નંબર લખો; photo WhatsApp group માં મોકલો).
 - પહેલી sync call ધીમી હોઈ શકે (Apps Script ~10 સેકન્ડ સુધી); entry પર તેની અસર નથી.
 - Google "Anyone" web app ની નીતિ કે free quota બદલે તો sync અટકી શકે; device અને Sheet નો data સલામત રહે.
@@ -205,6 +229,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 
 ```
 python3 dev/build.py           # dev/src → site files (repo root layout is produced in dev/dist)
+python3 dev/to_root.py         # in a clone: build, then put the built files at the repo root (what Pages serves)
 node dev/test/backend.test.js  # server permission + sync logic against mocked Google services
 node dev/test/v11.test.js      # v1.1 rules: supervisor cash, material details, checks, closed days, history
 node dev/test/e2e.js           # owner phone + supervisor phone, needs Playwright
@@ -215,8 +240,32 @@ node dev/test/v12c.test.js     # v1.2.1: fixes from two independent audits (data
 node dev/test/e2e-v12.js       # v1.2 screens: tabs, gangs, OT, the one "+", measurement bills, shadow figures
 node dev/test/e2e-fixes.js     # fixes found on the live dummy site
 node dev/test/e2e-sw.js        # the offline copy never installs half-updated (new sw.js before the new page)
+node dev/test/e2e-v13.js       # v1.3: logo and real-time clock on every screen, last-sync time, A4 view / print / PDF, measured margins
 python3 dev/test/life/gen.py && node dev/test/life/run.js && python3 dev/test/life/compare.py
                                # a whole TEST site, tender to the last deposit back, on two phones: every figure vs an independent notebook
+node dev/test/visual/a4-check.js   # every A4 paper of that TEST site against the app's screens and account functions (run test/life first)
+node dev/test/visual/a4.js out     # the papers themselves: print PDF, share PDF and a picture of the A4 view
+python3 dev/test/visual/a4-measure.py out <the brand kit's measure_ink.py>
+                                   # those print PDFs by measure, in mm: logo, baselines, frames and foot line on their lines (allowed 0.05)
+node dev/test/visual/align.js      # the frame by measure: logo stem line, strip and cards on one gutter; date and clock on the logo's baselines
+node dev/test/visual/shots.js out  # pictures of every screen (phone, small phone, laptop)
 ```
 
-Excel export uses SheetJS (`xlsx.full.min.js`, Apache-2.0, see `xlsx.LICENSE.txt`). QR codes use qrcode-generator by Kazuhiko Arase (`qrcode.js`, MIT, see `qrcode.LICENSE.txt`).
+Before a change goes live: check it against the live version and show it (after a build and the lifecycle test):
+
+```
+node dev/test/e2e-upgrade.js .                                               # a device holding a whole site made with the live version (the repo root) opens this build:
+                                                                             # the same stored entries, byte for byte, and the same words and figures on every screen
+node dev/test/visual/fit.js .                                                # every screen and form on three phone widths against the live version:
+                                                                             # nothing slides sideways, no table needs more sideways scrolling, no row of boxes out of line
+node dev/test/visual/shots.js shots/new                                      # pictures of this build
+DIST=. PLAIN=1 node dev/test/visual/shots.js shots/before phone '^(01|06)'   # the same screens of the live version
+python3 dev/preview/booklet.py shots out.pdf .                               # a before / after booklet of those pictures
+python3 dev/preview/make_demo.py && node dev/preview/look.js                 # a try-it page of the TEST site: saves nothing, sends nothing
+```
+
+Run `e2e-upgrade.js` and `fit.js` and take the "before" pictures before `to_root.py` replaces the root with the new build. The pictures and papers are made at 10:37:05 PM on the last day the TEST data has an entry (`dev/test/visual/now.js`), and each TEST entry is loaded with its own update time, so a rerun gives the same pictures.
+
+Look (v1.3): `dev/src/style.css` holds the Convex Build tokens (white, ink `#0F1115`, teal `#0E7C7B`), the logo drawings are in `dev/src/brand/` exactly as in the brand kit, and the fonts (Inter, Noto Sans Gujarati; SIL Open Font License) are bundled as WOFF2, so the app and its printed pages look the same with no internet. The A4 papers are built in `dev/src/js/19b-print.js` from the same account functions the screens use.
+
+Excel export uses SheetJS (`xlsx.full.min.js`, Apache-2.0, see `xlsx.LICENSE.txt`). QR codes use qrcode-generator by Kazuhiko Arase (`qrcode.js`, MIT, see `qrcode.LICENSE.txt`). Fonts: Inter (Rasmus Andersson) and Noto Sans Gujarati (Google), both under the SIL Open Font License 1.1 (see `fonts.LICENSE.txt`).

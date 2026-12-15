@@ -179,6 +179,7 @@ function sheetLabDetail(id) {
         id +
         '">Edit / bhav</button></div>',
       '',
+      { a4: () => [['lab', 'મજૂર ખાતું', () => docLab(id)]] },
     );
     ov.kind = 'labdetail';
     return;
@@ -249,6 +250,6 @@ function sheetLabDetail(id) {
     ' · કુલ ચૂકવ્યું ' +
     money(a.paid) +
     '</div>';
-  const ov = openSheet(l.n, body, '');
+  const ov = openSheet(l.n, body, '', { a4: () => [['lab', 'મજૂર ખાતું', () => docLab(id)]] });
   ov.kind = 'labdetail';
 }
