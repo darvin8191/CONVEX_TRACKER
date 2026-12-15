@@ -40,6 +40,7 @@ table.pkv{border:.6pt solid #0F1115}
 table.pkv td{border:.35pt solid #9AA3A6;padding:1.3mm 2mm 1.5mm;vertical-align:top}
 table.pkv .l{display:block;font-size:7.5pt;line-height:1.3;color:#5A5D64}
 table.pkv .v{display:block;font-size:11.5pt;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums}
+table.pkv .s{display:block;margin-top:.5mm;font-size:7.5pt;line-height:1.3;color:#5A5D64;font-variant-numeric:tabular-nums}
 table.pkv.info .v{font-size:9.5pt}
 table.pt{border:.6pt solid #0F1115;font-size:8.5pt;line-height:1.38}
 table.pt th,table.pt td{border:.35pt solid #9AA3A6;padding:1.05mm 1.5mm;vertical-align:top;text-align:left}
@@ -90,6 +91,15 @@ function pText(html) {
 function plain(el) {
   return el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
 }
+/** The lines of an element that breaks them with <br>, as plain text. */
+function brLines(el) {
+  const out = [''];
+  for (const n of el.childNodes) {
+    if (n.nodeName === 'BR') out.push('');
+    else out[out.length - 1] += n.textContent;
+  }
+  return out.map((t) => pText(t.replace(/\s+/g, ' ').trim())).filter(Boolean);
+}
 /* ----- blocks → HTML ----- */
 /** A cell: text (escaped here), a number (formatted by its column), or { h: ready HTML, s: small second line, span, cls }. */
 function cellHtml(c, col, dec) {
@@ -137,7 +147,7 @@ function kvHtml(items, n, cls) {
     h += '<tr>';
     row.forEach((it, j) => {
       const last = j === row.length - 1 && row.length < n; // the last cell of a short row runs to the right margin
-      h += '<td style="width:' + (100 / n).toFixed(4) + '%"' + (last ? ' colspan="' + (n - row.length + 1) + '"' : '') + '><span class="l">' + esc(it[0]) + '</span><span class="v">' + esc(it[1]) + '</span></td>';
+      h += '<td style="width:' + (100 / n).toFixed(4) + '%"' + (last ? ' colspan="' + (n - row.length + 1) + '"' : '') + '><span class="l">' + esc(it[0]) + '</span><span class="v">' + esc(it[1]) + '</span>' + (it[2] && it[2].length ? '<span class="s">' + it[2].map(esc).join('<br>') + '</span>' : '') + '</td>';
     });
     h += '</tr>';
   }
@@ -1008,7 +1018,16 @@ function docFromDom(root, title, sub, file) {
   const walk = (el) => {
     for (const c of el.children) {
       if (c.hidden) continue;
-      if (c.matches('.kpis')) blocks.push({ k: 'kv', items: Array.from(c.querySelectorAll('.kpi')).map((k) => [plain(k.querySelector('.l')), plain(k.querySelector('.v'))]) });
+      if (c.matches('.kpis'))
+        blocks.push({
+          k: 'kv',
+          items: Array.from(c.querySelectorAll('.kpi')).map((k) => {
+            const it = [plain(k.querySelector('.l')), plain(k.querySelector('.v'))];
+            const sm = k.querySelector('.small'); // a tile's small lines under the figure (મારી મૂડી: ગયા / આવ્યા) go on paper too
+            if (sm) it.push(brLines(sm));
+            return it;
+          }),
+        });
       else if (c.matches('h2,h3')) blocks.push({ k: 'h', text: pText(plain(c)) });
       else if (c.matches('table.rep')) blocks.push(table(c));
       else if (c.matches('.list')) {

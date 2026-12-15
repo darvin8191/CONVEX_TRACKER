@@ -150,6 +150,61 @@ function poolBalances() {
   for (const [k, v] of m) m.set(k, r2(v));
   return m;
 }
+/**
+ * The owner's own money ("મારી મૂડી"): his pools are the payers that are no user's (no `sv`). For cash and for the bank
+ * (UPI is paid from the bank) it adds what went out of them and what came in from outside (loans, income, money back,
+ * cash a supervisor gave back); net = out − in = his own capital in the business (below zero: money left in the
+ * account). Moves between his own pools are no capital: cash ↔ bank shows on both rows and cancels in the total, bank ↔
+ * UPI on neither. An opening balance is his own money, not money from outside: not "in".
+ */
+function ownCapital() {
+  const own = new Set(payers().filter((p) => !p.sv).map((p) => p.id));
+  const grp = (m) => (m === 'bank' || m === 'upi' ? 'bank' : 'cash');
+  const R = { cash: { out: 0, in: 0 }, bank: { out: 0, in: 0 }, all: { out: 0, in: 0 } };
+  for (const r of S.rec.values()) {
+    if (r.x) continue;
+    const T = TYPES[r.t];
+    if (!T || !T.cash) continue;
+    const a = Number(r.a) || 0;
+    if (r.t === 'xfer') {
+      const f = own.has(r.p),
+        t = own.has(r.p2),
+        gf = grp(r.m),
+        gt = grp(r.m2);
+      if (f && t) {
+        if (gf !== gt) {
+          R[gf].out += a;
+          R[gt].in += a;
+        }
+        continue;
+      }
+      if (f) {
+        R[gf].out += a;
+        R.all.out += a;
+      }
+      if (t) {
+        R[gt].in += a;
+        R.all.in += a;
+      }
+      continue;
+    }
+    if (!own.has(r.p) || !T.sign || r.t === 'open') continue;
+    const g = grp(r.m);
+    if (T.sign < 0) {
+      R[g].out += a;
+      R.all.out += a;
+    } else {
+      R[g].in += a;
+      R.all.in += a;
+    }
+  }
+  for (const x of Object.values(R)) {
+    x.out = r2(x.out);
+    x.in = r2(x.in);
+    x.net = r2(x.out - x.in);
+  }
+  return R;
+}
 /** Money moving in or out of one pool, oldest first: [{ r, v: signed amount, m: mode }]. */
 function poolMoves(pid, from) {
   const out = [];

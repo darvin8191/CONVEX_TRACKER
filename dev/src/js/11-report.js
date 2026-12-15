@@ -1,4 +1,33 @@
 /* ---------- views: report ---------- */
+/** "મારી મૂડી": the owner's own cash and bank (UPI with it) — what went out, what came in, and the capital left in. */
+function capitalCard() {
+  const C = ownCapital();
+  if (!C.all.out && !C.all.in && !C.cash.out && !C.bank.out && !C.cash.in && !C.bank.in) return '';
+  const own = payers().filter((p) => !p.sv);
+  const tile = (l, x) =>
+    '<div class="kpi"><div class="l">' +
+    l +
+    (x.net < 0 ? ' — ખાતામાં બાકી' : '') +
+    '</div><div class="v num' +
+    (x.net < 0 ? ' inc' : '') +
+    '">' +
+    money(Math.abs(x.net)) +
+    '</div><div class="small mut num">ગયા ' +
+    money(x.out) +
+    '<br>આવ્યા ' +
+    money(x.in) +
+    '</div></div>';
+  return (
+    '<div class="card"><h2>મારી મૂડી — ' +
+    esc(own.length === 1 ? own[0].n : 'તમારા ખાતાં') +
+    (UI.site && sites(true).length > 1 ? ' (બધી sites)' : '') +
+    '</h2><div class="kpis">' +
+    tile('Cash', C.cash) +
+    tile('Bank (UPI સહિત)', C.bank) +
+    tile('કુલ મૂડી', C.all) +
+    '</div><div class="note">મૂડી = તમારા ખાતામાંથી ગયા − એમાં આવ્યા (ઉછીના, આવક, પાછા મળ્યા). Supervisor ને આપેલા "ગયા" માં, એણે પાછા આપેલા "આવ્યા" માં. Cash ↔ Bank ફેરબદલી કુલ માં ગણાતી નથી.</div></div>'
+  );
+}
 function viewReport() {
   if (!sites().length) return needSite();
   const ym = UI.rym;
@@ -9,6 +38,8 @@ function viewReport() {
   const ps = payers();
   let poolRows = '';
   let total = 0;
+  // the owner's own pool below zero is money from his own pocket: "મૂડીમાંથી ₹…", not a red minus
+  const capTxt = (v) => (v < 0 ? 'મૂડીમાંથી ' + money(-v) : money(v));
   for (const p of ps)
     for (const m of MODES) {
       const v = pools.get(p.id + '|' + m[0]) || 0;
@@ -22,9 +53,9 @@ function viewReport() {
           '">' +
           m[1] +
           '</span></td><td class="r num ' +
-          (v < 0 ? 'exp' : '') +
+          (v < 0 && p.sv ? 'exp' : '') +
           '" style="font-weight:700">' +
-          money(v) +
+          (p.sv ? money(v) : capTxt(v)) +
           '</td></tr>';
     }
   for (const [k, v] of pools) {
@@ -196,6 +227,7 @@ function viewReport() {
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
     '</div></div>' +
+    (isOwner() ? capitalCard() : '') +
     (isOwner()
       ? '<div class="card"><h2>Export / Backup</h2><div class="chipwrap"><button class="btn" data-act="export-xlsx">⬇ Excel (બધું)</button><button class="btn" data-act="export-json">⬇ JSON backup</button><button class="btn" data-act="import-json">⬆ JSON import</button></div><div class="note">રોજ સાંજે JSON backup લઈ Google Drive માં મૂકો — cloud sync હોય તોય. Excel export માં Transactions, Material, Attendance, Labour, Gangs, Parties, Pools sheets છે.</div></div>'
       : ''),
@@ -203,7 +235,7 @@ function viewReport() {
     '<div class="card"><h2>પૈસા ક્યાં છે (બધી sites, કોના · ક્યાં)</h2><div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>કોના</th><th>ક્યાં</th><th class="r">Balance</th></tr></thead><tbody>' +
     poolRows +
     '<tr><td colspan="2" style="font-weight:700">કુલ</td><td class="r num" style="font-weight:700">' +
-    money(total) +
+    capTxt(total) +
     '</td></tr></tbody></table></div><div class="note">Opening balance નાખવા: + → Opening balance. Transfer = તમે → supervisor ને રોકડા, કે cash → bank.</div></div>' +
       (isOwner() ? supervisorCard() : '') +
     '<div class="card"><h2>રોજમેળ (cash book)</h2><select class="inp" data-act="rpool" style="margin-bottom:8px">' +

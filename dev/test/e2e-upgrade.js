@@ -128,6 +128,10 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
     [/રકમ બાકી(?=((આપવાના|લેવાના) )?₹)/g, '₹0', /^party /],
     // v1.5.0 — a site's ખર્ચ tab has no ઉછીના tab (loans are no site's; the TEST site's loans never had one)
     [/ઉછીના \d+(?=ડિપોઝિટ|બીજું)/g, '', /^(entries |all entries)/],
+    // v1.5.2 — the owner's summary has the card "મારી મૂડી"; "પૈસા ક્યાં છે" reads his own pool below zero (and such a
+    // total) as "મૂડીમાંથી ₹…" where it read "−₹…"
+    [/મારી મૂડી — [\s\S]*?ગણાતી નથી\./g, ''],
+    [/મૂડીમાંથી ₹/g, '−₹'],
   ];
   const plain = (t, name) => INTENDED.reduce((x, [re, to, only]) => (!only || only.test(name) ? x.replace(re, to) : x), t);
   for (const k of Object.keys(before.screens)) before.screens[k] = plain(before.screens[k], k);

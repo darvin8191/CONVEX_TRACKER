@@ -249,6 +249,29 @@ const ok = (name, cond, extra) => {
   ok('…saved as site A\'s expense naming the lender', (await sheets(a)) === 0 && it && it.s === 'zzA' && it.pt === 'zzLN' && it.a === 30000, it);
   ok('…the lender\'s account says "વ્યાજ ચૂકવ્યું ₹30,000" (not part of the loan)', /આપવાના ₹21,00,000 · વ્યાજ ચૂકવ્યું ₹30,000/.test(await vc(a)), (await vc(a)).slice(0, 300));
 
+  // ================= "મારી મૂડી" (1.5.2): the owner's own cash and bank, net of what came in =================
+  await a.evaluate((pool) => {
+    putLocal({ id: 'zzE1', t: 'exp', s: 'zzA', d: todayISO(), a: 5000, p: pool, m: 'cash', c: 'oth' }, { silent: true });
+    putLocal({ id: 'zzX1', t: 'xfer', d: todayISO(), a: 1000, p: pool, m: 'cash', p2: pool, m2: 'bank' }, { silent: true }); // his own cash into his own bank
+  }, W.pool);
+  await view(a, 'report', { site: '', party: '', rs: '' });
+  const cap = await vc(a);
+  ok('રિપોર્ટ → સારાંશ has "મારી મૂડી — Darvin"; Cash: ₹6,000 of his own (ગયા ₹6,000 · આવ્યા ₹0)', /મારી મૂડી — Darvin/.test(cap) && /Cash\s*₹6,000\s*ગયા ₹6,000\s*આવ્યા ₹0/.test(cap), cap.slice(0, 1600));
+  ok('…Bank (UPI સહિત): the loans are still in it — "ખાતામાં બાકી ₹20,71,000" (ગયા ₹30,000 · આવ્યા ₹21,01,000)', /Bank \(UPI સહિત\) — ખાતામાં બાકી\s*₹20,71,000\s*ગયા ₹30,000\s*આવ્યા ₹21,01,000/.test(cap), cap.slice(0, 1600));
+  ok('…the total leaves out his own cash → bank move: ખાતામાં બાકી ₹20,65,000 (ગયા ₹35,000 · આવ્યા ₹21,00,000)', /કુલ મૂડી — ખાતામાં બાકી\s*₹20,65,000\s*ગયા ₹35,000\s*આવ્યા ₹21,00,000/.test(cap), cap.slice(0, 1600));
+  const paper = await a.evaluate(() => {
+    const d = docReport();
+    const kv = d.blocks.find((b) => b.k === 'kv' && b.items.some((x) => /^Cash/.test(x[0])));
+    const other = d.blocks.filter((b) => b.k === 'kv' && b !== kv).every((b) => b.items.every((x) => x.length === 2));
+    return { kv, other, html: kv ? blockHtml(kv) : '' };
+  });
+  ok('…the A4 paper of the summary has the same three tiles with their ગયા / આવ્યા lines (other tiles unchanged)', paper.kv && paper.kv.items.length === 3 && paper.other && /<span class="s">ગયા ₹30,000<br>આવ્યા ₹21,01,000<\/span>/.test(paper.html), paper);
+  await view(a, 'report', { rs: 'cash' });
+  const ptab = await vc(a);
+  const where = await a.$eval('#vc table.rep', (t) => ({ text: t.innerText, red: t.querySelectorAll('td.exp').length })); // the first table: "પૈસા ક્યાં છે"
+  ok('"પૈસા ક્યાં છે": his own cash below zero reads "મૂડીમાંથી ₹6,000", not a red minus', /Darvin\s*Cash\s*મૂડીમાંથી ₹6,000/.test(where.text) && !/−/.test(where.text) && where.red === 0, where);
+  ok('…his bank shows what is in it: ₹20,71,000', /Darvin\s*Bank\s*₹20,71,000/.test(ptab), ptab.slice(0, 600));
+
   // ================= the cloud, and a manager with "ઉછીના" (and material) =================
   await a.evaluate(() => {
     closeAllSheets();

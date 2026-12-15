@@ -430,12 +430,12 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.5.1';
+const APP_VER = '1.5.2';
 // the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
 // (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
 // the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
 const SHEET_VER = '1.5.0';
-const BUILD = 'convex-tracker-fe93ef4ce0'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const BUILD = 'convex-tracker-4b345afb7a'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -1458,6 +1458,61 @@ function poolBalances() {
   }
   for (const [k, v] of m) m.set(k, r2(v));
   return m;
+}
+/**
+ * The owner's own money ("મારી મૂડી"): his pools are the payers that are no user's (no `sv`). For cash and for the bank
+ * (UPI is paid from the bank) it adds what went out of them and what came in from outside (loans, income, money back,
+ * cash a supervisor gave back); net = out − in = his own capital in the business (below zero: money left in the
+ * account). Moves between his own pools are no capital: cash ↔ bank shows on both rows and cancels in the total, bank ↔
+ * UPI on neither. An opening balance is his own money, not money from outside: not "in".
+ */
+function ownCapital() {
+  const own = new Set(payers().filter((p) => !p.sv).map((p) => p.id));
+  const grp = (m) => (m === 'bank' || m === 'upi' ? 'bank' : 'cash');
+  const R = { cash: { out: 0, in: 0 }, bank: { out: 0, in: 0 }, all: { out: 0, in: 0 } };
+  for (const r of S.rec.values()) {
+    if (r.x) continue;
+    const T = TYPES[r.t];
+    if (!T || !T.cash) continue;
+    const a = Number(r.a) || 0;
+    if (r.t === 'xfer') {
+      const f = own.has(r.p),
+        t = own.has(r.p2),
+        gf = grp(r.m),
+        gt = grp(r.m2);
+      if (f && t) {
+        if (gf !== gt) {
+          R[gf].out += a;
+          R[gt].in += a;
+        }
+        continue;
+      }
+      if (f) {
+        R[gf].out += a;
+        R.all.out += a;
+      }
+      if (t) {
+        R[gt].in += a;
+        R.all.in += a;
+      }
+      continue;
+    }
+    if (!own.has(r.p) || !T.sign || r.t === 'open') continue;
+    const g = grp(r.m);
+    if (T.sign < 0) {
+      R[g].out += a;
+      R.all.out += a;
+    } else {
+      R[g].in += a;
+      R.all.in += a;
+    }
+  }
+  for (const x of Object.values(R)) {
+    x.out = r2(x.out);
+    x.in = r2(x.in);
+    x.net = r2(x.out - x.in);
+  }
+  return R;
 }
 /** Money moving in or out of one pool, oldest first: [{ r, v: signed amount, m: mode }]. */
 function poolMoves(pid, from) {
@@ -4104,6 +4159,35 @@ function contractorGangs(pid) {
 }
 
 /* ---------- views: report ---------- */
+/** "મારી મૂડી": the owner's own cash and bank (UPI with it) — what went out, what came in, and the capital left in. */
+function capitalCard() {
+  const C = ownCapital();
+  if (!C.all.out && !C.all.in && !C.cash.out && !C.bank.out && !C.cash.in && !C.bank.in) return '';
+  const own = payers().filter((p) => !p.sv);
+  const tile = (l, x) =>
+    '<div class="kpi"><div class="l">' +
+    l +
+    (x.net < 0 ? ' — ખાતામાં બાકી' : '') +
+    '</div><div class="v num' +
+    (x.net < 0 ? ' inc' : '') +
+    '">' +
+    money(Math.abs(x.net)) +
+    '</div><div class="small mut num">ગયા ' +
+    money(x.out) +
+    '<br>આવ્યા ' +
+    money(x.in) +
+    '</div></div>';
+  return (
+    '<div class="card"><h2>મારી મૂડી — ' +
+    esc(own.length === 1 ? own[0].n : 'તમારા ખાતાં') +
+    (UI.site && sites(true).length > 1 ? ' (બધી sites)' : '') +
+    '</h2><div class="kpis">' +
+    tile('Cash', C.cash) +
+    tile('Bank (UPI સહિત)', C.bank) +
+    tile('કુલ મૂડી', C.all) +
+    '</div><div class="note">મૂડી = તમારા ખાતામાંથી ગયા − એમાં આવ્યા (ઉછીના, આવક, પાછા મળ્યા). Supervisor ને આપેલા "ગયા" માં, એણે પાછા આપેલા "આવ્યા" માં. Cash ↔ Bank ફેરબદલી કુલ માં ગણાતી નથી.</div></div>'
+  );
+}
 function viewReport() {
   if (!sites().length) return needSite();
   const ym = UI.rym;
@@ -4114,6 +4198,8 @@ function viewReport() {
   const ps = payers();
   let poolRows = '';
   let total = 0;
+  // the owner's own pool below zero is money from his own pocket: "મૂડીમાંથી ₹…", not a red minus
+  const capTxt = (v) => (v < 0 ? 'મૂડીમાંથી ' + money(-v) : money(v));
   for (const p of ps)
     for (const m of MODES) {
       const v = pools.get(p.id + '|' + m[0]) || 0;
@@ -4127,9 +4213,9 @@ function viewReport() {
           '">' +
           m[1] +
           '</span></td><td class="r num ' +
-          (v < 0 ? 'exp' : '') +
+          (v < 0 && p.sv ? 'exp' : '') +
           '" style="font-weight:700">' +
-          money(v) +
+          (p.sv ? money(v) : capTxt(v)) +
           '</td></tr>';
     }
   for (const [k, v] of pools) {
@@ -4301,6 +4387,7 @@ function viewReport() {
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
     '</div></div>' +
+    (isOwner() ? capitalCard() : '') +
     (isOwner()
       ? '<div class="card"><h2>Export / Backup</h2><div class="chipwrap"><button class="btn" data-act="export-xlsx">⬇ Excel (બધું)</button><button class="btn" data-act="export-json">⬇ JSON backup</button><button class="btn" data-act="import-json">⬆ JSON import</button></div><div class="note">રોજ સાંજે JSON backup લઈ Google Drive માં મૂકો — cloud sync હોય તોય. Excel export માં Transactions, Material, Attendance, Labour, Gangs, Parties, Pools sheets છે.</div></div>'
       : ''),
@@ -4308,7 +4395,7 @@ function viewReport() {
     '<div class="card"><h2>પૈસા ક્યાં છે (બધી sites, કોના · ક્યાં)</h2><div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>કોના</th><th>ક્યાં</th><th class="r">Balance</th></tr></thead><tbody>' +
     poolRows +
     '<tr><td colspan="2" style="font-weight:700">કુલ</td><td class="r num" style="font-weight:700">' +
-    money(total) +
+    capTxt(total) +
     '</td></tr></tbody></table></div><div class="note">Opening balance નાખવા: + → Opening balance. Transfer = તમે → supervisor ને રોકડા, કે cash → bank.</div></div>' +
       (isOwner() ? supervisorCard() : '') +
     '<div class="card"><h2>રોજમેળ (cash book)</h2><select class="inp" data-act="rpool" style="margin-bottom:8px">' +
@@ -8368,6 +8455,7 @@ table.pkv{border:.6pt solid #0F1115}
 table.pkv td{border:.35pt solid #9AA3A6;padding:1.3mm 2mm 1.5mm;vertical-align:top}
 table.pkv .l{display:block;font-size:7.5pt;line-height:1.3;color:#5A5D64}
 table.pkv .v{display:block;font-size:11.5pt;line-height:1.3;font-weight:600;font-variant-numeric:tabular-nums}
+table.pkv .s{display:block;margin-top:.5mm;font-size:7.5pt;line-height:1.3;color:#5A5D64;font-variant-numeric:tabular-nums}
 table.pkv.info .v{font-size:9.5pt}
 table.pt{border:.6pt solid #0F1115;font-size:8.5pt;line-height:1.38}
 table.pt th,table.pt td{border:.35pt solid #9AA3A6;padding:1.05mm 1.5mm;vertical-align:top;text-align:left}
@@ -8418,6 +8506,15 @@ function pText(html) {
 function plain(el) {
   return el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
 }
+/** The lines of an element that breaks them with <br>, as plain text. */
+function brLines(el) {
+  const out = [''];
+  for (const n of el.childNodes) {
+    if (n.nodeName === 'BR') out.push('');
+    else out[out.length - 1] += n.textContent;
+  }
+  return out.map((t) => pText(t.replace(/\s+/g, ' ').trim())).filter(Boolean);
+}
 /* ----- blocks → HTML ----- */
 /** A cell: text (escaped here), a number (formatted by its column), or { h: ready HTML, s: small second line, span, cls }. */
 function cellHtml(c, col, dec) {
@@ -8465,7 +8562,7 @@ function kvHtml(items, n, cls) {
     h += '<tr>';
     row.forEach((it, j) => {
       const last = j === row.length - 1 && row.length < n; // the last cell of a short row runs to the right margin
-      h += '<td style="width:' + (100 / n).toFixed(4) + '%"' + (last ? ' colspan="' + (n - row.length + 1) + '"' : '') + '><span class="l">' + esc(it[0]) + '</span><span class="v">' + esc(it[1]) + '</span></td>';
+      h += '<td style="width:' + (100 / n).toFixed(4) + '%"' + (last ? ' colspan="' + (n - row.length + 1) + '"' : '') + '><span class="l">' + esc(it[0]) + '</span><span class="v">' + esc(it[1]) + '</span>' + (it[2] && it[2].length ? '<span class="s">' + it[2].map(esc).join('<br>') + '</span>' : '') + '</td>';
     });
     h += '</tr>';
   }
@@ -9336,7 +9433,16 @@ function docFromDom(root, title, sub, file) {
   const walk = (el) => {
     for (const c of el.children) {
       if (c.hidden) continue;
-      if (c.matches('.kpis')) blocks.push({ k: 'kv', items: Array.from(c.querySelectorAll('.kpi')).map((k) => [plain(k.querySelector('.l')), plain(k.querySelector('.v'))]) });
+      if (c.matches('.kpis'))
+        blocks.push({
+          k: 'kv',
+          items: Array.from(c.querySelectorAll('.kpi')).map((k) => {
+            const it = [plain(k.querySelector('.l')), plain(k.querySelector('.v'))];
+            const sm = k.querySelector('.small'); // a tile's small lines under the figure (મારી મૂડી: ગયા / આવ્યા) go on paper too
+            if (sm) it.push(brLines(sm));
+            return it;
+          }),
+        });
       else if (c.matches('h2,h3')) blocks.push({ k: 'h', text: pText(plain(c)) });
       else if (c.matches('table.rep')) blocks.push(table(c));
       else if (c.matches('.list')) {

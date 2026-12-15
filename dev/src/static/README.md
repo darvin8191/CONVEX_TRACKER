@@ -135,6 +135,7 @@
 - **ઉપર "બધી sites" પસંદ હોય** (અને એક કરતાં વધુ site હોય) ત્યારે નવી entry Site પૂછે છે — પહેલાં યાદીની પહેલી site ચૂપચાપ લેતી. મજૂરીના પૈસા એ મજૂર / ગેંગની site ના જ; ઉછીના, transfer, opening site વગર ચાલે.
 - **પાર્ટી:** supplier, મુકાદમ, client, ઉછીના — અલગ tabs.
 - **રિપોર્ટ:** સારાંશ · પૈસા / રોજમેળ · મજૂરી (દરેક ગેંગ એક લાઇન) · માલ · પાર્ટી · RA / TDS.
+- **મારી મૂડી** (રિપોર્ટ → સારાંશ, owner ને જ): Cash, Bank (UPI સહિત) અને કુલ — દરેકમાં તમારા ખાતામાંથી **ગયા** − એમાં **આવ્યા** (ઉછીના, આવક, પાછા મળ્યા). આવ્યા વધારે હોય તો "ખાતામાં બાકી" લખાય. Supervisor ને આપેલા ગયા માં, એણે પાછા આપેલા આવ્યા માં; તમારા Cash ↔ Bank ફેરબદલી કુલ માં ગણાતી નથી. "પૈસા ક્યાં છે" table માં તમારું ખાતું શૂન્યથી નીચે હોય તો લાલ − ને બદલે "મૂડીમાંથી ₹…" લખાય.
 - **Settings:** 1 હાજરી = કેટલા કલાક, કામના પ્રકાર (નામ બદલો / નવું ઉમેરો), ઉપાડ limit.
 
 Google Sheet માં **Gangs** tab (દરેક ગેંગ, રીત, ઠેકેદાર, ભાવ) અને **Attendance** tab માં OT, ગણતરી, કુલ હાજરી, કમાણી — માપ વાળા દિવસે "ગણાતું નથી" લખેલું. Excel export માં પણ Gangs sheet. Excel ની દરેક રકમ પૈસા સુધી ચોક્કસ છે — કોઈ column નો સરવાળો app ના કુલ જેટલો જ આવે.
@@ -283,6 +284,7 @@ node dev/test/v141.test.js     # v1.4.1 backend: a report-only user gets a cash 
 node dev/test/e2e-141.js       # v1.4.1: one kind of hajri a gang-day, a site's report and the chosen month's FY, hajri of a day to come, the site of an entry
 node dev/test/v150.test.js     # v1.5.0 backend: a "ઉછીના" user sees only his own loans; a trip in a supplier's bill is locked for its supervisor
 node dev/test/e2e-150.js       # v1.5.0: supplier's bill matched to its trips, "બિલ / ચૂકવણી", loans in no site, interest, a manager's own loans
+                               # v1.5.2: "મારી મૂડી" (own cash / bank, ગયા − આવ્યા) on screen and on paper; "મૂડીમાંથી ₹…" in "પૈસા ક્યાં છે"
 python3 dev/test/life/gen.py && node dev/test/life/run.js && python3 dev/test/life/compare.py
                                # a whole TEST site, tender to the last deposit back, on two phones: every figure vs an independent notebook
 node dev/test/visual/a4-check.js   # every A4 paper of that TEST site against the app's screens and account functions (run test/life first)
