@@ -159,6 +159,7 @@ b,strong{font-weight:var(--wS)}
 .it:last-child{border-bottom:0}
 .it:active{background:var(--soft)}
 .it .main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.it>button.main{text-align:left;align-self:stretch;justify-content:center} /* a row with its own button beside the part that opens */
 .it .t1{font-weight:var(--wS);font-size:15.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .it .t2{font-size:13px;line-height:1.4;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .it .amt{font-size:17.5px;font-weight:var(--wS);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -215,7 +216,8 @@ b,strong{font-weight:var(--wS)}
 .sh-b{overflow:auto;padding:12px var(--gr) calc(20px + env(safe-area-inset-bottom,0px)) var(--gl);display:flex;flex-direction:column;gap:14px}
 .sh-f{display:flex;gap:8px;padding:10px var(--gr) calc(12px + env(safe-area-inset-bottom,0px)) var(--gl);border-top:var(--bw) solid var(--line);background:var(--card)}
 /* the entry form draws its fields inside one box of its own: the same 14px between fields as every other form */
-#txb{display:flex;flex-direction:column;gap:14px}
+#txb,#bib{display:flex;flex-direction:column;gap:14px}
+#bi-trips input{accent-color:var(--teal)}
 #g-sk{display:flex;flex-direction:column;gap:8px}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld label{font-size:13px;line-height:1.35;font-weight:var(--wS);color:var(--mut)}

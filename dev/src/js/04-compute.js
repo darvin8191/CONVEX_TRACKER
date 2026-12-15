@@ -309,9 +309,10 @@ function partyBalText(p) {
   const b = partyBal(p.id);
   if (p.k === 'lender') {
     const net = r2(b.weOwe - b.theyOwe);
-    if (net > 0) return { t: 'આપવાના ' + money(net), c: 'lin' };
-    if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
-    return { t: 'ચોખ્ખું', c: 'mut' };
+    const it = b.exp ? ' · વ્યાજ ચૂકવ્યું ' + money(b.exp) : ''; // interest is paid as an expense naming him: not part of the loan
+    if (net > 0) return { t: 'આપવાના ' + money(net) + it, c: 'lin' };
+    if (net < 0) return { t: 'લેવાના ' + money(-net) + it, c: 'lout' };
+    return { t: 'ચોખ્ખું' + it, c: 'mut' };
   }
   if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc) + (b.depDue ? ' · ડિપોઝિટ બાકી ' + money(b.depDue) : ''), c: 'inc' };
   if (b.depDue && !b.owe) return { t: 'ડિપોઝિટ પાછી લેવાની ' + money(b.depDue), c: 'lout' };
@@ -329,11 +330,11 @@ function loansSummary() {
   }
   return { weOwe: r2(weOwe), theyOwe: r2(theyOwe) };
 }
-/** EMD / security deposits given and not yet back, in all (and by kind). */
-function depositsSummary() {
+/** EMD / security deposits given and not yet back, in all (and by kind); `sid` = only that site's. */
+function depositsSummary(sid) {
   const o = { given: 0, back: 0, due: 0, byKind: {} };
   for (const r of S.rec.values()) {
-    if (r.x || (r.t !== 'dep' && r.t !== 'depr')) continue;
+    if (r.x || (r.t !== 'dep' && r.t !== 'depr') || (sid && r.s !== sid)) continue;
     const k = r.c || 'oth';
     const v = r.t === 'dep' ? r.a || 0 : -(r.a || 0);
     if (r.t === 'dep') o.given += r.a || 0;

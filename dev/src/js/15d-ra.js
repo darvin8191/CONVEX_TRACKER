@@ -18,10 +18,11 @@ function raNet(D) {
   return { g, k, net: Math.round((g - k) * 100) / 100 };
 }
 /** The kinds of party an entry of this type may name (null = any): the entry form's own rule. */
-function partyKinds(t) {
+function partyKinds(t, c) {
   if (t === 'inc') return null;
   if ((TYPES[t] || {}).dk) return ['client'];
-  if (['lin', 'lrep', 'lout', 'lrec'].includes(t)) return ['lender'];
+  if (LOAN_T.includes(t)) return ['lender'];
+  if (t === 'exp' && c === 'int') return ['lender']; // interest is paid to a lender
   return ['vendor', 'mukadam'];
 }
 /**
@@ -116,12 +117,13 @@ function fyOf(d) {
   const s = m >= 4 ? y : y - 1;
   return s + '-' + String((s + 1) % 100).padStart(2, '0');
 }
-/** Billing with clients: gross billed, deductions by kind, net received, retention / SD still due back. */
-function clientSummary(pid, fy) {
+/** Billing with clients: gross billed, deductions by kind, net received, retention / SD still due back. `sid` = only
+ *  the RA bills of that site (a site's report: its retention and TDS are its own). */
+function clientSummary(pid, fy, sid) {
   const o = { gross: 0, net: 0, n: 0, ded: {}, retDue: 0 };
   for (const [x] of DED) o.ded[x] = 0;
   for (const r of S.rec.values()) {
-    if (r.x || r.t !== 'inc' || (pid && r.pt !== pid) || (fy && fyOf(r.d) !== fy)) continue;
+    if (r.x || r.t !== 'inc' || (pid && r.pt !== pid) || (fy && fyOf(r.d) !== fy) || (sid && r.s !== sid)) continue;
     o.n++;
     o.net += r.a || 0;
     o.gross += r.gs || (r.rel ? 0 : r.a || 0);

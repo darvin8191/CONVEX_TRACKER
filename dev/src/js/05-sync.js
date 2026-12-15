@@ -16,6 +16,7 @@ const REJ_WHY = {
   changed: 'બીજાએ આ entry બદલી છે — owner ને કહો',
   verified: 'owner એ ચકાસી લીધી છે — હવે બદલાય નહીં',
   locked: 'આ દિવસનો હિસાબ owner એ બંધ કર્યો છે',
+  billed: 'આ ફેરો owner ના બિલમાં ગણાઈ ગયો છે — બદલવો હોય તો owner ને કહો',
   too_big: 'entry બહુ મોટી છે (note ટૂંકી કરો)',
   invalid: 'entry માં ભૂલ છે',
 };
@@ -310,7 +311,7 @@ const Sync = {
             continue;
           }
           this.dirty.delete(x.id);
-          if ((x.why === 'changed' || x.why === 'verified' || x.why === 'locked') && x.cur && x.cur.id === x.id && x.cur.t) {
+          if ((x.why === 'changed' || x.why === 'verified' || x.why === 'locked' || x.why === 'billed') && x.cur && x.cur.id === x.id && x.cur.t) {
             // somebody changed this entry and this phone had not seen it, or the owner checked / closed it meanwhile:
             // the stored version is shown, ours is not sent over it
             S.rec.set(x.id, x.cur);
@@ -437,7 +438,7 @@ const Sync = {
     if (changed) render();
     const told = []; // in one message: three in a row covered each other
     if (conflicts) told.push(conflicts + ' entry બીજાએ બદલી હતી — એમની વિગત મૂકી છે. તમારો ફેરફાર જોઈતો હોય તો ફરી કરો');
-    if (closedN) told.push(closedN + ' entry owner એ ચકાસી / બંધ કરી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
+    if (closedN) told.push(closedN + ' entry owner એ ચકાસી / બંધ કરી / બિલમાં લીધી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
     if (rejected.length) told.push(rejected.length + ' entry cloud એ સ્વીકારી નહીં: ' + (REJ_WHY[rejected[0].why] || rejected[0].why) + ' (લાલ નિશાની વાળી)');
     if (told.length) toast(told.join(' · '));
     let fresh = false; // something saved during this run that this run did not send

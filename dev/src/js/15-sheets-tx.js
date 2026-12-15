@@ -18,7 +18,7 @@ function sheetTx(init, editId) {
       g: '',
       rt: '',
       n: '',
-      s: UI.site || (fs[0] || {}).id || '',
+      s: UI.site || (fs.length === 1 ? fs[0].id : ''),
       p2: (ps[1] || ps[0] || {}).id || '',
       m2: 'cash',
       q: '',
@@ -84,11 +84,20 @@ function sheetTx(init, editId) {
     init || {},
   );
   if (D.a === 0) D.a = '';
+  const inBill = ex ? billOf(ex) : null; // a trip in a supplier's bill: its amount is in the bill, never here
+  if (inBill) D.inBill = inBill.id;
   if (isMember()) {
     const mt = memberTypes();
     if (!mt.includes(D.t)) D.t = mt[0] || 'exp';
-    D.s = (ex && ex.s) || UI.site;
+    D.s = (ex && ex.s) || UI.site || (fs.length === 1 ? fs[0].id : '');
     D.p = me().payer || '';
+  }
+  // "બધી sites" at the top and more than one site: a new entry of a kind that belongs to a site waits for one to be
+  // picked (it used to take the first site of the list without a word); a crew's own site is taken when one is picked
+  if (!ex && !D.s && fs.length > 1 && !(init && init.s)) D.s = '?';
+  if (D.s === '?' && (TYPES[D.t] || {}).lab) {
+    const c = D.g ? gangOf(D.g) : D.l ? S.rec.get(D.l) : null;
+    if (c && c.s) D.s = c.s; // labour money opened from a crew: the crew's site
   }
   const own = ex && isOwner() && TYPES[ex.t] && ex.by && ex.by !== myUid();
   const ov = openSheet(
@@ -124,6 +133,12 @@ function sheetTx(init, editId) {
           if (rc) rc.innerHTML = raCalcHtml(o.D);
         });
         o.addEventListener('change', (e) => {
+          if (e.target.id === 't-s') {
+            // another site: its crews and its supervisors' pools
+            readTxForm(o);
+            renderTxBody(o);
+            return;
+          }
           if (e.target.id !== 'm-itsel') return;
           readTxForm(o);
           if (e.target.value === '__own') {
@@ -173,7 +188,7 @@ function sheetTxView(r, why) {
 function renderTxBody(ov) {
   const D = ov.D;
   const T = TYPES[D.t];
-  const ps = payersForSite(D.s, D.p);
+  const ps = payersForSite(D.s === '?' ? '' : D.s, D.p);
   const pts = parties();
   const labs = labsAll().filter((l) => l.act !== false || l.id === D.l);
   const amtN = evalAmt(D.a);
@@ -218,6 +233,8 @@ function renderTxBody(ov) {
       mapaCalc(D) +
       '</div>';
   sec.mat = bill ? matSection(D) : '';
+  const ib = bill && D.inBill ? S.rec.get(D.inBill) : null;
+  if (ib && !ib.x && !(evalAmt(D.a) > 0)) sec.amt = '<div class="note">' + inBillNote(ib) + '</div>';
   sec.ra = D.t === 'inc' ? raSection(D) : '';
   sec.date =
     '<div class="fld"><label>તારીખ</label><div class="row"><button class="chip' +
@@ -240,7 +257,8 @@ function renderTxBody(ov) {
   sec.lab = '';
   if (T.lab) {
     // a gang paid through its contractor gets the money as one; a labourer of a gang paid one by one, or of no gang, his own
-    const crewSite = (x) => !D.s || !x.s || x.s === D.s;
+    const sid = D.s === '?' ? '' : D.s;
+    const crewSite = (x) => !sid || !x.s || x.s === sid;
     const gs = gangsAll().filter((g) => crewSite(g) && g.pm !== 'member' && (g.act !== false || D.g === g.id));
     const ls = D.t === 'mapa' ? [] : labs.filter((l) => crewSite(l) && (!l.g || !gangOf(l.g) || gangOf(l.g).pm === 'member' || D.l === l.id));
     const who = D.g ? 'g:' + D.g : D.l ? 'l:' + D.l : '';
@@ -268,6 +286,7 @@ function renderTxBody(ov) {
     sec.cat =
       '<div class="fld"><label>Category</label><div class="chipwrap">' +
       allCats()
+        .filter((c) => c.id !== 'int' || !isMember() || can('loan') || D.c === 'int') // interest names a lender: only with "ઉછીના"
         .map((c) => '<button class="chip sm' + (D.c === c.id ? ' on' : '') + '" data-c="' + esc(c.id) + '">' + esc(c.l) + '</button>')
         .join('') +
       (isMember() ? '' : '<button class="chip sm" data-act="cat-new">+ નવી</button>') +
@@ -280,20 +299,22 @@ function renderTxBody(ov) {
   sec.party = '';
   // a cash purchase from a supplier ("+ રોકડ ખરીદી" on his page) is an expense that names him: the box is shown for an
   // expense that has a party, so he can be seen, changed or taken off — and is kept on Save
-  const cashBuy = D.t === 'exp' && !!D.pt;
-  if (T.party || cashBuy) {
-    const kinds = D.t === 'inc' || T.dk ? (T.dk ? ['client'] : null) : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
-    const popt = T.party === 'opt' || cashBuy || (isMember() && D.t !== 'pay');
+  // interest ("વ્યાજ") is an expense that names the lender it was paid to: it shows on his account, not on his loan
+  const interest = D.t === 'exp' && D.c === 'int';
+  const cashBuy = D.t === 'exp' && !!D.pt && !interest;
+  if (T.party || cashBuy || interest) {
+    const kinds = partyKinds(D.t, D.c);
+    const popt = !interest && (T.party === 'opt' || cashBuy || (isMember() && D.t !== 'pay' && !LOAN_T.includes(D.t)));
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
-      (bill ? 'પાર્ટી (supplier)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
+      (bill ? 'પાર્ટી (supplier)' : interest ? 'ધીરનાર (વ્યાજ કોને ચૂકવ્યું)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
       (popt ? ' (optional)' : '') +
       '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
       '</option>' +
       list.map((p) => '<option value="' + p.id + '"' + (D.pt === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') +
-      (list.length < pts.length && !['lin', 'lrep', 'lout', 'lrec'].includes(D.t)
+      (list.length < pts.length && !LOAN_T.includes(D.t) && !interest
         ? '<optgroup label="બીજી">' +
           pts
             .filter((p) => !list.includes(p))
@@ -302,21 +323,35 @@ function renderTxBody(ov) {
           '</optgroup>'
         : '') +
       '</select>' +
-      (!isMember() || (kinds && kinds.includes('vendor')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
+      (!isMember() || (kinds && kinds.includes('vendor')) || (kinds && kinds.includes('lender') && can('loan')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
       '</div><div id="pt-warn">' +
       ptWarn(D) +
       '</div></div>';
   }
   sec.site = '';
   // a site picked at the top is not asked again; only an entry of another site (or with none) shows the list
-  if (UI.site && D.s === UI.site) sec.site = '';
+  // not picked yet: a new entry with "બધી sites" at the top, or labour money that has no site (it always needs one; the
+  // browser would otherwise show — and save — the first site of the list)
+  const pickS = D.s === '?' || (!D.s && T.lab) ? '<option value="?" selected>— site પસંદ કરો —</option>' : '';
+  if (LOAN_T.includes(D.t)) sec.site = '<div class="note">ઉછીના કોઈ site ના નથી — એનો હિસાબ ધીરનારના ખાતામાં (પાર્ટી → ઉછીના) રહે છે.</div>';
+  else if (UI.site && D.s === UI.site) sec.site = '';
   else if (!isMember())
     sec.site =
       '<div class="fld"><label>Site' +
-      (T.site || D.s ? '' : ' (optional)') +
-      '</label><select class="inp" id="t-s"><option value="">— general (site વગર) —</option>' +
+      (T.site || T.lab || (D.s && D.s !== '?') ? '' : ' (optional)') +
+      '</label><select class="inp" id="t-s">' +
+      pickS +
+      (T.lab ? '' : '<option value="">— general (site વગર) —</option>') + // labour money always has its site (a site's report counts it)
       sites(true)
         .map((s) => '<option value="' + s.id + '"' + (D.s === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
+        .join('') +
+      '</select></div>';
+  else if (D.s === '?' || !D.s)
+    sec.site =
+      '<div class="fld"><label>Site</label><select class="inp" id="t-s">' +
+      '<option value="?" selected>— site પસંદ કરો —</option>' +
+      sites()
+        .map((s) => '<option value="' + s.id + '">' + esc(s.n) + '</option>')
         .join('') +
       '</select></div>';
   sec.pay = '';
@@ -383,6 +418,10 @@ function readTxForm(ov) {
   if (pt) D.pt = pt.value;
   const s = $('#t-s', ov);
   if (s) D.s = s.value;
+  if ((TYPES[D.t] || {}).lab && (!D.s || D.s === '?')) {
+    const c = D.g ? gangOf(D.g) : D.l ? S.rec.get(D.l) : null;
+    if (c && c.s) D.s = c.s; // labour money is the crew's site's
+  }
   const q = $('#t-q', ov);
   if (q) D.q = q.value;
   const qu = $('#t-qu', ov);
@@ -458,6 +497,20 @@ function saveTx(editId, more) {
   if ((D.d < '2015-01-01' || D.d > addDays(todayISO(), 1)) && D.dAsk !== D.d) {
     D.dAsk = D.d;
     return void (err.textContent = 'તારીખ ' + fmtD(D.d, { year: true }) + (D.d < '2015-01-01' ? ' બહુ જૂની' : ' આવતી કાલ પછીની') + ' છે — બરાબર હોય તો ફરી Save દબાવો.');
+  }
+  if (LOAN_T.includes(D.t)) D.s = ''; // money borrowed or lent is nobody's site's: its own account
+  if (D.s === '?' || (!D.s && (T.lab || (mem && !LOAN_T.includes(D.t))))) {
+    if (T.site || T.lab || mem) return void (err.textContent = 'Site પસંદ કરો — ઉપર "બધી sites" પસંદ છે, એટલે આ entry કઈ site ની છે તે લખો');
+    D.s = ''; // a transfer or opening balance needs no site
+  }
+  if (D.t === 'exp' && D.c === 'int' && !D.pt) return void (err.textContent = 'વ્યાજ કોને ચૂકવ્યું — ધીરનાર પસંદ કરો (એના ખાતામાં "વ્યાજ ચૂકવ્યું" દેખાશે)');
+  const inBill = D.inBill ? S.rec.get(D.inBill) : null;
+  if (inBill && !inBill.x) {
+    const bt = 'બિલ' + (inBill.bn ? ' ' + inBill.bn : '') + ' (' + fmtD(inBill.d) + ')';
+    if (!bill) return void (err.textContent = 'આ ફેરો ' + bt + ' માં છે — પ્રકાર બદલવો હોય તો પહેલાં એ બિલ ખોલી એમાંથી આ ફેરો કાઢો.');
+    if (a > 0) return void (err.textContent = 'આ ફેરો ' + bt + ' માં છે — એની રકમ બિલમાં નોંધાયેલી છે. અહીં રકમ ખાલી રાખો, નહીં તો બે વાર ગણાશે.');
+    if ((D.pt || '') !== (inBill.pt || '') || (D.s || '') !== (inBill.s || ''))
+      return void (err.textContent = 'આ ફેરો ' + nameOf(inBill.pt) + ' ના ' + bt + ' માં છે — પાર્ટી કે site બદલવી હોય તો પહેલાં એ બિલ ખોલી એમાંથી આ ફેરો કાઢો.');
   }
   if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
   if (T.lab && !D.l && !D.g) {
@@ -547,11 +600,12 @@ function delTx(id) {
   if (!r) return;
   if (isMember() && memberBlock(r)) return toast(BLOCK_WHY[memberBlock(r)]);
   const prev = Object.assign({}, r);
+  const inBill = billOf(r);
   const d = Object.assign({}, r, { x: true });
   putLocal(d, { silent: true });
   closeAllSheets();
   render();
-  toast('Delete થયું', () => {
+  toast(inBill ? 'Delete થયું — બિલ' + (inBill.bn ? ' ' + inBill.bn : '') + ' ના ફેરામાંથી પણ નીકળ્યો' : 'Delete થયું', () => {
     putLocal(prev);
     toast('પાછું આવ્યું');
   });

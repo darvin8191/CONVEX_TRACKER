@@ -114,10 +114,20 @@ const ok = (name, cond, extra) => {
     return { inc: s.inc, out: s.out };
   });
   ok(
-    'ખર્ચ tab: આવક excludes the loan, Net = report Net, loans in their own tile',
-    kt.some((t) => t === 'આવક₹4,52,00,000') && kt.some((t) => t === 'Net+' + '₹4,51,96,960') && kt.some((t) => /ઉછીના આવ્યા \/ ગયા₹50,000 \/ ₹20,000/.test(t)) && rep.inc - rep.out === 45196960,
+    'ખર્ચ tab of a site: આવક excludes the loan, Net = report Net; loans are no site\'s (1.5): no loan tile here',
+    kt.some((t) => t === 'આવક₹4,52,00,000') && kt.some((t) => t === 'Net+' + '₹4,51,96,960') && !kt.some((t) => /ઉછીના/.test(t)) && rep.inc - rep.out === 45196960,
     { kt, rep },
   );
+  const ktAll = await a.evaluate(() => {
+    const s = UI.site;
+    UI.site = '';
+    render();
+    const out = [...document.querySelectorAll('.kpi')].map((k) => k.textContent);
+    UI.site = s;
+    render();
+    return out;
+  });
+  ok('…with "બધી sites" the loans are in their own tile', ktAll.some((t) => /ઉછીના આવ્યા \/ ગયા₹50,000 \/ ₹20,000/.test(t)), ktAll);
 
   // ---- steel: 1,980 kg is 1.98 ton
   const calc = await a.evaluate(async () => {

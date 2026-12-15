@@ -88,9 +88,13 @@ function viewReport() {
     labRows += labLine(esc(l.n), other ? 'બધી sites નું બાકી ' + money(labStats(l.id).baki) : '', m, a);
   }
   const ls = loansSummary();
-  const cl = clientSummary('');
-  const fy = fyOf(todayISO());
-  const clFy = clientSummary('', fy);
+  // a site's report: its retention, deposits and TDS are its own (each RA bill and deposit names its site); party dues
+  // and loans are of the whole business and say so (with one site there is nothing to tell apart)
+  const cl = clientSummary('', '', sid);
+  const fy = fyOf(ym + '-01'); // the financial year of the month chosen above (March of last year shows that year)
+  const clFy = clientSummary('', fy, sid);
+  const dpS = depositsSummary(sid);
+  const allS = sid && sites(true).length > 1 ? ' (બધી sites)' : '';
   let owe = 0;
   for (const p of parties()) if (p.k !== 'lender' && p.k !== 'client') owe += Math.max(0, partyBal(p.id).owe);
   // cash book (રોજમેળ) for selected pool
@@ -174,20 +178,20 @@ function viewReport() {
     '">' +
     money(tBaki) +
     '</div></div><div class="kpi"><div class="l">પાર્ટી બાકી' +
-    (isMember() ? ' (તમારી sites ની entries)' : '') +
+    (isMember() ? ' (તમારી sites ની entries)' : allS) +
     '</div><div class="v num exp">' +
     money(owe) +
     '</div></div>' +
-    // loans are the owner's alone (they never reach a member's phone, so "₹0" there would read as "no loans")
-    (isOwner()
-      ? '<div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના</div><div class="v num"><span class="lin">' +
+    // loans are the owner's, and of the users he gave "ઉછીના" (they never reach anybody else, so "₹0" would mislead)
+    (can('loan')
+      ? '<div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના' + allS + '</div><div class="v num"><span class="lin">' +
         money(ls.weOwe) +
         '</span> / <span class="lout">' +
         money(ls.theyOwe) +
         '</span></div></div>'
       : '') +
     (Math.round(Math.abs(cl.retDue)) ? '<div class="kpi"><div class="l">Client પાસે Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
-    (isOwner() && Math.round(Math.abs(depositsSummary().due)) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>' : '') +
+    (isOwner() && Math.round(Math.abs(dpS.due)) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(dpS.due) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
@@ -281,17 +285,23 @@ function partyDuesCard(sid) {
     '</div>'
   );
 }
-/** Client bills: gross, deductions, received, retention still with the client; TDS of this financial year. */
+/** Client bills: gross, deductions, received, retention still with the client; TDS of the financial year of the month
+ *  chosen above (from April the year just ended — the one Form 26AS needs — is one tap on a March away). A site's report
+ *  shows that site's bills. */
 function raCard() {
-  const fy = fyOf(todayISO());
-  const all = clientSummary('');
-  const yr = clientSummary('', fy);
+  const sid = UI.site;
+  const fy = fyOf(UI.rym + '-01');
+  const all = clientSummary('', '', sid);
+  const yr = clientSummary('', fy, sid);
+  const dp = depositsSummary(sid);
   return (
-    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
+    '<div class="card"><h2>RA બિલ / કપાત' +
+    (sid && sites(true).length > 1 && siteOf(sid) ? ' — ' + esc(siteOf(sid).n) : '') +
+    '</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
     money(all.retDue || 0) +
     '</div></div>' +
-    (isOwner() && Math.round(Math.abs(depositsSummary().due))
-      ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>'
+    (isOwner() && Math.round(Math.abs(dp.due))
+      ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(dp.due) + '</div></div>'
       : '') +
     '<div class="kpi"><div class="l">TDS (FY ' +
     fy +
@@ -301,6 +311,6 @@ function raCard() {
     fy +
     ')</div><div class="v num">' +
     money(yr.ded.gst || 0) +
-    '</div></div></div><div class="note">દરેક client નો હિસાબ: પાર્ટી tab → ક્લાયન્ટ. TDS નો મેળ Form 26AS સાથે CA પાસે કરાવો.</div></div>'
+    '</div></div></div><div class="note">બીજા વર્ષનો TDS: ઉપર એ વર્ષનો કોઈ મહિનો પસંદ કરો (FY = April–March). દરેક client નો હિસાબ: પાર્ટી tab → ક્લાયન્ટ. TDS નો મેળ Form 26AS સાથે CA પાસે કરાવો.</div></div>'
   );
 }

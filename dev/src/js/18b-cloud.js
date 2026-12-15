@@ -2,7 +2,7 @@
 const PERM_L = PERMS;
 /** Changes made on this device that the Sheet did not take, because somebody else had changed, checked or closed the
  *  entry meanwhile. The entry now shows the stored version; this list stays until the user has looked at it. */
-const LOST_WHY = { changed: 'બીજાએ આ entry બદલી હતી', verified: 'owner એ ચકાસી લીધી હતી', locked: 'એ દિવસનો હિસાબ owner એ બંધ કર્યો હતો' };
+const LOST_WHY = { changed: 'બીજાએ આ entry બદલી હતી', verified: 'owner એ ચકાસી લીધી હતી', locked: 'એ દિવસનો હિસાબ owner એ બંધ કર્યો હતો', billed: 'owner એ આ ફેરો બિલમાં લઈ લીધો હતો' };
 function lostCard() {
   const list = S.meta.lost || [];
   if (!list.length) return '';

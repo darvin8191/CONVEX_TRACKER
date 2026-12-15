@@ -451,8 +451,11 @@ class Book:
         return ''
 
     def kharch(self, frm, to, kt='', kc='', sid=None):
-        rows = [r for r in self.tx if frm <= r['d'] <= to and (not sid or r.get('s') == sid)]
-        counts = {k: (len(rows) if ts is None else sum(1 for r in rows if r['t'] in ts)) for k, ts in self.KTABS}
+        # (1.5) loans are no site's: a site's ખર્ચ tab neither lists them (also those noted on a site before 1.5) nor
+        # has a ઉછીના tab
+        loan = ('lin', 'lrep', 'lout', 'lrec')
+        rows = [r for r in self.tx if frm <= r['d'] <= to and (not sid or (r.get('s') == sid and r['t'] not in loan))]
+        counts = {k: (len(rows) if ts is None else sum(1 for r in rows if r['t'] in ts)) for k, ts in self.KTABS if not (sid and k == 'loan')}
         ts = dict(self.KTABS)[kt]
         in_tab = rows if ts is None else [r for r in rows if r['t'] in ts]
         subs = {}

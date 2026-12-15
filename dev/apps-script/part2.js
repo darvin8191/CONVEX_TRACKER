@@ -12,6 +12,14 @@ function push_(me, recs, cpRead) {
     viewD = addDays_(today, -MEMBER_WINDOW_DAYS),
     X = {}, // latest stored tx / att versions, read only when a member's batch needs them
     prev = function (id, name) {
+      if (name === 'cov') {
+        // the owner's live supplier bill ("બિલ આવ્યું") this receipt is in, if any: a trip in a bill is locked for members
+        if (!X.cov) {
+          if (!X.tx) X.tx = tabState_('tx');
+          X.cov = coverOf_(X.tx);
+        }
+        return X.cov[id] || null;
+      }
       if (!X[name]) X[name] = tabState_(name);
       return X[name][id];
     },
@@ -301,7 +309,7 @@ var MIRROR = {
 var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ (ઠેકો)', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી', dep: 'ડિપોઝિટ આપી (EMD / SD)', depr: 'ડિપોઝિટ પાછી મળી' };
 var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, mapa: 0, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0, dep: -1, depr: 1 };
 var ITEM_L = { cem: 'સિમેન્ટ', stl: 'સળિયા (TMT)', snd: 'રેતી', kap: 'કપચી', grt: 'ગ્રીટ', met: 'મેટલ', mur: 'મુરમ', gsb: 'GSB', brk: 'ઈંટ', fab: 'Fly-ash ઈંટ', aac: 'AAC block', rmc: 'RMC', wat: 'પાણી ટેન્કર', dsl: 'ડીઝલ', shu: 'સેન્ટિંગ / plywood', hw: 'હાર્ડવેર', ele: 'ઇલેક્ટ્રિક', plm: 'પ્લમ્બિંગ' };
-var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', oth: 'અન્ય' };
+var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', int: 'વ્યાજ (ઉછીના)', oth: 'અન્ય' };
 var KIND_L = { vendor: 'દુકાન / સપ્લાયર', mukadam: 'મુકાદમ / પેટા-કોન્ટ્રાક્ટર', client: 'ક્લાયન્ટ / આવક', lender: 'ઉછીના (લેણ-દેણ)' };
 /** Kinds of work a gang does (the app's defaults; the owner can add his own in settings). */
 var DEP_L = { emd: 'EMD', sd: 'Security Deposit', fdr: 'FDR / BG margin', oth: 'બીજી' };
@@ -563,7 +571,7 @@ function rowFor_(r, M, U) {
       return [
         r.id,
         r.d || '',
-        nm(r.s),
+        LOAN_T_[r.t] ? '' : nm(r.s), // a loan is no site's (also one noted on a site before 1.5)
         TYPE_L[r.t] || r.t,
         r.x ? '' : Number(r.a) || 0,
         TYPE_SIGN[r.t] || 0,
@@ -574,7 +582,7 @@ function rowFor_(r, M, U) {
         r.g ? 'ગેંગ: ' + nm(r.g) : nm(r.l),
         r.q || '',
         (r.qu || '') + (r.t === 'mapa' && r.rt ? ' × ₹' + r.rt : ''),
-        r.n || '',
+        (r.bn || (Array.isArray(r.cov) && r.cov.length) ? 'બિલ ' + (r.bn || '') + (Array.isArray(r.cov) && r.cov.length ? ' · ' + r.cov.length + ' ફેરા' : '') + (r.n ? ' · ' : '') : '') + (r.n || ''), // a supplier's bill: its number and how many trips it covers
         r.ra || '',
         Number(r.gs) || '',
         Number(r.dd && r.dd.tds) || '',

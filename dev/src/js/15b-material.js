@@ -334,6 +334,7 @@ function matBits(r) {
 /* ---------- owner report: material register ---------- */
 function matRegister(sid, ym) {
   const chMap = challanCounts();
+  const cov = billCover();
   const rows = [];
   for (const r of S.rec.values()) {
     if (r.x || !isMatRec(r)) continue;
@@ -363,10 +364,10 @@ function matRegister(sid, ym) {
     }
     byItem.set(ik, it);
     const pk = r.pt || '';
-    const p = byParty.get(pk) || { n: 0, a: 0, noA: 0, items: new Set() };
+    const p = byParty.get(pk) || { n: 0, a: 0, noA: 0, inB: 0, items: new Set() };
     p.n++;
     p.a += r.a || 0;
-    if (!r.a) p.noA++;
+    if (!r.a) cov.has(r.id) ? p.inB++ : p.noA++; // a trip in a supplier's bill has its amount there
     p.items.add(ik);
     byParty.set(pk, p);
   }
@@ -406,6 +407,7 @@ function matRegisterCard(sid, ym) {
         v.n +
         '</td><td class="r num">' +
         money(v.a) +
+        (v.inB ? '<div class="small mut">' + v.inB + ' ફેરા બિલમાં</div>' : '') +
         (v.noA ? '<div class="small upad">' + v.noA + ' ની રકમ બાકી</div>' : '') +
         '</td></tr>',
     )

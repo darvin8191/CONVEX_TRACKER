@@ -12,6 +12,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src')
@@ -73,11 +75,31 @@ def logo_symbols():
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' + ''.join(out) + '</svg>'
 
 
+def check_syntax(js, what):
+    """A syntax error anywhere stops the whole page (or the whole backend): refuse to build one. Needs node; without it the
+    check is skipped with a line saying so, never silently."""
+    node = shutil.which('node')
+    if not node:
+        print('note: node not found - syntax of', what, 'not checked')
+        return
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
+        f.write(js)
+        path = f.name
+    try:
+        res = subprocess.run([node, '--check', path], capture_output=True, text=True)
+    finally:
+        os.unlink(path)
+    if res.returncode != 0:
+        raise SystemExit('syntax error in ' + what + ':\n' + (res.stderr or res.stdout).replace(path, what)[:2000])
+
+
 def main():
     css = read(SRC, 'style.css') + EXTRA_CSS
     body = read(SRC, 'body.html').replace('<!--LOGOS-->', logo_symbols())
     js = '\n'.join(read(f) for f in sorted(glob.glob(os.path.join(SRC, 'js', '*.js'))))
     html = HEAD % css + body + '<script>\n' + js + '</script>\n</body>\n</html>\n'
+    check_syntax(js, 'the app script')
+    check_syntax(read(ROOT, 'apps-script', 'part1.js') + read(ROOT, 'apps-script', 'part2.js'), 'Code.gs')
     os.makedirs(DIST, exist_ok=True)
     write(html, DIST, 'index.html')
     for name in os.listdir(os.path.join(SRC, 'static')):

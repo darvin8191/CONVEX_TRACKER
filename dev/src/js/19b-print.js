@@ -337,6 +337,7 @@ function txCells(r, chMap) {
   const who = r.g && nameOf(r.g) ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
   const bits = [];
   if (mat) bits.push(...matBits(r));
+  if (isBillIn(r)) bits.push(...billInBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + pRs(r.gs) + ' − કપાત ' + pRs(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
   if (T.dk) bits.push(esc((DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', ''])[1]));
@@ -353,6 +354,7 @@ function txCells(r, chMap) {
   if (r.t === 'mapa' && !earnCounts(r)) marks.push('ફક્ત સરખામણી');
   if (r.rj) marks.push('cloud માં ગઈ નથી');
   const flags = mat ? matFlags(r, chMap).map((f) => f[1]) : [];
+  if (isBillIn(r) && billDiffText(r)) flags.push('જથ્થામાં ફરક (બિલ − site): ' + billDiffText(r));
   const acc =
     r.t === 'xfer'
       ? (nameOf(r.p) || 'Owner') + ' · ' + (MODE_L[r.m] || 'Cash') + ' → ' + (nameOf(r.p2) || 'Owner') + ' · ' + (MODE_L[r.m2] || 'Cash')
@@ -360,9 +362,13 @@ function txCells(r, chMap) {
         ? (nameOf(r.p) ? nameOf(r.p) + ' · ' : '') + (MODES.find((m) => m[0] === r.m) || ['', 'Cash'])[1]
         : r.t === 'mapa'
           ? 'ઠેકાની કમાણી (ઉધાર)'
-          : r.q && !r.a
-            ? 'રકમ નાખવાની બાકી'
-            : 'ઉધાર';
+          : mat && !r.a
+            ? billOf(r)
+              ? 'બિલ ' + (billOf(r).bn || '') + ' માં'
+              : 'રકમ નાખવાની બાકી'
+            : isBillIn(r)
+              ? 'સપ્લાયર બિલ (ઉધાર)'
+              : 'ઉધાર';
   return [
     { t: head, s: [head !== tl ? tl : ''].concat(marks).filter(Boolean).join(' · '), cls: 'b' },
     { h: pText(bits.filter(Boolean).join(' · ')), s: flags.join(' · ') },
@@ -373,7 +379,7 @@ function txCells(r, chMap) {
 function txAmtText(r, dec) {
   const T = TYPES[r.t];
   if (r.t === 'xfer') return pAmt(r.a, dec);
-  if (r.t === 'bill' || r.t === 'mapa') return r.a ? pAmt(r.a, dec) : 'રકમ બાકી';
+  if (r.t === 'bill' || r.t === 'mapa') return r.a ? pAmt(r.a, dec) : billOf(r) ? 'બિલમાં' : 'રકમ બાકી';
   if (r.t === 'cnt') return 'ગણી ' + pAmt(r.a, dec);
   return (T.sign > 0 ? '+' : T.sign < 0 ? '−' : '') + pAmt(Math.abs(r.a || 0), dec);
 }
@@ -480,14 +486,15 @@ function docLedger(pid) {
       r.ra ? esc(r.ra) : '',
       r.gs ? 'Gross ' + pRs(r.gs) + ' − કપાત ' + pRs(dedSum(r)) : '',
       r.rel ? 'Retention / SD પાછું' : '',
-      isMatRec(r) ? matBits(r).join(' · ') : '',
+      isMatRec(r) ? matBits(r).join(' · ') + (billOf(r) ? ' · <b>બિલ ' + esc(billOf(r).bn || '') + ' માં</b>' : '') : '',
+      isBillIn(r) ? billInBits(r).join(' · ') : '',
       esc(r.n || ''),
       r.s && !UI.site ? esc(nameOf(r.s)) : '',
       TYPES[r.t].cash ? esc(nameOf(r.p)) + ' ' + (MODE_L[r.m] || r.m || '') : '',
     ]
       .filter((x) => x && x.trim())
       .join(' · ');
-    const c = [fmtDY(r.d), { t: TYPES[r.t].l, cls: 'b' }, { h: pText(det) }, { t: pAmt(r.a, dec), a: 'r' }];
+    const c = [fmtDY(r.d), { t: r.t === 'exp' && r.c === 'int' ? 'વ્યાજ ચૂકવ્યું' : TYPES[r.t].l, cls: 'b' }, { h: pText(det) }, { t: isMatRec(r) && !r.a ? (billOf(r) ? 'બિલમાં' : 'રકમ બાકી') : pAmt(r.a, dec), a: 'r' }];
     if (!client) c.push({ t: (bal > 0 ? 'આપવાના ' : bal < 0 ? 'લેવાના ' : '') + pAmt(Math.abs(bal), dec), a: 'r' });
     return { c };
   });
@@ -555,7 +562,8 @@ function docLedger(pid) {
 }
 function docParties() {
   const q = (UI.f.pq || '').toLowerCase();
-  const ps = parties().filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
+  const mem = isMember(); // a user with "ઉછીના": his own lenders only, as on his screen
+  const ps = parties().filter((p) => (!mem || p.k === 'lender') && (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
   let owe = 0;
   for (const p of ps) {
     const b = partyBal(p.id);
@@ -569,7 +577,7 @@ function docParties() {
     sub: UI.pk ? kind(UI.pk) : 'બધી પાર્ટી',
     file: 'Parties',
     blocks: [
-      { k: 'kv', items: [['પાર્ટીને આપવાના બાકી', pRs(owe)], ['ઉછીના આપવાના', pRs(ls.weOwe)], ['ઉછીના લેવાના', pRs(ls.theyOwe)], ['પાર્ટી', String(ps.length)]] },
+      { k: 'kv', items: (mem ? [] : [['પાર્ટીને આપવાના બાકી', pRs(owe)]]).concat(can('loan') ? [['ઉછીના આપવાના', pRs(ls.weOwe)], ['ઉછીના લેવાના', pRs(ls.theyOwe)]] : [], [['પાર્ટી', String(ps.length)]]) },
       ps.length
         ? {
             k: 'table',
@@ -579,6 +587,50 @@ function docParties() {
         : { k: 'note', text: 'કોઈ પાર્ટી નથી.' },
     ],
   };
+}
+/** "બિલ / ચૂકવણી": what is to be paid to each supplier, and the material that came without its bill — as on the screen. */
+function docDue() {
+  const st = supplierStatus();
+  const owe = st.filter((x) => x.owe > 0).sort((a, b) => b.owe - a.owe);
+  const wait = st.filter((x) => x.trips.length).sort((a, b) => byDayU(a.trips[0], b.trips[0]));
+  const tot = r2(owe.reduce((s, x) => s + x.owe, 0));
+  const nt = wait.reduce((s, x) => s + x.trips.length, 0);
+  const plain = (h) => String(h).replace(/<[^>]+>/g, '');
+  const blocks = [{ k: 'kv', items: [['બિલ / ઉધાર — ચૂકવવાના બાકી', pRs(tot)], ['માલ આવ્યો — બિલ બાકી', nt + ' ફેરા']] }];
+  blocks.push({ k: 'h', text: 'બિલ આવ્યું — ચૂકવણી બાકી', small: owe.length ? owe.length + ' પાર્ટી' : '' });
+  blocks.push(
+    owe.length
+      ? {
+          k: 'table',
+          cols: [{ l: '#', w: 9, a: 'c' }, { l: 'પાર્ટી', w: 62 }, { l: 'ઉધાર ₹', w: 30, a: 'r' }, { l: 'ચૂકવ્યા ₹', w: 30, a: 'r' }, { l: 'બાકી ₹', w: 30, a: 'r' }, { l: 'છેલ્લું બિલ', w: 25 }],
+          rows: owe.map((x, i) => [
+            String(i + 1),
+            { t: x.p.n, cls: 'b' },
+            { t: pAmt(x.bill), a: 'r' },
+            { t: pAmt(x.pay), a: 'r' },
+            { t: pAmt(x.owe), a: 'r', cls: 'b' },
+            x.last ? { t: fmtDY(x.last.d), s: isBillIn(x.last) && x.last.bn ? 'બિલ ' + x.last.bn : '' } : '',
+          ]),
+        }
+      : { k: 'note', text: 'કોઈ ચૂકવણી બાકી નથી.' },
+  );
+  blocks.push({ k: 'h', text: 'માલ આવ્યો — બિલ બાકી', small: wait.length ? nt + ' ફેરા' : '' });
+  blocks.push(
+    wait.length
+      ? {
+          k: 'table',
+          cols: [{ l: '#', w: 9, a: 'c' }, { l: 'પાર્ટી', w: 52 }, { l: 'ફેરા', w: 14, a: 'r' }, { l: 'જથ્થો', w: 56 }, { l: 'તારીખ', w: 55 }],
+          rows: wait.map((x, i) => [
+            String(i + 1),
+            { t: x.p ? x.p.n : '(પાર્ટી વગર)', cls: 'b' },
+            { t: String(x.trips.length), a: 'r' },
+            plain(qtyLine(x.trips)) || '—',
+            { t: tripSpan(x.trips), s: [...new Set(x.trips.map((r) => (r.s ? nameOf(r.s) : 'site વગર')))].join(', ') },
+          ]),
+        }
+      : { k: 'note', text: 'બિલ વગરનો કોઈ માલ નથી.' },
+  );
+  return { id: 'due', title: 'બિલ / ચૂકવણી', sub: 'સપ્લાયર અને મુકાદમ', file: 'Bills_due', blocks };
 }
 /** A day's attendance of the site (or of the open gang): every name with A / ½ / P, OT, hajri, and the day's wage. */
 function docHajriDay() {
@@ -1006,7 +1058,11 @@ function a4Docs() {
       return out;
     }
     case 'party':
-      return UI.party && S.rec.get(UI.party) ? [['ledger', 'પાર્ટી ખાતું', () => docLedger(UI.party)]] : [['parties', 'પાર્ટી યાદી', docParties]];
+      return UI.party && S.rec.get(UI.party)
+        ? [['ledger', 'પાર્ટી ખાતું', () => docLedger(UI.party)]]
+        : UI.pk === 'due' && isOwner()
+          ? [['due', 'બિલ / ચૂકવણી', docDue]]
+          : [['parties', 'પાર્ટી યાદી', docParties]];
     case 'report':
       return [['report', 'આ રિપોર્ટ', docReport]];
   }

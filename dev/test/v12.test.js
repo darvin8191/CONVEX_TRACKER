@@ -61,7 +61,8 @@ ok('owner sync carries the users list', Array.isArray(r.us) && r.us.length === 1
 // ---- users: one checkbox each
 const ca = call({ k: OWNER, op: 'userSave', user: { name: 'Ankur', sites: ['S1'], perms: { att: true, exp: true, mat: true, upad: true, pay: true, inc: true, rep: true, junk: true }, payer: 'poolA', days: 30 } });
 const cb = call({ k: OWNER, op: 'userSave', user: { name: 'Ramesh', sites: ['S1'], perms: { att: true, exp: true, mat: true }, payer: 'poolB', days: 7 } });
-ok('user perms keep exactly the seven checkboxes', JSON.stringify(Object.keys(ca.user.perms).sort()) === JSON.stringify(['att', 'exp', 'inc', 'mat', 'pay', 'rep', 'upad']) && ca.user.perms.junk === undefined && cb.user.perms.pay === false);
+// (v1.5: an eighth, "ઉછીના", off unless the owner ticks it)
+ok('user perms keep exactly the eight checkboxes', JSON.stringify(Object.keys(ca.user.perms).sort()) === JSON.stringify(['att', 'exp', 'inc', 'loan', 'mat', 'pay', 'rep', 'upad']) && ca.user.perms.junk === undefined && cb.user.perms.pay === false && ca.user.perms.loan === false);
 const AK = ca.key,
   AU = ca.user.uid,
   BK = cb.key,

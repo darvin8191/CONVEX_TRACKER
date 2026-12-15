@@ -45,8 +45,11 @@ const CATS = [
   ['food', 'ચા-નાસ્તો / જમવાનું'],
   ['tool', 'ટૂલ્સ / સામાન'],
   ['off', 'ઓફિસ / મોબાઇલ'],
+  ['int', 'વ્યાજ (ઉછીના)'], // interest paid to a lender: a site's expense, shown on the lender's account (not his loan)
   ['oth', 'અન્ય'],
 ];
+/** Money borrowed and lent: an account of its own, in no site's figures or lists. */
+const LOAN_T = ['lin', 'lrep', 'lout', 'lrec'];
 /** Kinds of work a gang does (the owner can add his own in settings). The keys are the same in the Sheet script. */
 const WORKS = [
   ['sent', 'સેન્ટિંગ'],
@@ -80,6 +83,7 @@ const PERMS = [
   ['pay', 'પાર્ટીને ચૂકવણી'],
   ['inc', 'આવક (RA બિલ)'],
   ['rep', 'એની sites નો રિપોર્ટ'],
+  ['loan', 'ઉછીના — પોતે લીધા / આપ્યા એ નોંધે અને જુએ (owner ના નહીં)'],
 ];
 const PERM_SETS = {
   sup: ['att', 'exp', 'mat'],

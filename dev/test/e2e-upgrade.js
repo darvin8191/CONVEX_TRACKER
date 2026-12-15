@@ -52,7 +52,8 @@ for (const ym of months) {
 STATES.push(['all sites, report', go('report', { site: '', rym: '2025-12', rs: '' })]);
 STATES.push(['all sites, labour', go('report', { site: '', rym: '2025-12', rs: 'lab' })]);
 STATES.push(['parties', go('party', { party: '', pk: '' })]);
-for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STATES.push(['all entries, tab ' + kt, go('kharch', { site: SITE, rym: '2025-06', kt, kc: '' }) + `UI.f.range='all'; render();`]);
+// loans are read with "બધી sites": from v1.5.0 they are no site's, and a site has no ઉછીના tab (e2e-150 checks that)
+for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STATES.push(['all entries, tab ' + kt, go('kharch', { site: kt === 'loan' ? '' : SITE, rym: '2025-06', kt, kc: '' }) + `UI.f.range='all'; render();`]);
 
 (async () => {
   const browser = await chromium.launch();
@@ -111,6 +112,26 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
   // 3. nothing moved
   const changed = before.stored.filter((s, i) => s !== after.stored[i]);
   ok('every stored entry is the same, byte for byte (' + after.stored.length + ')', after.stored.length === before.stored.length && !changed.length, changed.slice(0, 2));
+  // what this build says differently on purpose, taken out of both sides before they are compared (everything else must
+  // read the same): v1.4.1 — the TDS tiles show the financial year of the month chosen in the report (they showed
+  // today's year), the RA / TDS tab has one more sentence saying so, and a hajri page of a day to come says so
+  const INTENDED = [
+    [/(TDS \/ GST-TDS કપાયા|GST-TDS|TDS) \(FY \d{4}-\d{2}\)₹[\d,.]+( \/ ₹[\d,.]+)?/g, ''],
+    [/બીજા વર્ષનો TDS: ઉપર એ વર્ષનો કોઈ મહિનો પસંદ કરો \(FY = April–March\)\. /g, ''],
+    [/↩ આજે જાઓઆવતી તારીખ/g, '↩ આજે જાઓ'],
+    // v1.5.0 — the party tab has "બિલ / ચૂકવણી"; a supplier's page shows the trips that wait for a bill and "+ બિલ
+    // આવ્યું"; a trip with no amount reads "રકમ બાકી" there (it read ₹0); a lender's page offers "+ વ્યાજ ચૂકવ્યું"
+    [/બિલ \/ ચૂકવણી \d+/g, ''],
+    [/માલ આવ્યો — બિલ બાકી: \d+ ફેરા.*?(?=\+ ઉધાર બિલ)/g, ''],
+    [/\+ રોકડ ખરીદી\+ બિલ આવ્યું/g, '+ રોકડ ખરીદી'],
+    [/પાછા મળ્યા\+ વ્યાજ ચૂકવ્યું/g, 'પાછા મળ્યા'],
+    [/રકમ બાકી(?=((આપવાના|લેવાના) )?₹)/g, '₹0', /^party /],
+    // v1.5.0 — a site's ખર્ચ tab has no ઉછીના tab (loans are no site's; the TEST site's loans never had one)
+    [/ઉછીના \d+(?=ડિપોઝિટ|બીજું)/g, '', /^(entries |all entries)/],
+  ];
+  const plain = (t, name) => INTENDED.reduce((x, [re, to, only]) => (!only || only.test(name) ? x.replace(re, to) : x), t);
+  for (const k of Object.keys(before.screens)) before.screens[k] = plain(before.screens[k], k);
+  for (const k of Object.keys(after.screens)) after.screens[k] = plain(after.screens[k], k);
   const names = Object.keys(before.screens);
   const diff = names.filter((n) => before.screens[n] !== after.screens[n]);
   const show = diff.slice(0, 3).map((n) => {

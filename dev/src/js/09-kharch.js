@@ -18,7 +18,7 @@ function txRows() {
   const out = [];
   for (const r of S.rec.values()) {
     if (r.x || !TYPES[r.t]) continue;
-    if (UI.site && r.s !== UI.site) continue;
+    if (UI.site && (r.s !== UI.site || LOAN_T.includes(r.t))) continue; // loans are no site's (also those noted on one before 1.5)
     if (r.d < from || r.d > to) continue;
     if (UI.f.type && r.t !== UI.f.type) continue;
     if (UI.f.unv && !needsCheck(r)) continue;
@@ -42,7 +42,9 @@ function txLine(r, chMap) {
       : r.t === 'bill' || r.t === 'mapa'
         ? r.a
           ? money(r.a)
-          : 'રકમ બાકી'
+          : billOf(r)
+            ? 'બિલમાં'
+            : 'રકમ બાકી'
         : r.t === 'cnt'
           ? 'ગણી ' + money(r.a)
           : money(r.a * T.sign, true);
@@ -50,6 +52,7 @@ function txLine(r, chMap) {
   const bits = [];
   const mat = r.t === 'bill' && isMatRec(r);
   if (mat) bits.push(...matBits(r));
+  if (isBillIn(r)) bits.push(...billInBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
   if (T.dk) bits.push(esc((DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', ''])[1]));
@@ -79,10 +82,21 @@ function txLine(r, chMap) {
           '</span>'
         : isMember()
           ? ''
-          : '<span class="tag neu">' + (r.t === 'mapa' ? 'ઠેકાની કમાણી (ઉધાર)' : r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
+          : '<span class="tag neu">' +
+            (r.t === 'mapa'
+              ? 'ઠેકાની કમાણી (ઉધાર)'
+              : mat && !r.a
+                ? billOf(r)
+                  ? 'બિલ ' + esc(billOf(r).bn || '') + ' માં'
+                  : 'માલ આવ્યો — રકમ નાખવાની બાકી'
+                : isBillIn(r)
+                  ? 'સપ્લાયર બિલ (ઉધાર)'
+                  : 'ઉધાર') +
+            '</span>';
   const rj =
     (r.rj ? '<div class="t2 exp" style="font-weight:700">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[r.rj] || r.rj) + '</div>' : '') +
-    (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '');
+    (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '') +
+    (isBillIn(r) && billDiffText(r) ? '<div class="t2 exp" style="font-weight:700">⚠ જથ્થામાં ફરક (બિલ − site): ' + esc(billDiffText(r)) + '</div>' : '');
   return (
     '<button class="it" data-act="tx-edit" data-id="' +
     r.id +
@@ -124,7 +138,7 @@ function kharchSub(kt, r) {
     case 'exp':
       return [r.c || 'oth', catLabel(r.c) || 'અન્ય'];
     case 'mat':
-      return [r.it || '_', matLabel(r) || 'બીજો માલ'];
+      return isBillIn(r) ? ['_bill', 'સપ્લાયર બિલ'] : [r.it || '_', matLabel(r) || 'બીજો માલ'];
     case 'lab': {
       const g = crewGang(r);
       return g ? [g.id, g.n] : ['_l', 'એકલા મજૂર'];
@@ -146,7 +160,7 @@ function viewKharch() {
   UI.f.type = '';
   const all = txRows();
   const mt = mem ? memberTypes() : null;
-  const tabs = KTABS.filter(([k, , ts]) => !ts || !mem || ts.some((t) => mt.includes(t) || (t === 'xfer' && myPool())));
+  const tabs = KTABS.filter(([k, , ts]) => !(k === 'loan' && UI.site) && (!ts || !mem || ts.some((t) => mt.includes(t) || (t === 'xfer' && myPool()))));
   if (!tabs.some((t) => t[0] === UI.kt)) UI.kt = '';
   const tdef = tabs.find((t) => t[0] === UI.kt);
   const inTab = tdef[2] ? all.filter((r) => tdef[2].includes(r.t)) : all;

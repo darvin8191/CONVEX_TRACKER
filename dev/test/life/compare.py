@@ -312,7 +312,7 @@ def expect_month(B, M, site_lk, tag, act, final):
     cmp(src, M + ' report all ઉછીના', fmt(ln['weOwe']) + ' / ' + fmt(ln['theyOwe']), tot.get('ઉછીના આપવાના / લેવાના'))
     cmp(src, M + ' report all retention', fmt(cl['retDue']) if abs(cl['retDue']) >= 50 else None, tot.get('Client પાસે Retention (RA કપાત) બાકી'))
     cmp(src, M + ' report all deposits due', fmt(dp['due']) if abs(dp['due']) >= 50 else None, tot.get('ડિપોઝિટ (EMD / SD) પાછી લેવાની'))
-    fy = fy_of(TODAY)
+    fy = fy_of(M + '-01')  # v1.4.1: the financial year of the month the report shows
     cf = B.client(fy=fy)
     cmp(src, M + ' report TDS / GST-TDS FY ' + fy, (fmt(cf['ded']['tds']) + ' / ' + fmt(cf['ded']['gst'])) if abs(cf['ded']['tds'] + cf['ded']['gst']) >= 50 else None, tot.get('TDS / GST-TDS કપાયા (FY ' + fy + ')'))
     # ---- report: labour table
@@ -434,8 +434,11 @@ def expect_month(B, M, site_lk, tag, act, final):
     cmpP(src + '-fn', M + ' gridRows tot.paid', tot_p, fn['grid']['paid'])
     # ---- ખર્ચ tab of the month, every tab
     for kt, ak in act['kh'].items():
-        e = B.kharch(M + '-01', M + '-31', kt, '', sid=SITE)
         w = M + ' ખર્ચ tab ' + (kt or 'બધું')
+        if kt == 'loan' and SITE:
+            cmp(src, w + ': a site has no ઉછીના tab (1.5: loans are no site\'s)', '', ak['kt'])
+            continue
+        e = B.kharch(M + '-01', M + '-31', kt, '', sid=SITE)
         tiles = {'આવક': fmt(e['inc']), 'ખર્ચ / ચૂકવણી': fmt(e['out']), 'Net': fmt(e['inc'] - e['out'], True)}
         if e['lIn'] or e['lOut']:
             tiles['ઉછીના આવ્યા / ગયા'] = fmt(e['lIn']) + ' / ' + fmt(e['lOut'])
@@ -608,7 +611,7 @@ for p in A.get('probes', []):
     cmp('probe', p['act'] + ' ' + p['phase'] + ' supervisor card text', ('ફરક ' + fmt(want, True)) if want else '✔', ('ફરક ' + it['t2'].split('ફરક ')[1].split(' ')[0]) if 'ફરક' in it.get('t2', '') else ('✔' if '✔' in it.get('t2', '') else it.get('t2')))
 cmp('run', 'no page errors on any phone', [], A['errors'][:10])
 cmp('run', 'no entry refused by the Sheet', [], A['rejects'][:5])
-cmp('run', 'Sheet script version', '1.4.0', A.get('backendVersion'))
+cmp('run', 'Sheet script version', '1.5.0', A.get('backendVersion'))
 # =============== 5. what is not by month ===============
 FA = A.get('finalAll')
 if FA:
@@ -681,8 +684,11 @@ if FA:
                 cmp('screen', 'ledger ' + pv['n'] + ' shows gang ' + g, True, BF.gangs[g]['n'] in L['gangs'])
     # ખર્ચ tab, all time, every tab and every second-row tab
     for kt, ak in FA['khAll'].items():
-        e = BF.kharch('', '9', kt, '', sid=SITE)
         w = 'ખર્ચ tab all-time ' + (kt or 'બધું')
+        if kt == 'loan' and SITE:
+            cmp('screen', w + ': a site has no ઉછીના tab (1.5: loans are no site\'s)', '', ak['kt'])
+            continue
+        e = BF.kharch('', '9', kt, '', sid=SITE)
         tiles = {'આવક': fmt(e['inc']), 'ખર્ચ / ચૂકવણી': fmt(e['out']), 'Net': fmt(e['inc'] - e['out'], True)}
         if e['lIn'] or e['lOut']:
             tiles['ઉછીના આવ્યા / ગયા'] = fmt(e['lIn']) + ' / ' + fmt(e['lOut'])

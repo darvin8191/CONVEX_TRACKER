@@ -176,6 +176,7 @@ b,strong{font-weight:var(--wS)}
 .it:last-child{border-bottom:0}
 .it:active{background:var(--soft)}
 .it .main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.it>button.main{text-align:left;align-self:stretch;justify-content:center} /* a row with its own button beside the part that opens */
 .it .t1{font-weight:var(--wS);font-size:15.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .it .t2{font-size:13px;line-height:1.4;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .it .amt{font-size:17.5px;font-weight:var(--wS);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -232,7 +233,8 @@ b,strong{font-weight:var(--wS)}
 .sh-b{overflow:auto;padding:12px var(--gr) calc(20px + env(safe-area-inset-bottom,0px)) var(--gl);display:flex;flex-direction:column;gap:14px}
 .sh-f{display:flex;gap:8px;padding:10px var(--gr) calc(12px + env(safe-area-inset-bottom,0px)) var(--gl);border-top:var(--bw) solid var(--line);background:var(--card)}
 /* the entry form draws its fields inside one box of its own: the same 14px between fields as every other form */
-#txb{display:flex;flex-direction:column;gap:14px}
+#txb,#bib{display:flex;flex-direction:column;gap:14px}
+#bi-trips input{accent-color:var(--teal)}
 #g-sk{display:flex;flex-direction:column;gap:8px}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld label{font-size:13px;line-height:1.35;font-weight:var(--wS);color:var(--mut)}
@@ -428,12 +430,12 @@ a.btn{text-decoration:none;color:inherit}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.4.0';
+const APP_VER = '1.5.0';
 // the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
 // (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
 // the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
-const SHEET_VER = '1.4.0';
-const BUILD = 'convex-tracker-f550b71dab'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const SHEET_VER = '1.5.0';
+const BUILD = 'convex-tracker-b32b03ef50'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -662,8 +664,11 @@ const CATS = [
   ['food', 'ચા-નાસ્તો / જમવાનું'],
   ['tool', 'ટૂલ્સ / સામાન'],
   ['off', 'ઓફિસ / મોબાઇલ'],
+  ['int', 'વ્યાજ (ઉછીના)'], // interest paid to a lender: a site's expense, shown on the lender's account (not his loan)
   ['oth', 'અન્ય'],
 ];
+/** Money borrowed and lent: an account of its own, in no site's figures or lists. */
+const LOAN_T = ['lin', 'lrep', 'lout', 'lrec'];
 /** Kinds of work a gang does (the owner can add his own in settings). The keys are the same in the Sheet script. */
 const WORKS = [
   ['sent', 'સેન્ટિંગ'],
@@ -697,6 +702,7 @@ const PERMS = [
   ['pay', 'પાર્ટીને ચૂકવણી'],
   ['inc', 'આવક (RA બિલ)'],
   ['rep', 'એની sites નો રિપોર્ટ'],
+  ['loan', 'ઉછીના — પોતે લીધા / આપ્યા એ નોંધે અને જુએ (owner ના નહીં)'],
 ];
 const PERM_SETS = {
   sup: ['att', 'exp', 'mat'],
@@ -928,8 +934,24 @@ const IDB = {
 
 /* ---------- Store ---------- */
 // Every record lives in S.rec (id → record) and in IndexedDB. `u` = last-changed time; the newest `u` wins everywhere.
+/** The records' map counts its changes (`rev`), so a figure worked out from all of them (which trips are in a bill) is
+ *  worked out again only after something changed. Records are replaced, never changed in place. */
+class RecMap extends Map {
+  set(k, v) {
+    this.rev = (this.rev || 0) + 1;
+    return super.set(k, v);
+  }
+  delete(k) {
+    this.rev = (this.rev || 0) + 1;
+    return super.delete(k);
+  }
+  clear() {
+    this.rev = (this.rev || 0) + 1;
+    return super.clear();
+  }
+}
 const S = {
-  rec: new Map(),
+  rec: new RecMap(),
   meta: { k: 'meta', dirty: [], site: '', view: 'kharch', cfg: null, me: null, cp: {}, epoch: '', off: 0, lastFull: 0, avSeen: 0, users: {}, info: null },
   loaded: false,
 };
@@ -1061,6 +1083,7 @@ function memberTypes() {
   if (can('pay')) out.push('pay');
   if (can('inc')) out.push('inc');
   if ((can('exp') || can('upad') || can('pay') || can('inc')) && myPool()) out.push('cnt');
+  if (can('loan')) out.push(...LOAN_T); // given by the owner to the users he chooses (it is not a site's money)
   return out;
 }
 /** The cash pool a supervisor works from ('' for the owner). */
@@ -1082,6 +1105,7 @@ const BLOCK_WHY = {
   verified: '✔ Owner એ ચકાસી લીધી છે — હવે બદલાય નહીં',
   locked: '🔒 આ દિવસનો હિસાબ owner એ બંધ કર્યો છે',
   date: 'આટલી જૂની entry owner જ બદલી શકે',
+  billed: 'આ ફેરો owner ના બિલમાં ગણાઈ ગયો છે — બદલવો હોય તો owner ને કહો',
 };
 /** Why a supervisor may not change this record here ('' = he may). The Sheet checks the same rules again. */
 function memberBlock(r) {
@@ -1089,6 +1113,7 @@ function memberBlock(r) {
   if (r.t === 'att') return isLockedDay(r.s, r.d) ? 'locked' : '';
   if (String(r.id).indexOf(myUid() + '-t') !== 0) return 'not_yours';
   if (r.vf) return 'verified';
+  if (billOf(r)) return 'billed'; // known here only to a user who reads the reports; the Sheet checks it for everybody
   if (isLockedDay(r.s, r.d)) return 'locked';
   if (me().days && r.d < addDays(todayISO(), -me().days)) return 'date';
   return '';
@@ -1593,9 +1618,10 @@ function partyBalText(p) {
   const b = partyBal(p.id);
   if (p.k === 'lender') {
     const net = r2(b.weOwe - b.theyOwe);
-    if (net > 0) return { t: 'આપવાના ' + money(net), c: 'lin' };
-    if (net < 0) return { t: 'લેવાના ' + money(-net), c: 'lout' };
-    return { t: 'ચોખ્ખું', c: 'mut' };
+    const it = b.exp ? ' · વ્યાજ ચૂકવ્યું ' + money(b.exp) : ''; // interest is paid as an expense naming him: not part of the loan
+    if (net > 0) return { t: 'આપવાના ' + money(net) + it, c: 'lin' };
+    if (net < 0) return { t: 'લેવાના ' + money(-net) + it, c: 'lout' };
+    return { t: 'ચોખ્ખું' + it, c: 'mut' };
   }
   if (p.k === 'client') return { t: 'મળ્યા ' + money(b.inc) + (b.depDue ? ' · ડિપોઝિટ બાકી ' + money(b.depDue) : ''), c: 'inc' };
   if (b.depDue && !b.owe) return { t: 'ડિપોઝિટ પાછી લેવાની ' + money(b.depDue), c: 'lout' };
@@ -1613,11 +1639,11 @@ function loansSummary() {
   }
   return { weOwe: r2(weOwe), theyOwe: r2(theyOwe) };
 }
-/** EMD / security deposits given and not yet back, in all (and by kind). */
-function depositsSummary() {
+/** EMD / security deposits given and not yet back, in all (and by kind); `sid` = only that site's. */
+function depositsSummary(sid) {
   const o = { given: 0, back: 0, due: 0, byKind: {} };
   for (const r of S.rec.values()) {
-    if (r.x || (r.t !== 'dep' && r.t !== 'depr')) continue;
+    if (r.x || (r.t !== 'dep' && r.t !== 'depr') || (sid && r.s !== sid)) continue;
     const k = r.c || 'oth';
     const v = r.t === 'dep' ? r.a || 0 : -(r.a || 0);
     if (r.t === 'dep') o.given += r.a || 0;
@@ -1669,6 +1695,7 @@ const REJ_WHY = {
   changed: 'બીજાએ આ entry બદલી છે — owner ને કહો',
   verified: 'owner એ ચકાસી લીધી છે — હવે બદલાય નહીં',
   locked: 'આ દિવસનો હિસાબ owner એ બંધ કર્યો છે',
+  billed: 'આ ફેરો owner ના બિલમાં ગણાઈ ગયો છે — બદલવો હોય તો owner ને કહો',
   too_big: 'entry બહુ મોટી છે (note ટૂંકી કરો)',
   invalid: 'entry માં ભૂલ છે',
 };
@@ -1963,7 +1990,7 @@ const Sync = {
             continue;
           }
           this.dirty.delete(x.id);
-          if ((x.why === 'changed' || x.why === 'verified' || x.why === 'locked') && x.cur && x.cur.id === x.id && x.cur.t) {
+          if ((x.why === 'changed' || x.why === 'verified' || x.why === 'locked' || x.why === 'billed') && x.cur && x.cur.id === x.id && x.cur.t) {
             // somebody changed this entry and this phone had not seen it, or the owner checked / closed it meanwhile:
             // the stored version is shown, ours is not sent over it
             S.rec.set(x.id, x.cur);
@@ -2090,7 +2117,7 @@ const Sync = {
     if (changed) render();
     const told = []; // in one message: three in a row covered each other
     if (conflicts) told.push(conflicts + ' entry બીજાએ બદલી હતી — એમની વિગત મૂકી છે. તમારો ફેરફાર જોઈતો હોય તો ફરી કરો');
-    if (closedN) told.push(closedN + ' entry owner એ ચકાસી / બંધ કરી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
+    if (closedN) told.push(closedN + ' entry owner એ ચકાસી / બંધ કરી / બિલમાં લીધી હતી — તમારો ફેરફાર ગયો નથી, owner ને કહો');
     if (rejected.length) told.push(rejected.length + ' entry cloud એ સ્વીકારી નહીં: ' + (REJ_WHY[rejected[0].why] || rejected[0].why) + ' (લાલ નિશાની વાળી)');
     if (told.length) toast(told.join(' · '));
     let fresh = false; // something saved during this run that this run did not send
@@ -2199,6 +2226,7 @@ function allowedViews() {
   const v = [];
   if (can('att') || can('upad')) v.push('hajri');
   if (memberTypes().length) v.push('kharch');
+  if (can('loan')) v.push('party'); // his own lenders: the loans he noted himself, nobody else's
   if (can('rep')) v.push('report'); // the figures of his own sites only: nothing else reaches his phone
   return v.length ? v : ['kharch'];
 }
@@ -2528,8 +2556,8 @@ function sheetNew() {
     }
     if (can('pay')) add('exp', 'swap', 'પાર્ટીને ચૂકવ્યા', 'data-act="tx-new" data-t="pay"');
     if (can('inc')) add('inc', 'income', 'આવક (RA)', 'data-act="tx-new" data-t="inc"');
+    if (!mem || can('loan')) add('lin', 'loan', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"'); // a user: his own loans
     if (!mem) {
-      add('lin', 'loan', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
       add('neu', 'xfer', 'Transfer', 'data-act="tx-new" data-t="xfer"');
       if (depOk()) add('lin', 'bank', 'ડિપોઝિટ (EMD / SD)', 'data-act="tx-new" data-t="dep"');
     }
@@ -2538,6 +2566,7 @@ function sheetNew() {
   const small = [];
   if (sites().length && can('att')) small.push('<button class="chip" data-act="gang-new">+ ગેંગ</button>', '<button class="chip" data-act="lab-new"' + gd + '>+ મજૂર</button>');
   if (!mem || can('exp') || can('mat') || can('pay')) small.push('<button class="chip" data-act="party-new" data-k="vendor">+ પાર્ટી</button>');
+  if (mem && can('loan')) small.push('<button class="chip" data-act="party-new" data-k="lender">+ ધીરનાર</button>');
   if (!mem) small.push('<button class="chip" data-act="site-new">+ site</button>', '<button class="chip" data-act="tx-new" data-t="open">Opening balance</button>');
   openSheet(
     'નવી entry' + (curSite() ? ' · ' + (curSite().code || curSite().n) : ''),
@@ -2805,7 +2834,7 @@ function viewHajri() {
     ' ' +
     fmtD(d, { year: true }) +
     '</button><button class="nav" data-act="date" data-n="1" aria-label="પછીનો દિવસ">›</button></div>' +
-    (d !== todayISO() ? '<div class="chips" style="margin-top:6px"><button class="chip" data-act="datetoday">↩ આજે જાઓ</button></div>' : '') +
+    (d !== todayISO() ? '<div class="chips" style="margin-top:6px"><button class="chip" data-act="datetoday">↩ આજે જાઓ</button>' + (d > todayISO() ? '<span class="small mut" style="align-self:center">આવતી તારીખ</span>' : '') + '</div>' : '') +
     (isLockedDay(site.id, d) ? '<div class="note">🔒 આ દિવસનો હિસાબ બંધ છે' + (mem ? ' — ફેરફાર owner જ કરી શકે' : ' — supervisor બદલી નહીં શકે') + '</div>' : '');
   // tabs: kind of work, then the gangs of that kind (with the day's hajri; nothing filled = absent = 0)
   h +=
@@ -3008,8 +3037,31 @@ function gangPage(g, d) {
     // every advance / kharchi of the gang in one list (also those given to its members one by one)
     (rates ? '<button class="btn wide" style="margin-top:8px" data-act="gang-list" data-g="' + g.id + '">ઉપાડ યાદી · ' + gangMoney(g.id).length + '</button>' : '') +
     '</div>';
-  h += g.md === 'count' ? countRows(g, d) : memberRows(g, d);
+  h += kindWarn(g, d) + (g.md === 'count' ? countRows(g, d) : memberRows(g, d));
   return h;
+}
+/**
+ * A gang's day filled the other way (before the gang was switched between names and heads): said, so the page does not
+ * look empty. Filled both ways (on two phones, or before "one kind a day" was the rule): counted twice — said, with the fix.
+ */
+function kindWarn(g, d) {
+  const cur = g.md === 'count' ? 'count' : 'names';
+  const other = otherKindOn(g, d, cur); // the lines of the other kind
+  if (!other) return '';
+  const mine = otherKindOn(g, d, cur === 'count' ? 'names' : 'count'); // the lines of the gang's own kind
+  const how = other.kind === 'names' ? 'નામથી' : 'ગણતરીથી';
+  if (!mine) return '<div class="note" id="kindnote">આ દિવસની હાજરી ' + how + ' ભરેલી છે (' + esc(otherKindText(g, other)) + ') — એ ગણાય છે.</div>';
+  return (
+    '<div class="warn" id="kindwarn">⚠ આ દિવસે ' +
+    esc(g.n) +
+    ' ની હાજરી ' +
+    how +
+    ' પણ ભરેલી છે (' +
+    esc(otherKindText(g, other)) +
+    ') — બંને ગણાય છે, એટલે દિવસ બે વાર ગણાય. એક દિવસે એક જ રીત રાખો.' +
+    (can('att') ? '<div class="chipwrap" style="margin-top:8px"><button class="btn sm danger" data-act="kind-fix" data-g="' + g.id + '">' + (other.kind === 'names' ? 'નામવાળી હાજરી કાઢો' : 'ગણતરીવાળી હાજરી કાઢો') + '</button></div>' : '') +
+    '</div>'
+  );
 }
 /** Advances, kharchi, final payments and measurement bills of a gang: on the gang and on its members; newest first. */
 function gangMoney(gid) {
@@ -3551,7 +3603,7 @@ function txRows() {
   const out = [];
   for (const r of S.rec.values()) {
     if (r.x || !TYPES[r.t]) continue;
-    if (UI.site && r.s !== UI.site) continue;
+    if (UI.site && (r.s !== UI.site || LOAN_T.includes(r.t))) continue; // loans are no site's (also those noted on one before 1.5)
     if (r.d < from || r.d > to) continue;
     if (UI.f.type && r.t !== UI.f.type) continue;
     if (UI.f.unv && !needsCheck(r)) continue;
@@ -3575,7 +3627,9 @@ function txLine(r, chMap) {
       : r.t === 'bill' || r.t === 'mapa'
         ? r.a
           ? money(r.a)
-          : 'રકમ બાકી'
+          : billOf(r)
+            ? 'બિલમાં'
+            : 'રકમ બાકી'
         : r.t === 'cnt'
           ? 'ગણી ' + money(r.a)
           : money(r.a * T.sign, true);
@@ -3583,6 +3637,7 @@ function txLine(r, chMap) {
   const bits = [];
   const mat = r.t === 'bill' && isMatRec(r);
   if (mat) bits.push(...matBits(r));
+  if (isBillIn(r)) bits.push(...billInBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
   if (T.dk) bits.push(esc((DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', ''])[1]));
@@ -3612,10 +3667,21 @@ function txLine(r, chMap) {
           '</span>'
         : isMember()
           ? ''
-          : '<span class="tag neu">' + (r.t === 'mapa' ? 'ઠેકાની કમાણી (ઉધાર)' : r.q && !r.a ? 'માલ આવ્યો — રકમ નાખવાની બાકી' : 'ઉધાર') + '</span>';
+          : '<span class="tag neu">' +
+            (r.t === 'mapa'
+              ? 'ઠેકાની કમાણી (ઉધાર)'
+              : mat && !r.a
+                ? billOf(r)
+                  ? 'બિલ ' + esc(billOf(r).bn || '') + ' માં'
+                  : 'માલ આવ્યો — રકમ નાખવાની બાકી'
+                : isBillIn(r)
+                  ? 'સપ્લાયર બિલ (ઉધાર)'
+                  : 'ઉધાર') +
+            '</span>';
   const rj =
     (r.rj ? '<div class="t2 exp" style="font-weight:700">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[r.rj] || r.rj) + '</div>' : '') +
-    (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '');
+    (flags.length ? '<div class="t2 exp" style="font-weight:700">⚠ ' + flags.map((f) => esc(f[1])).join(' · ') + '</div>' : '') +
+    (isBillIn(r) && billDiffText(r) ? '<div class="t2 exp" style="font-weight:700">⚠ જથ્થામાં ફરક (બિલ − site): ' + esc(billDiffText(r)) + '</div>' : '');
   return (
     '<button class="it" data-act="tx-edit" data-id="' +
     r.id +
@@ -3657,7 +3723,7 @@ function kharchSub(kt, r) {
     case 'exp':
       return [r.c || 'oth', catLabel(r.c) || 'અન્ય'];
     case 'mat':
-      return [r.it || '_', matLabel(r) || 'બીજો માલ'];
+      return isBillIn(r) ? ['_bill', 'સપ્લાયર બિલ'] : [r.it || '_', matLabel(r) || 'બીજો માલ'];
     case 'lab': {
       const g = crewGang(r);
       return g ? [g.id, g.n] : ['_l', 'એકલા મજૂર'];
@@ -3679,7 +3745,7 @@ function viewKharch() {
   UI.f.type = '';
   const all = txRows();
   const mt = mem ? memberTypes() : null;
-  const tabs = KTABS.filter(([k, , ts]) => !ts || !mem || ts.some((t) => mt.includes(t) || (t === 'xfer' && myPool())));
+  const tabs = KTABS.filter(([k, , ts]) => !(k === 'loan' && UI.site) && (!ts || !mem || ts.some((t) => mt.includes(t) || (t === 'xfer' && myPool()))));
   if (!tabs.some((t) => t[0] === UI.kt)) UI.kt = '';
   const tdef = tabs.find((t) => t[0] === UI.kt);
   const inTab = tdef[2] ? all.filter((r) => tdef[2].includes(r.t)) : all;
@@ -3832,26 +3898,31 @@ function viewKharch() {
 function viewParty() {
   if (!sites().length) return needSite();
   if (UI.party) return viewLedger(UI.party);
+  const mem = isMember();
   const q = (UI.f.pq || '').toLowerCase();
-  // tabs by kind: suppliers, contractors, clients, lenders
-  const kinds = PKINDS.filter((k) => parties().some((p) => p.k === k[0]));
-  if (UI.pk && !kinds.some((k) => k[0] === UI.pk)) UI.pk = '';
-  const ps = parties().filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
+  // a user with "ઉછીના" has this tab for his own lenders only (the loans he noted himself: nobody else's reach his phone)
+  const all = mem ? parties().filter((p) => p.k === 'lender') : parties();
+  // tabs by kind: suppliers, contractors, clients, lenders — and, for the owner, what is to be paid and what is unbilled
+  const kinds = PKINDS.filter((k) => all.some((p) => p.k === k[0]));
+  const due = !mem && all.some((p) => p.k === 'vendor' || p.k === 'mukadam');
+  if (UI.pk === 'due' ? !due : UI.pk && !kinds.some((k) => k[0] === UI.pk)) UI.pk = '';
+  const st = due ? supplierStatus() : null;
+  const chip = (k, l, n) => '<button class="chip' + (UI.pk === k ? ' on' : '') + '" data-act="pk" data-k="' + k + '">' + l + ' <span class="cnt">' + n + '</span></button>';
   const tabs =
-    kinds.length > 1
-      ? '<div class="chips tabs1"><button class="chip' +
-        (!UI.pk ? ' on' : '') +
-        '" data-act="pk" data-k="">બધી <span class="cnt">' +
-        parties().length +
-        '</span></button>' +
-        kinds
-          .map((k) => '<button class="chip' + (UI.pk === k[0] ? ' on' : '') + '" data-act="pk" data-k="' + k[0] + '">' + esc(k[1].split(' /')[0]) + ' <span class="cnt">' + parties().filter((p) => p.k === k[0]).length + '</span></button>')
-          .join('') +
+    kinds.length > 1 || due
+      ? '<div class="chips tabs1">' +
+        chip('', 'બધી', all.length) +
+        (due ? chip('due', 'બિલ / ચૂકવણી', st.length) : '') +
+        (kinds.length > 1 ? kinds.map((k) => chip(k[0], esc(k[1].split(' /')[0]), all.filter((p) => p.k === k[0]).length)).join('') : '') +
         '</div>'
       : '';
+  if (UI.pk === 'due') return tabs + viewDue(st);
+  const ps = all.filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
   const rows = ps
     .map((p) => {
       const b = partyBalText(p);
+      // a lender a user added: his loans, not the owner's (the owner sees whose account it is)
+      const who = !mem && p.k === 'lender' && p.by && p.by !== myUid() && userName(p.by) ? ' <span class="small mut">✍ ' + esc(userName(p.by)) + '</span>' : '';
       return (
         '<button class="it" data-act="party-open" data-id="' +
         p.id +
@@ -3859,7 +3930,9 @@ function viewParty() {
         esc(p.n) +
         ' <span class="tag neu" style="font-weight:600">' +
         esc((PKINDS.find((k) => k[0] === p.k) || ['', '?'])[1]) +
-        '</span></div><div class="t2 ' +
+        '</span>' +
+        who +
+        '</div><div class="t2 ' +
         b.c +
         '" style="font-weight:600">' +
         b.t +
@@ -3875,24 +3948,33 @@ function viewParty() {
   const ls = loansSummary();
   return (
     tabs +
-    '<div class="kpis"><div class="kpi"><div class="l">પાર્ટીને આપવાના બાકી</div><div class="v num exp">' +
-    money(owe) +
-    '</div></div><div class="kpi"><div class="l">ઉછીના આપવાના</div><div class="v num lin">' +
-    money(ls.weOwe) +
-    '</div></div><div class="kpi"><div class="l">ઉછીના લેવાના</div><div class="v num lout">' +
-    money(ls.theyOwe) +
-    '</div></div></div>' +
-    '<div class="srch"><input class="inp" type="search" placeholder="પાર્ટી શોધો" value="' +
+    '<div class="kpis">' +
+    (mem ? '' : '<div class="kpi"><div class="l">પાર્ટીને આપવાના બાકી</div><div class="v num exp">' + money(owe) + '</div></div>') +
+    // loans: the owner's (all), and a user's with "ઉછીના" (his own); nobody else ever receives them, so ₹0 would mislead
+    (can('loan')
+      ? '<div class="kpi"><div class="l">ઉછીના આપવાના</div><div class="v num lin">' +
+        money(ls.weOwe) +
+        '</div></div><div class="kpi"><div class="l">ઉછીના લેવાના</div><div class="v num lout">' +
+        money(ls.theyOwe) +
+        '</div></div>'
+      : '') +
+    '</div>' +
+    '<div class="srch"><input class="inp" type="search" placeholder="' +
+    (mem ? 'ધીરનાર શોધો' : 'પાર્ટી શોધો') +
+    '" value="' +
     esc(UI.f.pq || '') +
     '" data-act="pq"></div>' +
     (ps.length
       ? '<div class="list">' + rows + '</div>'
-      : '<div class="card"><div class="empty"><b>હજી કોઈ પાર્ટી નથી</b><div>દુકાન, મુકાદમ, ક્લાયન્ટ કે ઉછીના આપનાર — બધા અહીં. દરેકનું ખાતું આપમેળે બનશે.</div><button class="btn pri" data-act="party-new" data-k="' + (UI.pk || 'vendor') + '">+ પાર્ટી ઉમેરો</button></div></div>')
+      : mem
+        ? '<div class="card"><div class="empty"><b>હજી કોઈ ધીરનાર નથી</b><div>તમે site માટે ઉછીના લીધા / આપ્યા હોય એ અહીં — દરેક ધીરનારનું ખાતું આપમેળે બનશે. Owner ના ઉછીના અહીં દેખાતા નથી.</div><button class="btn pri" data-act="party-new" data-k="lender">+ ધીરનાર ઉમેરો</button></div></div>'
+        : '<div class="card"><div class="empty"><b>હજી કોઈ પાર્ટી નથી</b><div>દુકાન, મુકાદમ, ક્લાયન્ટ કે ઉછીના આપનાર — બધા અહીં. દરેકનું ખાતું આપમેળે બનશે.</div><button class="btn pri" data-act="party-new" data-k="' + (UI.pk || 'vendor') + '">+ પાર્ટી ઉમેરો</button></div></div>')
   );
 }
 function viewLedger(pid) {
   const p = S.rec.get(pid);
-  if (!p) {
+  const mem = isMember();
+  if (!p || p.x || (mem && p.k !== 'lender')) {
     UI.party = '';
     return viewParty();
   }
@@ -3914,7 +3996,7 @@ function viewLedger(pid) {
         '"><div class="main"><div class="t1"><span class="tag ' +
         TYPES[r.t].cls +
         '">' +
-        esc(TYPES[r.t].l) +
+        esc(r.t === 'exp' && r.c === 'int' ? 'વ્યાજ ચૂકવ્યું' : TYPES[r.t].l) + // interest on a lender's account says so
         '</span><span class="small mut num">' +
         fmtD(r.d, { year: true }) +
         '</span></div><div class="t2">' +
@@ -3922,7 +4004,8 @@ function viewLedger(pid) {
           r.ra ? esc(r.ra) : '',
           r.gs ? 'Gross ' + money(r.gs) + ' − કપાત ' + money(dedSum(r)) : '',
           r.rel ? 'Retention / SD પાછું' : '',
-          isMatRec(r) ? matBits(r).join(' · ') : '',
+          isMatRec(r) ? matBits(r).join(' · ') + (billOf(r) ? ' · <b>બિલ ' + esc(billOf(r).bn || '') + ' માં</b>' : '') : '',
+          isBillIn(r) ? billInBits(r).join(' · ') : '',
           esc(r.n || ''),
           r.s && !UI.site ? esc(nameOf(r.s)) : '',
           TYPES[r.t].cash ? esc(nameOf(r.p)) + ' ' + (r.m || '') : '',
@@ -3932,7 +4015,7 @@ function viewLedger(pid) {
         '</div></div><div style="text-align:right"><div class="amt num ' +
         (eff > 0 ? 'exp' : eff < 0 ? 'inc' : 'neu') +
         '">' +
-        money(r.a) +
+        (isMatRec(r) && !r.a ? (billOf(r) ? 'બિલમાં' : 'રકમ બાકી') : money(r.a)) +
         '</div>' +
         (p.k === 'client' ? '' : '<div class="small mut num">' + (bal > 0 ? 'આપવાના ' : bal < 0 ? 'લેવાના ' : '') + money(Math.abs(bal)) + '</div>') +
         '</div></button>'
@@ -3948,7 +4031,8 @@ function viewLedger(pid) {
           ['lrep', 'પાછા આપ્યા'],
           ['lout', 'ઉછીના આપ્યા'],
           ['lrec', 'પાછા મળ્યા'],
-        ]
+          ['exp', '+ વ્યાજ ચૂકવ્યું', 'int'], // a site's expense with category વ્યાજ, naming him
+        ].filter((a) => !mem || memberTypes().includes(a[0]))
       : p.k === 'client'
         ? [['inc', '+ આવક']].concat(depOk() ? [['dep', '+ ડિપોઝિટ આપી'], ['depr', 'ડિપોઝિટ પાછી મળી']] : [])
         : [
@@ -3957,9 +4041,10 @@ function viewLedger(pid) {
             ['exp', '+ રોકડ ખરીદી'],
           ];
   return (
-    '<div class="row"><button class="btn sm" data-act="party-back">‹ પાછા</button><div class="grow"></div><button class="btn sm" data-act="party-edit" data-id="' +
-    p.id +
-    '">Edit</button></div>' +
+    '<div class="row"><button class="btn sm" data-act="party-back">‹ પાછા</button><div class="grow"></div>' +
+    // a user edits only a lender he added himself (the Sheet refuses any other)
+    (!mem || String(p.id).indexOf(myUid() + '-p') === 0 ? '<button class="btn sm" data-act="party-edit" data-id="' + p.id + '">Edit</button>' : '') +
+    '</div>' +
     '<div class="card"><h2 class="big">' +
     esc(p.n) +
     '</h2><div class="' +
@@ -3972,8 +4057,11 @@ function viewLedger(pid) {
     '</div></div>' +
     (p.k === 'client' ? clientCard(p.id) : '') +
     contractorGangs(p.id) +
+    (p.k === 'vendor' || p.k === 'mukadam' ? waitCard(p.id) : '') +
     '<div class="chipwrap">' +
-    acts.map((a) => '<button class="chip" data-act="tx-new" data-t="' + a[0] + '" data-pt="' + p.id + '">' + a[1] + '</button>').join('') +
+    acts.map((a) => '<button class="chip" data-act="tx-new" data-t="' + a[0] + '" data-pt="' + p.id + '"' + (a[2] ? ' data-c="' + a[2] + '"' : '') + '>' + a[1] + '</button>').join('') +
+    // the supplier's bill for the material noted trip by trip (quantity only): one entry, matched to its trips
+    ((p.k === 'vendor' || p.k === 'mukadam') && isOwner() ? '<button class="chip" data-act="billin" data-pt="' + p.id + '">+ બિલ આવ્યું</button>' : '') +
     '</div>' +
     (rows.length ? '<div class="list">' + lines + '</div>' : '<div class="note">હજી કોઈ entry નથી.</div>')
   );
@@ -4105,9 +4193,13 @@ function viewReport() {
     labRows += labLine(esc(l.n), other ? 'બધી sites નું બાકી ' + money(labStats(l.id).baki) : '', m, a);
   }
   const ls = loansSummary();
-  const cl = clientSummary('');
-  const fy = fyOf(todayISO());
-  const clFy = clientSummary('', fy);
+  // a site's report: its retention, deposits and TDS are its own (each RA bill and deposit names its site); party dues
+  // and loans are of the whole business and say so (with one site there is nothing to tell apart)
+  const cl = clientSummary('', '', sid);
+  const fy = fyOf(ym + '-01'); // the financial year of the month chosen above (March of last year shows that year)
+  const clFy = clientSummary('', fy, sid);
+  const dpS = depositsSummary(sid);
+  const allS = sid && sites(true).length > 1 ? ' (બધી sites)' : '';
   let owe = 0;
   for (const p of parties()) if (p.k !== 'lender' && p.k !== 'client') owe += Math.max(0, partyBal(p.id).owe);
   // cash book (રોજમેળ) for selected pool
@@ -4191,20 +4283,20 @@ function viewReport() {
     '">' +
     money(tBaki) +
     '</div></div><div class="kpi"><div class="l">પાર્ટી બાકી' +
-    (isMember() ? ' (તમારી sites ની entries)' : '') +
+    (isMember() ? ' (તમારી sites ની entries)' : allS) +
     '</div><div class="v num exp">' +
     money(owe) +
     '</div></div>' +
-    // loans are the owner's alone (they never reach a member's phone, so "₹0" there would read as "no loans")
-    (isOwner()
-      ? '<div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના</div><div class="v num"><span class="lin">' +
+    // loans are the owner's, and of the users he gave "ઉછીના" (they never reach anybody else, so "₹0" would mislead)
+    (can('loan')
+      ? '<div class="kpi"><div class="l">ઉછીના આપવાના / લેવાના' + allS + '</div><div class="v num"><span class="lin">' +
         money(ls.weOwe) +
         '</span> / <span class="lout">' +
         money(ls.theyOwe) +
         '</span></div></div>'
       : '') +
     (Math.round(Math.abs(cl.retDue)) ? '<div class="kpi"><div class="l">Client પાસે Retention (RA કપાત) બાકી</div><div class="v num upad">' + money(cl.retDue) + '</div></div>' : '') +
-    (isOwner() && Math.round(Math.abs(depositsSummary().due)) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>' : '') +
+    (isOwner() && Math.round(Math.abs(dpS.due)) ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(dpS.due) + '</div></div>' : '') +
     (Math.round(clFy.ded.tds + clFy.ded.gst)
       ? '<div class="kpi"><div class="l">TDS / GST-TDS કપાયા (FY ' + fy + ')</div><div class="v num">' + money(clFy.ded.tds) + ' / ' + money(clFy.ded.gst) + '</div></div>'
       : '') +
@@ -4298,17 +4390,23 @@ function partyDuesCard(sid) {
     '</div>'
   );
 }
-/** Client bills: gross, deductions, received, retention still with the client; TDS of this financial year. */
+/** Client bills: gross, deductions, received, retention still with the client; TDS of the financial year of the month
+ *  chosen above (from April the year just ended — the one Form 26AS needs — is one tap on a March away). A site's report
+ *  shows that site's bills. */
 function raCard() {
-  const fy = fyOf(todayISO());
-  const all = clientSummary('');
-  const yr = clientSummary('', fy);
+  const sid = UI.site;
+  const fy = fyOf(UI.rym + '-01');
+  const all = clientSummary('', '', sid);
+  const yr = clientSummary('', fy, sid);
+  const dp = depositsSummary(sid);
   return (
-    '<div class="card"><h2>RA બિલ / કપાત</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
+    '<div class="card"><h2>RA બિલ / કપાત' +
+    (sid && sites(true).length > 1 && siteOf(sid) ? ' — ' + esc(siteOf(sid).n) : '') +
+    '</h2><div class="kpis"><div class="kpi"><div class="l">Retention (RA કપાત) client પાસે બાકી</div><div class="v num upad">' +
     money(all.retDue || 0) +
     '</div></div>' +
-    (isOwner() && Math.round(Math.abs(depositsSummary().due))
-      ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(depositsSummary().due) + '</div></div>'
+    (isOwner() && Math.round(Math.abs(dp.due))
+      ? '<div class="kpi"><div class="l">ડિપોઝિટ (EMD / SD) પાછી લેવાની</div><div class="v num lout">' + money(dp.due) + '</div></div>'
       : '') +
     '<div class="kpi"><div class="l">TDS (FY ' +
     fy +
@@ -4318,7 +4416,7 @@ function raCard() {
     fy +
     ')</div><div class="v num">' +
     money(yr.ded.gst || 0) +
-    '</div></div></div><div class="note">દરેક client નો હિસાબ: પાર્ટી tab → ક્લાયન્ટ. TDS નો મેળ Form 26AS સાથે CA પાસે કરાવો.</div></div>'
+    '</div></div></div><div class="note">બીજા વર્ષનો TDS: ઉપર એ વર્ષનો કોઈ મહિનો પસંદ કરો (FY = April–March). દરેક client નો હિસાબ: પાર્ટી tab → ક્લાયન્ટ. TDS નો મેળ Form 26AS સાથે CA પાસે કરાવો.</div></div>'
   );
 }
 
@@ -4867,7 +4965,7 @@ function sheetTx(init, editId) {
       g: '',
       rt: '',
       n: '',
-      s: UI.site || (fs[0] || {}).id || '',
+      s: UI.site || (fs.length === 1 ? fs[0].id : ''),
       p2: (ps[1] || ps[0] || {}).id || '',
       m2: 'cash',
       q: '',
@@ -4933,11 +5031,20 @@ function sheetTx(init, editId) {
     init || {},
   );
   if (D.a === 0) D.a = '';
+  const inBill = ex ? billOf(ex) : null; // a trip in a supplier's bill: its amount is in the bill, never here
+  if (inBill) D.inBill = inBill.id;
   if (isMember()) {
     const mt = memberTypes();
     if (!mt.includes(D.t)) D.t = mt[0] || 'exp';
-    D.s = (ex && ex.s) || UI.site;
+    D.s = (ex && ex.s) || UI.site || (fs.length === 1 ? fs[0].id : '');
     D.p = me().payer || '';
+  }
+  // "બધી sites" at the top and more than one site: a new entry of a kind that belongs to a site waits for one to be
+  // picked (it used to take the first site of the list without a word); a crew's own site is taken when one is picked
+  if (!ex && !D.s && fs.length > 1 && !(init && init.s)) D.s = '?';
+  if (D.s === '?' && (TYPES[D.t] || {}).lab) {
+    const c = D.g ? gangOf(D.g) : D.l ? S.rec.get(D.l) : null;
+    if (c && c.s) D.s = c.s; // labour money opened from a crew: the crew's site
   }
   const own = ex && isOwner() && TYPES[ex.t] && ex.by && ex.by !== myUid();
   const ov = openSheet(
@@ -4973,6 +5080,12 @@ function sheetTx(init, editId) {
           if (rc) rc.innerHTML = raCalcHtml(o.D);
         });
         o.addEventListener('change', (e) => {
+          if (e.target.id === 't-s') {
+            // another site: its crews and its supervisors' pools
+            readTxForm(o);
+            renderTxBody(o);
+            return;
+          }
           if (e.target.id !== 'm-itsel') return;
           readTxForm(o);
           if (e.target.value === '__own') {
@@ -5022,7 +5135,7 @@ function sheetTxView(r, why) {
 function renderTxBody(ov) {
   const D = ov.D;
   const T = TYPES[D.t];
-  const ps = payersForSite(D.s, D.p);
+  const ps = payersForSite(D.s === '?' ? '' : D.s, D.p);
   const pts = parties();
   const labs = labsAll().filter((l) => l.act !== false || l.id === D.l);
   const amtN = evalAmt(D.a);
@@ -5067,6 +5180,8 @@ function renderTxBody(ov) {
       mapaCalc(D) +
       '</div>';
   sec.mat = bill ? matSection(D) : '';
+  const ib = bill && D.inBill ? S.rec.get(D.inBill) : null;
+  if (ib && !ib.x && !(evalAmt(D.a) > 0)) sec.amt = '<div class="note">' + inBillNote(ib) + '</div>';
   sec.ra = D.t === 'inc' ? raSection(D) : '';
   sec.date =
     '<div class="fld"><label>તારીખ</label><div class="row"><button class="chip' +
@@ -5089,7 +5204,8 @@ function renderTxBody(ov) {
   sec.lab = '';
   if (T.lab) {
     // a gang paid through its contractor gets the money as one; a labourer of a gang paid one by one, or of no gang, his own
-    const crewSite = (x) => !D.s || !x.s || x.s === D.s;
+    const sid = D.s === '?' ? '' : D.s;
+    const crewSite = (x) => !sid || !x.s || x.s === sid;
     const gs = gangsAll().filter((g) => crewSite(g) && g.pm !== 'member' && (g.act !== false || D.g === g.id));
     const ls = D.t === 'mapa' ? [] : labs.filter((l) => crewSite(l) && (!l.g || !gangOf(l.g) || gangOf(l.g).pm === 'member' || D.l === l.id));
     const who = D.g ? 'g:' + D.g : D.l ? 'l:' + D.l : '';
@@ -5117,6 +5233,7 @@ function renderTxBody(ov) {
     sec.cat =
       '<div class="fld"><label>Category</label><div class="chipwrap">' +
       allCats()
+        .filter((c) => c.id !== 'int' || !isMember() || can('loan') || D.c === 'int') // interest names a lender: only with "ઉછીના"
         .map((c) => '<button class="chip sm' + (D.c === c.id ? ' on' : '') + '" data-c="' + esc(c.id) + '">' + esc(c.l) + '</button>')
         .join('') +
       (isMember() ? '' : '<button class="chip sm" data-act="cat-new">+ નવી</button>') +
@@ -5129,20 +5246,22 @@ function renderTxBody(ov) {
   sec.party = '';
   // a cash purchase from a supplier ("+ રોકડ ખરીદી" on his page) is an expense that names him: the box is shown for an
   // expense that has a party, so he can be seen, changed or taken off — and is kept on Save
-  const cashBuy = D.t === 'exp' && !!D.pt;
-  if (T.party || cashBuy) {
-    const kinds = D.t === 'inc' || T.dk ? (T.dk ? ['client'] : null) : ['lin', 'lrep', 'lout', 'lrec'].includes(D.t) ? ['lender'] : ['vendor', 'mukadam'];
-    const popt = T.party === 'opt' || cashBuy || (isMember() && D.t !== 'pay');
+  // interest ("વ્યાજ") is an expense that names the lender it was paid to: it shows on his account, not on his loan
+  const interest = D.t === 'exp' && D.c === 'int';
+  const cashBuy = D.t === 'exp' && !!D.pt && !interest;
+  if (T.party || cashBuy || interest) {
+    const kinds = partyKinds(D.t, D.c);
+    const popt = !interest && (T.party === 'opt' || cashBuy || (isMember() && D.t !== 'pay' && !LOAN_T.includes(D.t)));
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
-      (bill ? 'પાર્ટી (supplier)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
+      (bill ? 'પાર્ટી (supplier)' : interest ? 'ધીરનાર (વ્યાજ કોને ચૂકવ્યું)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
       (popt ? ' (optional)' : '') +
       '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
       '</option>' +
       list.map((p) => '<option value="' + p.id + '"' + (D.pt === p.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') +
-      (list.length < pts.length && !['lin', 'lrep', 'lout', 'lrec'].includes(D.t)
+      (list.length < pts.length && !LOAN_T.includes(D.t) && !interest
         ? '<optgroup label="બીજી">' +
           pts
             .filter((p) => !list.includes(p))
@@ -5151,21 +5270,35 @@ function renderTxBody(ov) {
           '</optgroup>'
         : '') +
       '</select>' +
-      (!isMember() || (kinds && kinds.includes('vendor')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
+      (!isMember() || (kinds && kinds.includes('vendor')) || (kinds && kinds.includes('lender') && can('loan')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
       '</div><div id="pt-warn">' +
       ptWarn(D) +
       '</div></div>';
   }
   sec.site = '';
   // a site picked at the top is not asked again; only an entry of another site (or with none) shows the list
-  if (UI.site && D.s === UI.site) sec.site = '';
+  // not picked yet: a new entry with "બધી sites" at the top, or labour money that has no site (it always needs one; the
+  // browser would otherwise show — and save — the first site of the list)
+  const pickS = D.s === '?' || (!D.s && T.lab) ? '<option value="?" selected>— site પસંદ કરો —</option>' : '';
+  if (LOAN_T.includes(D.t)) sec.site = '<div class="note">ઉછીના કોઈ site ના નથી — એનો હિસાબ ધીરનારના ખાતામાં (પાર્ટી → ઉછીના) રહે છે.</div>';
+  else if (UI.site && D.s === UI.site) sec.site = '';
   else if (!isMember())
     sec.site =
       '<div class="fld"><label>Site' +
-      (T.site || D.s ? '' : ' (optional)') +
-      '</label><select class="inp" id="t-s"><option value="">— general (site વગર) —</option>' +
+      (T.site || T.lab || (D.s && D.s !== '?') ? '' : ' (optional)') +
+      '</label><select class="inp" id="t-s">' +
+      pickS +
+      (T.lab ? '' : '<option value="">— general (site વગર) —</option>') + // labour money always has its site (a site's report counts it)
       sites(true)
         .map((s) => '<option value="' + s.id + '"' + (D.s === s.id ? ' selected' : '') + '>' + esc(s.n) + '</option>')
+        .join('') +
+      '</select></div>';
+  else if (D.s === '?' || !D.s)
+    sec.site =
+      '<div class="fld"><label>Site</label><select class="inp" id="t-s">' +
+      '<option value="?" selected>— site પસંદ કરો —</option>' +
+      sites()
+        .map((s) => '<option value="' + s.id + '">' + esc(s.n) + '</option>')
         .join('') +
       '</select></div>';
   sec.pay = '';
@@ -5232,6 +5365,10 @@ function readTxForm(ov) {
   if (pt) D.pt = pt.value;
   const s = $('#t-s', ov);
   if (s) D.s = s.value;
+  if ((TYPES[D.t] || {}).lab && (!D.s || D.s === '?')) {
+    const c = D.g ? gangOf(D.g) : D.l ? S.rec.get(D.l) : null;
+    if (c && c.s) D.s = c.s; // labour money is the crew's site's
+  }
   const q = $('#t-q', ov);
   if (q) D.q = q.value;
   const qu = $('#t-qu', ov);
@@ -5307,6 +5444,20 @@ function saveTx(editId, more) {
   if ((D.d < '2015-01-01' || D.d > addDays(todayISO(), 1)) && D.dAsk !== D.d) {
     D.dAsk = D.d;
     return void (err.textContent = 'તારીખ ' + fmtD(D.d, { year: true }) + (D.d < '2015-01-01' ? ' બહુ જૂની' : ' આવતી કાલ પછીની') + ' છે — બરાબર હોય તો ફરી Save દબાવો.');
+  }
+  if (LOAN_T.includes(D.t)) D.s = ''; // money borrowed or lent is nobody's site's: its own account
+  if (D.s === '?' || (!D.s && (T.lab || (mem && !LOAN_T.includes(D.t))))) {
+    if (T.site || T.lab || mem) return void (err.textContent = 'Site પસંદ કરો — ઉપર "બધી sites" પસંદ છે, એટલે આ entry કઈ site ની છે તે લખો');
+    D.s = ''; // a transfer or opening balance needs no site
+  }
+  if (D.t === 'exp' && D.c === 'int' && !D.pt) return void (err.textContent = 'વ્યાજ કોને ચૂકવ્યું — ધીરનાર પસંદ કરો (એના ખાતામાં "વ્યાજ ચૂકવ્યું" દેખાશે)');
+  const inBill = D.inBill ? S.rec.get(D.inBill) : null;
+  if (inBill && !inBill.x) {
+    const bt = 'બિલ' + (inBill.bn ? ' ' + inBill.bn : '') + ' (' + fmtD(inBill.d) + ')';
+    if (!bill) return void (err.textContent = 'આ ફેરો ' + bt + ' માં છે — પ્રકાર બદલવો હોય તો પહેલાં એ બિલ ખોલી એમાંથી આ ફેરો કાઢો.');
+    if (a > 0) return void (err.textContent = 'આ ફેરો ' + bt + ' માં છે — એની રકમ બિલમાં નોંધાયેલી છે. અહીં રકમ ખાલી રાખો, નહીં તો બે વાર ગણાશે.');
+    if ((D.pt || '') !== (inBill.pt || '') || (D.s || '') !== (inBill.s || ''))
+      return void (err.textContent = 'આ ફેરો ' + nameOf(inBill.pt) + ' ના ' + bt + ' માં છે — પાર્ટી કે site બદલવી હોય તો પહેલાં એ બિલ ખોલી એમાંથી આ ફેરો કાઢો.');
   }
   if (mem && isLockedDay(D.s, D.d)) return void (err.textContent = BLOCK_WHY.locked);
   if (T.lab && !D.l && !D.g) {
@@ -5396,11 +5547,12 @@ function delTx(id) {
   if (!r) return;
   if (isMember() && memberBlock(r)) return toast(BLOCK_WHY[memberBlock(r)]);
   const prev = Object.assign({}, r);
+  const inBill = billOf(r);
   const d = Object.assign({}, r, { x: true });
   putLocal(d, { silent: true });
   closeAllSheets();
   render();
-  toast('Delete થયું', () => {
+  toast(inBill ? 'Delete થયું — બિલ' + (inBill.bn ? ' ' + inBill.bn : '') + ' ના ફેરામાંથી પણ નીકળ્યો' : 'Delete થયું', () => {
     putLocal(prev);
     toast('પાછું આવ્યું');
   });
@@ -5763,6 +5915,7 @@ function matBits(r) {
 /* ---------- owner report: material register ---------- */
 function matRegister(sid, ym) {
   const chMap = challanCounts();
+  const cov = billCover();
   const rows = [];
   for (const r of S.rec.values()) {
     if (r.x || !isMatRec(r)) continue;
@@ -5792,10 +5945,10 @@ function matRegister(sid, ym) {
     }
     byItem.set(ik, it);
     const pk = r.pt || '';
-    const p = byParty.get(pk) || { n: 0, a: 0, noA: 0, items: new Set() };
+    const p = byParty.get(pk) || { n: 0, a: 0, noA: 0, inB: 0, items: new Set() };
     p.n++;
     p.a += r.a || 0;
-    if (!r.a) p.noA++;
+    if (!r.a) cov.has(r.id) ? p.inB++ : p.noA++; // a trip in a supplier's bill has its amount there
     p.items.add(ik);
     byParty.set(pk, p);
   }
@@ -5835,6 +5988,7 @@ function matRegisterCard(sid, ym) {
         v.n +
         '</td><td class="r num">' +
         money(v.a) +
+        (v.inB ? '<div class="small mut">' + v.inB + ' ફેરા બિલમાં</div>' : '') +
         (v.noA ? '<div class="small upad">' + v.noA + ' ની રકમ બાકી</div>' : '') +
         '</td></tr>',
     )
@@ -6233,10 +6387,11 @@ function raNet(D) {
   return { g, k, net: Math.round((g - k) * 100) / 100 };
 }
 /** The kinds of party an entry of this type may name (null = any): the entry form's own rule. */
-function partyKinds(t) {
+function partyKinds(t, c) {
   if (t === 'inc') return null;
   if ((TYPES[t] || {}).dk) return ['client'];
-  if (['lin', 'lrep', 'lout', 'lrec'].includes(t)) return ['lender'];
+  if (LOAN_T.includes(t)) return ['lender'];
+  if (t === 'exp' && c === 'int') return ['lender']; // interest is paid to a lender
   return ['vendor', 'mukadam'];
 }
 /**
@@ -6331,12 +6486,13 @@ function fyOf(d) {
   const s = m >= 4 ? y : y - 1;
   return s + '-' + String((s + 1) % 100).padStart(2, '0');
 }
-/** Billing with clients: gross billed, deductions by kind, net received, retention / SD still due back. */
-function clientSummary(pid, fy) {
+/** Billing with clients: gross billed, deductions by kind, net received, retention / SD still due back. `sid` = only
+ *  the RA bills of that site (a site's report: its retention and TDS are its own). */
+function clientSummary(pid, fy, sid) {
   const o = { gross: 0, net: 0, n: 0, ded: {}, retDue: 0 };
   for (const [x] of DED) o.ded[x] = 0;
   for (const r of S.rec.values()) {
-    if (r.x || r.t !== 'inc' || (pid && r.pt !== pid) || (fy && fyOf(r.d) !== fy)) continue;
+    if (r.x || r.t !== 'inc' || (pid && r.pt !== pid) || (fy && fyOf(r.d) !== fy) || (sid && r.s !== sid)) continue;
     o.n++;
     o.net += r.a || 0;
     o.gross += r.gs || (r.rel ? 0 : r.a || 0);
@@ -6367,6 +6523,595 @@ function clientCard(pid) {
     (ded ? '<div class="small mut" style="margin-top:6px">કપાત: ' + ded + '</div>' : '') +
     '</div>'
   );
+}
+
+/* ---------- supplier bills ("બિલ આવ્યું"): one bill entry for the trips it is for ---------- */
+// Sand, grit or cement often come before the price is settled: each trip is noted with its quantity only (a receipt with
+// no amount, "માલ આવ્યો — રકમ નાખવાની બાકી"). When the supplier's bill comes — at the month's end, or once the price is
+// fixed — it is noted ONCE: its total (GST included) is what is owed to him, and `cov` lists the trips it is for. A trip in
+// a live bill is "in the bill" from then on and never gets an amount of its own (that would count it twice). `bq` keeps
+// the quantities the bill states, item by item, so the site's quantities and the bill's can be compared.
+// One bill entry is for one site: a bill for two sites is noted once for each (that site's trips and amount, same number).
+
+const q3 = (x) => Math.round((Number(x) || 0) * 1000) / 1000;
+const qn = (x) => NF3.format(x || 0);
+const byDayU = (a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : (a.u || 0) - (b.u || 0));
+
+/** A supplier's bill noted with "બિલ આવ્યું" (it lists its trips, or carries a bill number). */
+function isBillIn(r) {
+  return !!r && r.t === 'bill' && !isMatRec(r) && (Array.isArray(r.cov) || !!r.bn);
+}
+let coverMemo = { rev: -1, m: null };
+/** trip id → the live bill it is in (worked out again only after a record changed). */
+function billCover() {
+  const rev = S.rec.rev;
+  if (coverMemo.m && rev !== undefined && coverMemo.rev === rev) return coverMemo.m;
+  const m = new Map();
+  for (const r of S.rec.values()) if (!r.x && r.t === 'bill' && Array.isArray(r.cov)) for (const id of r.cov) if (!m.has(id)) m.set(id, r);
+  coverMemo = { rev, m };
+  return m;
+}
+/** The live bill a trip is in, or null. */
+function billOf(r) {
+  return r && r.t === 'bill' && isMatRec(r) ? billCover().get(r.id) || null : null;
+}
+/** The live trips of a bill (a trip deleted since is no longer in it). */
+function billTrips(b) {
+  return (Array.isArray(b.cov) ? b.cov : []).map((id) => S.rec.get(id)).filter((t) => t && !t.x && isMatRec(t));
+}
+/** Trips that are in no bill and have no amount of their own, oldest first: of one party ('' = noted without one, null =
+ *  any) at one site (undefined = any, '' = noted without a site). */
+function unbilledTrips(pid, sid) {
+  const cov = billCover();
+  const out = [];
+  for (const r of S.rec.values())
+    if (!r.x && isMatRec(r) && !(r.a > 0) && !cov.has(r.id) && (pid == null || (r.pt || '') === pid) && (sid === undefined || (r.s || '') === sid)) out.push(r);
+  return out.sort(byDayU);
+}
+function unitKey(u) {
+  return String(u || '')
+    .trim()
+    .toLowerCase();
+}
+function qtyKey(it, qu) {
+  return (it || '') + '|' + unitKey(qu);
+}
+/** What some trips brought, by item and unit: key → {k, it, l, qu, q, n}. A trip counts in each unit it was noted in
+ *  (sand in brass and in kg from the weighbridge); with `one`, only in its first. */
+function tripQty(list, one) {
+  const m = new Map();
+  const add = (r, q, qu) => {
+    if (!(q > 0)) return false;
+    const k = qtyKey(r.it, qu);
+    let x = m.get(k);
+    if (!x) m.set(k, (x = { k, it: r.it || '', l: matLabel(r) || 'માલ', qu: String(qu || '').trim(), q: 0, n: 0 }));
+    x.q = q3(x.q + q);
+    x.n++;
+    return true;
+  };
+  for (const r of list) {
+    const a = add(r, Number(r.q) || 0, r.qu);
+    if (!(one && a)) add(r, Number(r.q2) || 0, r.qu2);
+  }
+  return m;
+}
+/** The bill's quantities against the site's, item by item: [{k, it, l, qu, site, n, bill, diff}]; bill and diff are null
+ *  where the bill's quantity was not written (and bill is NaN where it cannot be read). */
+function billRows(trips, bq) {
+  const rows = [...tripQty(trips).values()].map((x) => ({ k: x.k, it: x.it, l: x.l, qu: x.qu, site: x.q, n: x.n, bill: null, diff: null }));
+  for (const b of bq || []) {
+    const k = qtyKey(b.it, b.qu);
+    let y = rows.find((z) => z.k === k);
+    if (!y) rows.push((y = { k, it: b.it || '', l: (matItem(b.it) || {}).l || b.it || 'માલ', qu: b.qu || '', site: 0, n: 0, bill: null, diff: null }));
+    y.bill = b.q;
+    y.diff = b.q >= 0 ? q3(b.q - y.site) : null;
+  }
+  return rows;
+}
+/** Items whose quantity on a bill is not what the site noted: "રેતી +2 brass, કપચી −1.5 ton". */
+function billDiffText(r) {
+  if (!isBillIn(r) || !Array.isArray(r.bq) || !r.bq.length) return '';
+  return billRows(billTrips(r), r.bq)
+    .filter((y) => y.diff)
+    .map((y) => y.l + ' ' + (y.diff > 0 ? '+' : '−') + qn(Math.abs(y.diff)) + ' ' + y.qu)
+    .join(', ');
+}
+/** A supplier's bill in the lists: its number and its trips. */
+function billInBits(r) {
+  const b = [];
+  if (r.bn) b.push('બિલ નં. <b>' + esc(r.bn) + '</b>');
+  if (Array.isArray(r.cov)) b.push(billTrips(r).length + ' ફેરા');
+  return b;
+}
+/** "રેતી 84 brass · કપચી 21 ton": what some trips brought (each trip in its first unit). */
+function qtyLine(list) {
+  return [...tripQty(list, true).values()].map((x) => esc(x.l) + ' <b class="num">' + qn(x.q) + '</b> ' + esc(x.qu)).join(' · ');
+}
+function tripSpan(list) {
+  if (!list.length) return '';
+  const a = list[0].d,
+    b = list[list.length - 1].d;
+  return a === b ? fmtD(a) : fmtD(a) + ' – ' + fmtD(b);
+}
+
+/* ---------- owner: what is to be paid, and what came without its bill ---------- */
+/** Suppliers and contractors with a bill to pay, or with material whose bill has not come ('' = trips noted without a
+ *  party): [{pid, p, bill, pay, owe, last, trips}]. */
+function supplierStatus() {
+  const cov = billCover();
+  const P = new Map();
+  const get = (pid) => {
+    let x = P.get(pid);
+    if (!x) P.set(pid, (x = { pid, bill: 0, pay: 0, last: null, trips: [] }));
+    return x;
+  };
+  for (const r of S.rec.values()) {
+    if (r.x || (r.t !== 'bill' && r.t !== 'pay')) continue;
+    if (r.t === 'pay') {
+      if (r.pt) get(r.pt).pay += r.a || 0;
+      continue;
+    }
+    const x = get(r.pt || '');
+    x.bill += r.a || 0;
+    if (r.a > 0 && (!x.last || r.d > x.last.d || (r.d === x.last.d && r.u > x.last.u))) x.last = r;
+    if (isMatRec(r) && !(r.a > 0) && !cov.has(r.id)) x.trips.push(r);
+  }
+  const out = [];
+  for (const x of P.values()) {
+    const p = x.pid ? S.rec.get(x.pid) : null;
+    if (x.pid && (!p || p.x || p.t !== 'party' || p.k === 'client' || p.k === 'lender')) continue;
+    x.p = p;
+    x.owe = x.pid ? r2(x.bill - x.pay) : 0; // the same figure as his account ("આપવાના બાકી")
+    x.trips.sort(byDayU);
+    if (x.owe > 0 || x.trips.length) out.push(x);
+  }
+  return out;
+}
+function viewDue(st) {
+  st = st || supplierStatus();
+  const owe = st.filter((x) => x.owe > 0).sort((a, b) => b.owe - a.owe);
+  const wait = st.filter((x) => x.trips.length).sort((a, b) => byDayU(a.trips[0], b.trips[0])); // the longest waiting first
+  const tot = r2(owe.reduce((s, x) => s + x.owe, 0));
+  const nt = wait.reduce((s, x) => s + x.trips.length, 0);
+  const many = sites(true).length > 1;
+  const kp =
+    '<div class="kpis"><div class="kpi"><div class="l">બિલ / ઉધાર — ચૂકવવાના બાકી</div><div class="v num exp">' +
+    money(tot) +
+    '</div></div><div class="kpi"><div class="l">માલ આવ્યો — બિલ બાકી</div><div class="v num upad">' +
+    nt +
+    ' ફેરા</div></div></div>';
+  const oweRows = owe
+    .map(
+      (x) =>
+        '<button class="it" data-act="party-open" data-id="' +
+        x.pid +
+        '"><div class="main"><div class="t1">' +
+        esc(x.p.n) +
+        '</div><div class="t2">ઉધાર ' +
+        money(x.bill) +
+        ' − ચૂકવ્યા ' +
+        money(x.pay) +
+        '</div>' +
+        (x.last ? '<div class="t2">છેલ્લું ' + (isBillIn(x.last) ? 'બિલ' + (x.last.bn ? ' ' + esc(x.last.bn) : '') : 'ઉધાર') + ' · ' + fmtD(x.last.d) + '</div>' : '') +
+        '</div><div class="amt num exp">' +
+        money(x.owe) +
+        '</div></button>',
+    )
+    .join('');
+  const waitRows = wait
+    .map((x) => {
+      const ss = [...new Set(x.trips.map((r) => r.s || ''))];
+      const det =
+        '<div class="t1">' +
+        (x.p ? esc(x.p.n) : '(પાર્ટી વગર)') +
+        ' <span class="tag upad">' +
+        x.trips.length +
+        ' ફેરા</span></div><div class="t2">' +
+        (qtyLine(x.trips) || 'જથ્થો લખ્યો નથી') +
+        '</div><div class="t2">' +
+        tripSpan(x.trips) +
+        (many ? ' · ' + ss.map((s) => (s ? esc((siteOf(s) || {}).code || nameOf(s)) : 'site વગર')).join(', ') : '') +
+        '</div>' +
+        (x.p ? '' : '<div class="t2 upad">પાર્ટી લખ્યા વગરના ફેરા: ખર્ચ → માલ માં ખોલી પાર્ટી લખો, પછી બિલ સાથે મેળવાશે.</div>');
+      return x.p
+        ? '<div class="it"><button class="main" data-act="party-open" data-id="' +
+            x.pid +
+            '">' +
+            det +
+            '</button>' +
+            (isOwner() ? '<button class="btn sm" data-act="billin" data-pt="' + x.pid + '">+ બિલ આવ્યું</button>' : '') +
+            '</div>'
+        : '<div class="it"><div class="main">' + det + '</div></div>';
+    })
+    .join('');
+  return (
+    kp +
+    (owe.length ? '<div class="card"><h2>બિલ આવ્યું — ચૂકવણી બાકી (' + owe.length + ')</h2><div class="list">' + oweRows + '</div></div>' : '') +
+    (wait.length ? '<div class="card"><h2>માલ આવ્યો — બિલ બાકી (' + wait.length + ')</h2><div class="list">' + waitRows + '</div></div>' : '') +
+    (!owe.length && !wait.length ? '<div class="card"><div class="empty"><b>✔ કોઈ ચૂકવણી કે બિલ બાકી નથી</b></div></div>' : '') +
+    '<div class="note">ભાવ નક્કી ન હોય ત્યારે: દરેક ફેરો "માલ આવ્યો" માં ફક્ત જથ્થા સાથે નોંધો (રકમ ખાલી). બિલ આવે ત્યારે પાર્ટી ખોલી <b>+ બિલ આવ્યું</b> — બિલની કુલ રકમ, અને કયા ફેરા એ બિલમાં છે તે પસંદ કરો; site નો અને બિલનો જથ્થો સામસામે દેખાશે.</div>'
+  );
+}
+/** On a supplier's page: the trips that wait for his bill. */
+function waitCard(pid) {
+  const ts = unbilledTrips(pid);
+  if (!ts.length) return '';
+  return (
+    '<div class="card"><h3 style="font-size:15px;margin:0 0 4px">માલ આવ્યો — બિલ બાકી: ' +
+    ts.length +
+    ' ફેરા</h3><div class="small">' +
+    (qtyLine(ts) || 'જથ્થો લખ્યો નથી') +
+    '</div><div class="small mut">' +
+    tripSpan(ts) +
+    '</div>' +
+    (isOwner() ? '<div class="small mut" style="margin-top:4px">બિલ આવે ત્યારે નીચે <b>+ બિલ આવ્યું</b> દબાવો.</div>' : '') +
+    '</div>'
+  );
+}
+/** The line a trip's form shows when the trip is in a bill. */
+function inBillNote(b) {
+  return (
+    'આ ફેરો ' +
+    esc(nameOf(b.pt)) +
+    ' ના બિલ' +
+    (b.bn ? ' ' + esc(b.bn) : '') +
+    ' (' +
+    fmtD(b.d, { year: true }) +
+    ', ' +
+    money(b.a) +
+    ') માં ગણાયો છે — એની રકમ એ બિલમાં છે, અહીં નહીં.'
+  );
+}
+
+/* ---------- the "બિલ આવ્યું" form ---------- */
+function sheetBillIn(pid, editId) {
+  if (!isOwner()) return toast('સપ્લાયરનું બિલ owner નોંધે છે');
+  const ex = editId ? S.rec.get(editId) : null;
+  const p = S.rec.get(pid || (ex && ex.pt) || '');
+  if (!p || p.t !== 'party') return toast('પાર્ટી મળી નહીં');
+  // the site: the bill's own; for a new one, the site at the top if it has his trips, else the site with most of them
+  let s = ex ? ex.s || '-' : '';
+  if (!ex) {
+    const n = new Map();
+    for (const r of unbilledTrips(p.id)) n.set(r.s || '-', (n.get(r.s || '-') || 0) + 1);
+    if (UI.site && (n.has(UI.site) || !n.size)) s = UI.site;
+    else if (n.size) s = [...n.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    else if (sites().length === 1) s = sites()[0].id;
+  }
+  const B = {
+    pid: p.id,
+    id: editId || '',
+    s,
+    d: ex ? ex.d : todayISO(),
+    bn: ex ? ex.bn || '' : '',
+    a: ex && ex.a ? String(ex.a) : '',
+    n: ex ? ex.n || '' : '',
+    from: '',
+    to: '',
+    auto: !ex, // a new bill takes every waiting trip (of the dates given); an old one keeps its own until something changes
+    cov: new Set(ex && Array.isArray(ex.cov) ? ex.cov : []),
+    man: new Map(), // trips ticked or unticked by hand
+    bq: {},
+  };
+  if (ex && Array.isArray(ex.bq)) for (const b of ex.bq) B.bq[qtyKey(b.it, b.qu)] = { it: b.it || '', qu: b.qu || '', v: String(b.q) };
+  openSheet(
+    (ex ? 'બિલ — ' : 'બિલ આવ્યું — ') + p.n,
+    '<div id="bib"></div>',
+    '<button class="btn pri grow" data-act="billin-save">Save</button>' + (ex ? '<button class="btn danger" data-act="tx-del" data-id="' + ex.id + '">Delete</button>' : ''),
+    {
+      onMount(o) {
+        o.B = B;
+        renderBillIn(o);
+        o.addEventListener('change', (e) => {
+          const t = e.target;
+          if (t.matches('[data-trip]')) {
+            readBillIn(o);
+            o.B.man.set(t.dataset.trip, t.checked);
+            renderBillCmp(o);
+          } else if (t.id === 'bi-from' || t.id === 'bi-to' || t.id === 'bi-s') {
+            readBillIn(o);
+            if (t.id === 'bi-s') o.B.s = t.value;
+            o.B.auto = true; // the ticks follow the site and the dates again
+            o.B.man.clear();
+            renderBillIn(o);
+          }
+        });
+        o.addEventListener('input', (e) => {
+          if (e.target.matches('[data-bq]') || e.target.id === 'bi-a') updBillCalc(o);
+        });
+      },
+    },
+  );
+}
+/** The trips the form offers: his trips at the bill's site that wait for a bill, and (editing) the bill's own. */
+function billCands(B) {
+  if (!B.s) return [];
+  const sid = B.s === '-' ? '' : B.s;
+  const list = unbilledTrips(B.pid, sid);
+  const ex = B.id ? S.rec.get(B.id) : null;
+  if (ex) {
+    const have = new Set(list.map((r) => r.id));
+    for (const t of billTrips(ex)) if (!have.has(t.id) && (t.s || '') === sid && (t.pt || '') === B.pid) list.push(t);
+    list.sort(byDayU);
+  }
+  return list;
+}
+function biOn(B, r) {
+  if (B.man.has(r.id)) return B.man.get(r.id);
+  if (B.auto) return (!B.from || r.d >= B.from) && (!B.to || r.d <= B.to);
+  return B.cov.has(r.id);
+}
+function renderBillIn(o) {
+  const B = o.B;
+  const p = S.rec.get(B.pid);
+  const cands = billCands(B);
+  const wait = new Map();
+  for (const r of unbilledTrips(B.pid)) wait.set(r.s || '-', (wait.get(r.s || '-') || 0) + 1);
+  const ss = sites(true);
+  const bal = partyBalText(p);
+  let h = '<div class="note">' + esc(p.n) + ' · <b class="' + bal.c + '">' + esc(bal.t) + '</b></div>';
+  h +=
+    '<div class="fld"><label>Site (આ બિલ કઈ site નું)</label><select class="inp" id="bi-s">' +
+    (B.s ? '' : '<option value="" selected>— site પસંદ કરો —</option>') +
+    ss.map((s) => '<option value="' + s.id + '"' + (B.s === s.id ? ' selected' : '') + '>' + esc(s.n) + (wait.get(s.id) ? ' — ' + wait.get(s.id) + ' ફેરા બાકી' : '') + '</option>').join('') +
+    (wait.has('-') || B.s === '-' ? '<option value="-"' + (B.s === '-' ? ' selected' : '') + '>— site વગર —' + (wait.get('-') ? ' ' + wait.get('-') + ' ફેરા બાકી' : '') + '</option>' : '') +
+    '</select>' +
+    ([...wait.keys()].filter((k) => k !== B.s).length
+      ? '<div class="small mut">બીજી site ના ફેરા પણ બાકી છે. બિલ બે sites નું હોય તો દરેક site માટે અલગ નોંધો — એ site ના ફેરા અને એ site ની રકમ, બિલ નંબર એ જ.</div>'
+      : '') +
+    '</div>';
+  h +=
+    '<div class="fld"><label>બિલ નંબર · બિલની તારીખ</label><div class="row"><input class="inp grow" id="bi-bn" value="' +
+    esc(B.bn) +
+    '" placeholder="બિલ નં." autocapitalize="characters"><input class="inp grow" id="bi-d" type="date" value="' +
+    esc(B.d) +
+    '" max="' +
+    addDays(todayISO(), 1) +
+    '"></div></div>';
+  h +=
+    '<div class="fld"><label>બિલની કુલ રકમ ₹ (GST સાથે)</label><input class="inp amt num" id="bi-a" inputmode="decimal" value="' +
+    esc(B.a) +
+    '" placeholder="0"><div class="small mut num" id="bi-aeq"></div></div>';
+  if (!B.s) h += '<div class="note">ઉપર site પસંદ કરો — એ site ના બિલ બાકી ફેરા અહીં દેખાશે.</div>';
+  else if (!cands.length)
+    h += '<div class="note">આ site પર ' + esc(p.n) + ' ના બિલ વગરના ફેરા નથી. ફેરા નોંધ્યા ન હોય તો પણ બિલ નોંધી શકાય — ફક્ત રકમ ગણાશે, જથ્થો મેળવાશે નહીં.</div>';
+  else
+    h +=
+      '<div class="fld"><label id="bi-cnt"></label><div class="row"><div class="grow"><div class="small mut">ફેરા — આ તારીખથી</div><input class="inp" id="bi-from" type="date" value="' +
+      esc(B.from) +
+      '"></div><div class="grow"><div class="small mut">આ તારીખ સુધી</div><input class="inp" id="bi-to" type="date" value="' +
+      esc(B.to) +
+      '"></div></div><div class="chipwrap"><button class="chip sm" data-act="bi-all">બધા ✔</button><button class="chip sm" data-act="bi-none">એકેય નહીં</button></div><div class="list" id="bi-trips">' +
+      cands
+        .map(
+          (r) =>
+            '<label class="it" style="cursor:pointer;min-height:52px"><input type="checkbox" data-trip="' +
+            r.id +
+            '"' +
+            (biOn(B, r) ? ' checked' : '') +
+            ' style="width:24px;height:24px;flex:none"><div class="main"><div class="t1">' +
+            esc(matLabel(r) || 'માલ') +
+            ' <span class="small mut num">' +
+            fmtD(r.d) +
+            '</span></div><div class="t2">' +
+            (matBits(r).join(' · ') || '—') +
+            (r.n ? ' · ' + esc(r.n) : '') +
+            '</div></div></label>',
+        )
+        .join('') +
+      '</div></div>';
+  h += '<div id="bi-cmp"></div>';
+  // trips noted the old way, with their own amount: if the bill counts them too, its total holds them twice
+  if (B.s) {
+    const sid = B.s === '-' ? '' : B.s;
+    let n = 0,
+      sum = 0;
+    for (const r of S.rec.values())
+      if (!r.x && isMatRec(r) && r.a > 0 && (r.pt || '') === B.pid && (r.s || '') === sid && (!B.from || r.d >= B.from) && (!B.to || r.d <= B.to)) {
+        n++;
+        sum += r.a;
+      }
+    if (n)
+      h +=
+        '<div class="warn">આ site પર આ પાર્ટીના ' +
+        n +
+        ' ફેરા પર રકમ પહેલેથી લખેલી છે (' +
+        money(sum) +
+        ') — એ ખાતામાં ગણાઈ ગઈ છે. આ બિલમાં એ ફેરા પણ હોય તો ઉપરની રકમમાંથી એટલું બાદ કરીને લખો, નહીં તો બે વાર ગણાશે.</div>';
+  }
+  h +=
+    '<div class="fld"><label>Note (optional)</label><input class="inp" id="bi-n" value="' +
+    esc(B.n) +
+    '" placeholder="દા.ત. ભાવ ₹1,450 / brass, GST 5%"></div><div class="err" id="bi-err"></div>';
+  $('#bib', o).innerHTML = h;
+  renderBillCmp(o);
+  updBillCalc(o);
+}
+/** The count of ticked trips and the table: what the site noted, what the bill says, the difference. */
+function renderBillCmp(o) {
+  const B = o.B;
+  const cands = billCands(B);
+  const trips = cands.filter((r) => biOn(B, r));
+  const cnt = $('#bi-cnt', o);
+  if (cnt) cnt.textContent = 'આ બિલના ફેરા — ' + trips.length + ' પસંદ (' + cands.length + ' માંથી)';
+  const stated = Object.values(B.bq)
+    .filter((b) => String(b.v).trim() !== '')
+    .map((b) => ({ it: b.it, qu: b.qu, q: evalAmt(b.v) }));
+  const rows = billRows(trips, stated);
+  o.biRows = new Map(rows.map((y) => [y.k, y]));
+  const box = $('#bi-cmp', o);
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = trips.length ? '<div class="note">પસંદ કરેલા ફેરામાં જથ્થો લખ્યો નથી — સરખામણી થશે નહીં.</div>' : '';
+    return;
+  }
+  box.innerHTML =
+    '<div class="fld"><label>જથ્થો — site પર નોંધાયેલો અને બિલમાં લખેલો</label><div class="scrollx" style="border:0"><table class="rep"><thead><tr><th>માલ</th><th class="r">Site પર</th><th class="r">બિલમાં</th><th class="r">ફરક</th></tr></thead><tbody>' +
+    rows
+      .map(
+        (y) =>
+          '<tr><td>' +
+          esc(y.l) +
+          ' <span class="small mut">' +
+          esc(y.qu) +
+          '</span>' +
+          (y.n ? '<div class="small mut">' + y.n + ' ફેરા</div>' : '') +
+          '</td><td class="r num">' +
+          qn(y.site) +
+          '</td><td class="r"><input class="inp num" data-bq="' +
+          esc(y.k) +
+          '" inputmode="decimal" value="' +
+          esc((B.bq[y.k] || {}).v || '') +
+          '" placeholder="—" aria-label="બિલમાં ' +
+          esc(y.l + ' ' + y.qu) +
+          '" style="width:96px;min-height:40px;text-align:right;padding:6px 8px"></td><td class="r num" data-diff="' +
+          esc(y.k) +
+          '">' +
+          biDiff(y) +
+          '</td></tr>',
+      )
+      .join('') +
+    '</tbody></table></div><div class="small mut">બિલમાં લખેલો જથ્થો "બિલમાં" ખાનામાં લખો — ફરક તરત દેખાશે (+ = બિલમાં વધારે). ખાલી રાખો તો એની સરખામણી નહીં થાય.</div></div>';
+}
+function biDiff(y) {
+  if (y.bill == null) return '<span class="mut">—</span>';
+  if (!(y.bill >= 0)) return '<span class="exp">?</span>';
+  if (!y.diff) return '<span class="inc">✔ સરખું</span>';
+  return '<span class="exp" style="font-weight:700">' + (y.diff > 0 ? '+' : '−') + qn(Math.abs(y.diff)) + '</span>';
+}
+function updBillCalc(o) {
+  readBillIn(o);
+  const B = o.B;
+  const eq = $('#bi-aeq', o);
+  if (eq) {
+    const t = String(B.a).trim(),
+      v = evalAmt(t);
+    eq.textContent = !t ? '' : isNaN(v) ? 'રકમ ખોટી છે' + commaHint(t) : String(v) !== t ? '= ' + money(v) : '';
+  }
+  const rows = o.biRows || new Map();
+  for (const el of $$('[data-diff]', o)) {
+    const y = rows.get(el.dataset.diff);
+    if (!y) continue;
+    const b = B.bq[y.k];
+    const v = b && String(b.v).trim() !== '' ? evalAmt(b.v) : null;
+    el.innerHTML = biDiff({ bill: v, diff: v != null && v >= 0 ? q3(v - y.site) : null });
+  }
+}
+function readBillIn(o) {
+  const B = o.B;
+  for (const [id, k] of [
+    ['bi-bn', 'bn'],
+    ['bi-d', 'd'],
+    ['bi-a', 'a'],
+    ['bi-n', 'n'],
+    ['bi-from', 'from'],
+    ['bi-to', 'to'],
+  ]) {
+    const el = $('#' + id, o);
+    if (el) B[k] = el.value;
+  }
+  const rows = o.biRows || new Map();
+  for (const el of $$('[data-bq]', o)) {
+    const y = rows.get(el.dataset.bq);
+    if (y) B.bq[y.k] = { it: y.it, qu: y.qu, v: el.value };
+  }
+}
+function saveBillIn() {
+  const o = topSheet();
+  if (!o || !o.B) return;
+  readBillIn(o);
+  const B = o.B;
+  const say = (m) => void ($('#bi-err', o).textContent = m);
+  const prev = B.id ? S.rec.get(B.id) : null;
+  if (!B.s) return say('Site પસંદ કરો — આ બિલ કઈ site નું છે');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(B.d || '') || B.d < '1900' || parseISO(B.d).getFullYear() !== Number(B.d.slice(0, 4)))
+    return say('બિલની તારીખ લખો (વર્ષ 4 આંકડામાં, દા.ત. ' + todayISO().slice(0, 4) + ')');
+  if ((B.d < '2015-01-01' || B.d > addDays(todayISO(), 1)) && B.dAsk !== B.d) {
+    B.dAsk = B.d;
+    return say('તારીખ ' + fmtD(B.d, { year: true }) + (B.d < '2015-01-01' ? ' બહુ જૂની' : ' આવતી કાલ પછીની') + ' છે — બરાબર હોય તો ફરી Save દબાવો.');
+  }
+  const a = String(B.a).trim() === '' ? NaN : evalAmt(B.a);
+  if (!(a > 0)) return say('બિલની કુલ રકમ લખો (GST સાથે)' + commaHint(B.a));
+  const trips = billCands(B).filter((r) => biOn(B, r));
+  const bq = [];
+  for (const b of Object.values(B.bq)) {
+    if (String(b.v).trim() === '') continue;
+    const q = evalAmt(b.v);
+    if (!(q >= 0)) return say('બિલનો જથ્થો ખોટો છે (' + ((matItem(b.it) || {}).l || b.it || 'માલ') + ' ' + b.qu + ') — ફક્ત આંકડા લખો' + commaHint(b.v));
+    if (q > 0) bq.push({ it: b.it, qu: b.qu, q: q3(q) });
+  }
+  if (!trips.length && !B.noneOk) {
+    B.noneOk = true;
+    return say('એક પણ ફેરો પસંદ નથી — તો site પર આવેલો માલ આ બિલ સાથે મેળવાશે નહીં (ફક્ત રકમ નોંધાશે). બરાબર હોય તો ફરી Save દબાવો.');
+  }
+  const bn = String(B.bn || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .slice(0, 30);
+  const sid = B.s === '-' ? '' : B.s;
+  if (bn && B.bnAsk !== bn) {
+    // the same bill noted twice is the commonest way to pay twice; one bill for two sites is noted once for each
+    for (const r of S.rec.values())
+      if (!r.x && r.id !== B.id && isBillIn(r) && r.pt === B.pid && r.bn && normTxt(r.bn) === normTxt(bn)) {
+        B.bnAsk = bn;
+        return say(
+          'બિલ ' +
+            bn +
+            ' ' +
+            fmtD(r.d, { year: true }) +
+            ' એ ' +
+            ((r.s || '') === sid ? 'આ જ site માટે' : (nameOf(r.s) || 'site વગર') + ' માટે') +
+            ' નોંધાયેલું છે (' +
+            money(r.a) +
+            ')' +
+            ((r.s || '') === sid ? ' — બે વાર તો નથી ને?' : ' — આ એ બિલનો આ site નો ભાગ હોય તો બરાબર.') +
+            ' છતાં નોંધવું હોય તો ફરી Save દબાવો.',
+        );
+      }
+  }
+  // the bill's quantity and the site's do not agree: seen before it is saved (then kept on the bill, and shown on it)
+  const df = billRows(trips, bq).filter((y) => y.diff);
+  const dkey = df.map((y) => y.k + ':' + y.diff).join(';');
+  if (df.length && B.dfAsk !== dkey) {
+    B.dfAsk = dkey;
+    return say(
+      'બિલ અને site ના જથ્થામાં ફરક: ' +
+        df.map((y) => y.l + ' ' + (y.diff > 0 ? '+' : '−') + qn(Math.abs(y.diff)) + ' ' + y.qu).join(', ') +
+        ' (+ = બિલમાં વધારે). Supplier સાથે મેળવી લો — બરાબર હોય તો ફરી Save દબાવો.',
+    );
+  }
+  const cats = new Set(trips.map((r) => r.c || ITEM_CAT[r.it] || 'mat'));
+  const r = Object.assign({}, prev || { id: newId('t') }, {
+    t: 'bill',
+    d: B.d,
+    s: sid,
+    pt: B.pid,
+    a: r2(a),
+    c: cats.size === 1 ? [...cats][0] : 'mat',
+    cov: trips.map((x) => x.id),
+    n: String(B.n || '')
+      .trim()
+      .slice(0, 500),
+  });
+  if (bn) r.bn = bn;
+  else delete r.bn;
+  if (bq.length) r.bq = bq;
+  else delete r.bq;
+  for (const k of MAT_KEYS.concat(['q', 'qu', 'p', 'm', 'p2', 'm2', 'l', 'g', 'rt'])) delete r[k];
+  putLocal(r, { silent: true });
+  const saved = Object.assign({}, r);
+  closeSheet();
+  render();
+  const below = topSheet();
+  if (below && below.refresh) below.refresh();
+  toast((prev ? 'Update: ' : 'નોંધાયું: ') + 'બિલ ' + (bn ? bn + ' · ' : '') + trips.length + ' ફેરા · ' + money(r.a), () => {
+    if (prev) putLocal(prev);
+    else {
+      saved.x = true;
+      putLocal(saved);
+    }
+    toast('Undo થયું');
+  });
 }
 
 /* quick upad from hajri */
@@ -6482,7 +7227,7 @@ function sheetParty(id, kind, after) {
     esc(p.n) +
     '" placeholder="દા.ત. Meman NS Enterprise" autofocus></div>' +
     (isMember()
-      ? ''
+      ? '<input type="hidden" id="p-mk" value="' + (p.k === 'lender' && can('loan') ? 'lender' : 'vendor') + '">' // a user adds suppliers, and lenders if he has "ઉછીના"
       : '<div class="fld"><label>પ્રકાર</label><div class="chipwrap" id="p-k">' +
         PKINDS.map((k) => '<button class="chip' + (p.k === k[0] ? ' on' : '') + '" data-k="' + k[0] + '">' + k[1] + '</button>').join('') +
         '</div></div>') +
@@ -6521,7 +7266,8 @@ function saveParty(id) {
     return;
   }
   const k = ($('#p-k .on', ov) || { dataset: { k: 'vendor' } }).dataset.k;
-  const r = Object.assign({}, id ? S.rec.get(id) : { id: newId('p'), t: 'party' }, { n, k: isMember() ? 'vendor' : k, ph: $('#p-ph', ov).value.trim() });
+  const mk = $('#p-mk', ov) ? $('#p-mk', ov).value : 'vendor';
+  const r = Object.assign({}, id ? S.rec.get(id) : { id: newId('p'), t: 'party' }, { n, k: isMember() ? (id ? S.rec.get(id).k : mk) : k, ph: $('#p-ph', ov).value.trim() });
   putLocal(r, { silent: true });
   const after = ov.after;
   closeSheet();
@@ -6716,7 +7462,7 @@ function saveCats() {
 const PERM_L = PERMS;
 /** Changes made on this device that the Sheet did not take, because somebody else had changed, checked or closed the
  *  entry meanwhile. The entry now shows the stored version; this list stays until the user has looked at it. */
-const LOST_WHY = { changed: 'બીજાએ આ entry બદલી હતી', verified: 'owner એ ચકાસી લીધી હતી', locked: 'એ દિવસનો હિસાબ owner એ બંધ કર્યો હતો' };
+const LOST_WHY = { changed: 'બીજાએ આ entry બદલી હતી', verified: 'owner એ ચકાસી લીધી હતી', locked: 'એ દિવસનો હિસાબ owner એ બંધ કર્યો હતો', billed: 'owner એ આ ફેરો બિલમાં લઈ લીધો હતો' };
 function lostCard() {
   const list = S.meta.lost || [];
   if (!list.length) return '';
@@ -7270,7 +8016,7 @@ async function exportXlsx() {
     X.utils.json_to_sheet(
       tx.map((r) => ({
         Date: r.d,
-        Site: sn(r.s),
+        Site: LOAN_T.includes(r.t) ? '' : sn(r.s), // a loan is no site's
         Type: TYPES[r.t].l,
         Amount: r.a,
         Sign: TYPES[r.t].sign,
@@ -7295,6 +8041,8 @@ async function exportXlsx() {
         Retention: (r.dd || {}).ret || '',
         Royalty: (r.dd || {}).roy || '',
         OtherDed: (r.dd || {}).oth || '',
+        BillNo: r.bn || '', // a supplier's bill ("બિલ આવ્યું"): its number and how many trips it covers
+        BillTrips: Array.isArray(r.cov) ? billTrips(r).length : '',
         Id: r.id,
       })),
     ),
@@ -7335,6 +8083,7 @@ async function exportXlsx() {
               .map((f) => f[1])
               .join('; '),
             EntryBy: userName(r.by) || r.by || '',
+            InBill: billOf(r) ? billOf(r).bn || 'હા' : '', // the supplier's bill this trip is in
             Id: r.id,
           };
         }),
@@ -7916,6 +8665,7 @@ function txCells(r, chMap) {
   const who = r.g && nameOf(r.g) ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
   const bits = [];
   if (mat) bits.push(...matBits(r));
+  if (isBillIn(r)) bits.push(...billInBits(r));
   if (r.t === 'inc' && (r.gs || r.ra)) bits.push((r.ra ? esc(r.ra) + ' · ' : '') + (r.gs ? 'Gross ' + pRs(r.gs) + ' − કપાત ' + pRs(dedSum(r)) : ''));
   if (r.rel) bits.push('Retention / SD પાછું');
   if (T.dk) bits.push(esc((DEP_KINDS.find((x) => x[0] === (r.c || 'oth')) || ['', ''])[1]));
@@ -7932,6 +8682,7 @@ function txCells(r, chMap) {
   if (r.t === 'mapa' && !earnCounts(r)) marks.push('ફક્ત સરખામણી');
   if (r.rj) marks.push('cloud માં ગઈ નથી');
   const flags = mat ? matFlags(r, chMap).map((f) => f[1]) : [];
+  if (isBillIn(r) && billDiffText(r)) flags.push('જથ્થામાં ફરક (બિલ − site): ' + billDiffText(r));
   const acc =
     r.t === 'xfer'
       ? (nameOf(r.p) || 'Owner') + ' · ' + (MODE_L[r.m] || 'Cash') + ' → ' + (nameOf(r.p2) || 'Owner') + ' · ' + (MODE_L[r.m2] || 'Cash')
@@ -7939,9 +8690,13 @@ function txCells(r, chMap) {
         ? (nameOf(r.p) ? nameOf(r.p) + ' · ' : '') + (MODES.find((m) => m[0] === r.m) || ['', 'Cash'])[1]
         : r.t === 'mapa'
           ? 'ઠેકાની કમાણી (ઉધાર)'
-          : r.q && !r.a
-            ? 'રકમ નાખવાની બાકી'
-            : 'ઉધાર';
+          : mat && !r.a
+            ? billOf(r)
+              ? 'બિલ ' + (billOf(r).bn || '') + ' માં'
+              : 'રકમ નાખવાની બાકી'
+            : isBillIn(r)
+              ? 'સપ્લાયર બિલ (ઉધાર)'
+              : 'ઉધાર';
   return [
     { t: head, s: [head !== tl ? tl : ''].concat(marks).filter(Boolean).join(' · '), cls: 'b' },
     { h: pText(bits.filter(Boolean).join(' · ')), s: flags.join(' · ') },
@@ -7952,7 +8707,7 @@ function txCells(r, chMap) {
 function txAmtText(r, dec) {
   const T = TYPES[r.t];
   if (r.t === 'xfer') return pAmt(r.a, dec);
-  if (r.t === 'bill' || r.t === 'mapa') return r.a ? pAmt(r.a, dec) : 'રકમ બાકી';
+  if (r.t === 'bill' || r.t === 'mapa') return r.a ? pAmt(r.a, dec) : billOf(r) ? 'બિલમાં' : 'રકમ બાકી';
   if (r.t === 'cnt') return 'ગણી ' + pAmt(r.a, dec);
   return (T.sign > 0 ? '+' : T.sign < 0 ? '−' : '') + pAmt(Math.abs(r.a || 0), dec);
 }
@@ -8059,14 +8814,15 @@ function docLedger(pid) {
       r.ra ? esc(r.ra) : '',
       r.gs ? 'Gross ' + pRs(r.gs) + ' − કપાત ' + pRs(dedSum(r)) : '',
       r.rel ? 'Retention / SD પાછું' : '',
-      isMatRec(r) ? matBits(r).join(' · ') : '',
+      isMatRec(r) ? matBits(r).join(' · ') + (billOf(r) ? ' · <b>બિલ ' + esc(billOf(r).bn || '') + ' માં</b>' : '') : '',
+      isBillIn(r) ? billInBits(r).join(' · ') : '',
       esc(r.n || ''),
       r.s && !UI.site ? esc(nameOf(r.s)) : '',
       TYPES[r.t].cash ? esc(nameOf(r.p)) + ' ' + (MODE_L[r.m] || r.m || '') : '',
     ]
       .filter((x) => x && x.trim())
       .join(' · ');
-    const c = [fmtDY(r.d), { t: TYPES[r.t].l, cls: 'b' }, { h: pText(det) }, { t: pAmt(r.a, dec), a: 'r' }];
+    const c = [fmtDY(r.d), { t: r.t === 'exp' && r.c === 'int' ? 'વ્યાજ ચૂકવ્યું' : TYPES[r.t].l, cls: 'b' }, { h: pText(det) }, { t: isMatRec(r) && !r.a ? (billOf(r) ? 'બિલમાં' : 'રકમ બાકી') : pAmt(r.a, dec), a: 'r' }];
     if (!client) c.push({ t: (bal > 0 ? 'આપવાના ' : bal < 0 ? 'લેવાના ' : '') + pAmt(Math.abs(bal), dec), a: 'r' });
     return { c };
   });
@@ -8134,7 +8890,8 @@ function docLedger(pid) {
 }
 function docParties() {
   const q = (UI.f.pq || '').toLowerCase();
-  const ps = parties().filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
+  const mem = isMember(); // a user with "ઉછીના": his own lenders only, as on his screen
+  const ps = parties().filter((p) => (!mem || p.k === 'lender') && (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));
   let owe = 0;
   for (const p of ps) {
     const b = partyBal(p.id);
@@ -8148,7 +8905,7 @@ function docParties() {
     sub: UI.pk ? kind(UI.pk) : 'બધી પાર્ટી',
     file: 'Parties',
     blocks: [
-      { k: 'kv', items: [['પાર્ટીને આપવાના બાકી', pRs(owe)], ['ઉછીના આપવાના', pRs(ls.weOwe)], ['ઉછીના લેવાના', pRs(ls.theyOwe)], ['પાર્ટી', String(ps.length)]] },
+      { k: 'kv', items: (mem ? [] : [['પાર્ટીને આપવાના બાકી', pRs(owe)]]).concat(can('loan') ? [['ઉછીના આપવાના', pRs(ls.weOwe)], ['ઉછીના લેવાના', pRs(ls.theyOwe)]] : [], [['પાર્ટી', String(ps.length)]]) },
       ps.length
         ? {
             k: 'table',
@@ -8158,6 +8915,50 @@ function docParties() {
         : { k: 'note', text: 'કોઈ પાર્ટી નથી.' },
     ],
   };
+}
+/** "બિલ / ચૂકવણી": what is to be paid to each supplier, and the material that came without its bill — as on the screen. */
+function docDue() {
+  const st = supplierStatus();
+  const owe = st.filter((x) => x.owe > 0).sort((a, b) => b.owe - a.owe);
+  const wait = st.filter((x) => x.trips.length).sort((a, b) => byDayU(a.trips[0], b.trips[0]));
+  const tot = r2(owe.reduce((s, x) => s + x.owe, 0));
+  const nt = wait.reduce((s, x) => s + x.trips.length, 0);
+  const plain = (h) => String(h).replace(/<[^>]+>/g, '');
+  const blocks = [{ k: 'kv', items: [['બિલ / ઉધાર — ચૂકવવાના બાકી', pRs(tot)], ['માલ આવ્યો — બિલ બાકી', nt + ' ફેરા']] }];
+  blocks.push({ k: 'h', text: 'બિલ આવ્યું — ચૂકવણી બાકી', small: owe.length ? owe.length + ' પાર્ટી' : '' });
+  blocks.push(
+    owe.length
+      ? {
+          k: 'table',
+          cols: [{ l: '#', w: 9, a: 'c' }, { l: 'પાર્ટી', w: 62 }, { l: 'ઉધાર ₹', w: 30, a: 'r' }, { l: 'ચૂકવ્યા ₹', w: 30, a: 'r' }, { l: 'બાકી ₹', w: 30, a: 'r' }, { l: 'છેલ્લું બિલ', w: 25 }],
+          rows: owe.map((x, i) => [
+            String(i + 1),
+            { t: x.p.n, cls: 'b' },
+            { t: pAmt(x.bill), a: 'r' },
+            { t: pAmt(x.pay), a: 'r' },
+            { t: pAmt(x.owe), a: 'r', cls: 'b' },
+            x.last ? { t: fmtDY(x.last.d), s: isBillIn(x.last) && x.last.bn ? 'બિલ ' + x.last.bn : '' } : '',
+          ]),
+        }
+      : { k: 'note', text: 'કોઈ ચૂકવણી બાકી નથી.' },
+  );
+  blocks.push({ k: 'h', text: 'માલ આવ્યો — બિલ બાકી', small: wait.length ? nt + ' ફેરા' : '' });
+  blocks.push(
+    wait.length
+      ? {
+          k: 'table',
+          cols: [{ l: '#', w: 9, a: 'c' }, { l: 'પાર્ટી', w: 52 }, { l: 'ફેરા', w: 14, a: 'r' }, { l: 'જથ્થો', w: 56 }, { l: 'તારીખ', w: 55 }],
+          rows: wait.map((x, i) => [
+            String(i + 1),
+            { t: x.p ? x.p.n : '(પાર્ટી વગર)', cls: 'b' },
+            { t: String(x.trips.length), a: 'r' },
+            plain(qtyLine(x.trips)) || '—',
+            { t: tripSpan(x.trips), s: [...new Set(x.trips.map((r) => (r.s ? nameOf(r.s) : 'site વગર')))].join(', ') },
+          ]),
+        }
+      : { k: 'note', text: 'બિલ વગરનો કોઈ માલ નથી.' },
+  );
+  return { id: 'due', title: 'બિલ / ચૂકવણી', sub: 'સપ્લાયર અને મુકાદમ', file: 'Bills_due', blocks };
 }
 /** A day's attendance of the site (or of the open gang): every name with A / ½ / P, OT, hajri, and the day's wage. */
 function docHajriDay() {
@@ -8585,7 +9386,11 @@ function a4Docs() {
       return out;
     }
     case 'party':
-      return UI.party && S.rec.get(UI.party) ? [['ledger', 'પાર્ટી ખાતું', () => docLedger(UI.party)]] : [['parties', 'પાર્ટી યાદી', docParties]];
+      return UI.party && S.rec.get(UI.party)
+        ? [['ledger', 'પાર્ટી ખાતું', () => docLedger(UI.party)]]
+        : UI.pk === 'due' && isOwner()
+          ? [['due', 'બિલ / ચૂકવણી', docDue]]
+          : [['parties', 'પાર્ટી યાદી', docParties]];
     case 'report':
       return [['report', 'આ રિપોર્ટ', docReport]];
   }
@@ -8921,15 +9726,95 @@ async function pdfA4(btn) {
 }
 
 /* ---------- attendance actions ---------- */
-function attClosed(site, d) {
+/**
+ * Hajri may not be written now: a closed day (supervisor), or a day that has not come yet and was not confirmed for
+ * this session (`retry` is the tap that was asked about: it runs after "હા").
+ */
+function attClosed(site, d, retry) {
   if (isMember() && isLockedDay(site.id, d)) return toast(BLOCK_WHY.locked), true;
+  if (d > todayISO() && !(UI.futOk && UI.futOk[d])) return askFutureAtt(d, retry), true;
   return false;
+}
+/** Hajri of a day that has not come yet: asked once (a day opened by mistake with ›), then allowed for that day. */
+function askFutureAtt(d, retry) {
+  const ov = openSheet(
+    'આવતી તારીખની હાજરી?',
+    '<div class="warn">' +
+      GDAY[parseISO(d).getDay()] +
+      ' ' +
+      fmtD(d, { year: true }) +
+      ' હજી આવી નથી (આજે ' +
+      fmtD(todayISO()) +
+      '). આ દિવસની હાજરી અત્યારે ભરવી છે?</div><div class="note">ભૂલથી આગળનો દિવસ ખૂલ્યો હોય તો "↩ આજે જાઓ". "હા" પછી આ દિવસ માટે ફરી નહીં પૂછે.</div>',
+    '<button class="btn pri grow" data-act="fut-yes">હા, ' + fmtD(d) + ' ની ભરવી છે</button><button class="btn" data-act="fut-today">↩ આજે જાઓ</button>',
+  );
+  ov.futD = d;
+  ov.retry = retry || null;
+}
+/**
+ * A gang's hajri of one day is of one kind: by names (each member's own line) or by heads (one line for the gang).
+ * Both on one day count that day twice — it happens on the day a gang is switched between the two, after part of the
+ * day was filled the other way. Returns the other kind's lines of that day, if any, for `want` = the kind about to be
+ * written ('names' or 'count').
+ */
+function otherKindOn(g, d, want) {
+  if (!g) return null;
+  if (want === 'count') {
+    const recs = gangMembers(g.id)
+      .map((l) => attOn(l.id, d))
+      .filter((a) => a && attHajri(a) > 0);
+    return recs.length ? { kind: 'names', recs } : null;
+  }
+  const a = gangAttOn(g.id, d);
+  return a && attHajri(a) > 0 ? { kind: 'count', recs: [a] } : null;
+}
+function otherKindText(g, o) {
+  if (o.kind === 'count') {
+    const a = o.recs[0];
+    return attKeys(a)
+      .map((k) => (gangSkills(g).find((x) => x.k === k) || { l: k }).l + ' ' + num((a.c || {})[k] || 0) + ((a.oh || {})[k] ? ' + OT ' + num(a.oh[k]) + ' ક.' : ''))
+      .join(', ');
+  }
+  const t = o.recs.map((a) => nameOf(a.l) + ' ' + num(attHajri(a)));
+  return t.slice(0, 5).join(', ') + (t.length > 5 ? ' … (' + t.length + ')' : '');
+}
+/** The other kind is there already: say so, and offer to take it out (to Recently deleted) and then do the tap. */
+function kindClash(g, d, o, retry) {
+  const ov = openSheet(
+    'એક દિવસે એક જ રીત',
+    '<div class="warn">' +
+      fmtD(d) +
+      ' એ ' +
+      esc(g.n) +
+      ' ની હાજરી <b>' +
+      (o.kind === 'names' ? 'નામથી' : 'ગણતરીથી') +
+      '</b> ભરેલી છે: ' +
+      esc(otherKindText(g, o)) +
+      '. બીજી રીતે પણ ભરો તો એ દિવસ બે વાર ગણાય.</div><div class="note">' +
+      (o.kind === 'names' ? 'આ દિવસે ગણતરીથી ભરવી હોય તો નામવાળી હાજરી કાઢો' : 'આ દિવસે નામથી ભરવી હોય તો ગણતરીવાળી હાજરી કાઢો') +
+      ' — એ Settings → Recently deleted માં રહે છે.</div>',
+    '<button class="btn danger grow" data-act="kind-clear">' + (o.kind === 'names' ? 'નામવાળી હાજરી કાઢો' : 'ગણતરીવાળી હાજરી કાઢો') + '</button><button class="btn" data-act="sheet-close">રહેવા દો</button>',
+  );
+  ov.kindRecs = o.recs.map((a) => a.id);
+  ov.retry = retry || null;
+}
+/** Takes out the lines of the other kind of a day (soft delete). */
+function clearKind(ids) {
+  for (const id of ids || []) {
+    const r = S.rec.get(id);
+    if (r && r.t === 'att' && !r.x) putLocal(Object.assign({}, r, { x: true }), { silent: true });
+  }
 }
 function setAtt(labId, v, oh) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
-  if (attClosed(site, d)) return;
+  const again = () => setAtt(labId, v, oh);
+  if (attClosed(site, d, again)) return;
+  const lab = S.rec.get(labId);
+  const g = lab && lab.g ? gangOf(lab.g) : null;
+  const o = (Number(v) || 0) > 0 || (oh !== undefined && oh > 0) ? otherKindOn(g, d, 'names') : null;
+  if (o) return kindClash(g, d, o, again);
   const id = labId + '_' + d;
   const ex = S.rec.get(id);
   const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', l: labId }, { s: site.id, d, v, x: false });
@@ -8944,7 +9829,13 @@ function setGangAtt(gid, c, oh) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
-  if (attClosed(site, d)) return;
+  const again = () => setGangAtt(gid, c, oh);
+  if (attClosed(site, d, again)) return;
+  let heads = 0;
+  for (const k of Object.keys(c || {})) heads += Number(c[k]) || 0;
+  for (const k of Object.keys(oh || {})) heads += Number(oh[k]) || 0;
+  const o = heads > 0 ? otherKindOn(gangOf(gid), d, 'count') : null;
+  if (o) return kindClash(gangOf(gid), d, o, again);
   const id = gid + '_' + d;
   const ex = S.rec.get(id);
   const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: gid }, { s: site.id, d, c, x: false });
@@ -8962,12 +9853,17 @@ function allPresent(scope) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
-  if (attClosed(site, d)) return;
+  if (attClosed(site, d, () => allPresent(scope))) return;
   const made = [];
+  let mixed = 0; // gangs left out: that day is filled the other way already (one kind a day)
   const gangs = scope === '_loose' ? [] : gangsForSite(site.id).filter((g) => g.act !== false && (!scope || g.id === scope));
   const labs = labsForSite(site.id).filter((l) => (scope === '_loose' ? !l.g || !gangOf(l.g) : !scope ? true : l.g === scope));
   for (const g of gangs) {
     if (g.md !== 'count' || gangAttOn(g.id, d)) continue;
+    if (otherKindOn(g, d, 'count')) {
+      mixed++;
+      continue;
+    }
     let last = null;
     for (let i = 1; i <= 7 && !last; i++) last = gangAttOn(g.id, addDays(d, -i));
     if (!last || !last.c) continue;
@@ -8979,6 +9875,10 @@ function allPresent(scope) {
   for (const l of labs) {
     if (attOn(l.id, d)) continue;
     if (l.g && gangOf(l.g) && (gangOf(l.g).md === 'count' || gangOf(l.g).act === false)) continue; // counted by heads, or a gang that is not working
+    if (l.g && otherKindOn(gangOf(l.g), d, 'names')) {
+      mixed++;
+      continue;
+    }
     let v = 1;
     if (l.k === 'G') {
       for (let i = 1; i <= 7; i++) {
@@ -8996,7 +9896,7 @@ function allPresent(scope) {
   }
   render();
   if (made.length)
-    toast(made.length + ' હાજરી ભરાઈ', () => {
+    toast(made.length + ' હાજરી ભરાઈ' + (mixed ? ' (બીજી રીતે ભરેલી ' + mixed + ' ગેંગ / મજૂર છોડ્યા)' : ''), () => {
       for (const m of made) {
         if (m.prev) putLocal(m.prev, { silent: true });
         else {
@@ -9007,7 +9907,7 @@ function allPresent(scope) {
       render();
       toast('Undo થયું');
     });
-  else toast('બધાની હાજરી પહેલેથી ભરેલી છે');
+  else toast(mixed ? 'આ દિવસે બીજી રીતે ભરેલી હાજરી છે — એક દિવસે એક જ રીત' : 'બધાની હાજરી પહેલેથી ભરેલી છે');
 }
 function sheetAttNum(labId) {
   const l = S.rec.get(labId);
@@ -9025,7 +9925,7 @@ function sheetAttNum(labId) {
 
 /* ---------- events ---------- */
 const OWNER_ACTS = new Set(
-  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json import-yes users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
+  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json import-yes users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add billin billin-save bi-all bi-none'.split(
     ' ',
   ),
 );
@@ -9043,6 +9943,9 @@ const PERM_ACTS = {
   'atth-save': 'att',
   gcnt: 'att',
   gcntnum: 'att',
+  'kind-clear': 'att',
+  'kind-fix': 'att',
+  'fut-yes': 'att',
   got: 'att',
   'gcnt-save': 'att',
   'gang-new': 'att',
@@ -9088,9 +9991,14 @@ document.addEventListener('click', async (e) => {
       D.confirm = false;
       // a party that does not belong to the new kind of entry is not carried along (a client on an expense, a supplier
       // on a loan): the entry would name somebody it has nothing to do with
-      const ks = partyKinds(D.t);
+      const ks = partyKinds(D.t, D.c);
       if (D.pt && ks && !ks.includes((S.rec.get(D.pt) || {}).k)) D.pt = '';
-    } else if (el.dataset.c !== undefined) D.c = el.dataset.c;
+    } else if (el.dataset.c !== undefined) {
+      D.c = el.dataset.c;
+      // interest names the lender it was paid to; any other expense names a supplier (or nobody)
+      const ks = partyKinds(D.t, D.c);
+      if (D.pt && ks && !ks.includes((S.rec.get(D.pt) || {}).k)) D.pt = '';
+    }
     else if (el.dataset.p2) D.p2 = el.dataset.p2;
     else if (el.dataset.m2) D.m2 = el.dataset.m2;
     else if (el.dataset.p) D.p = el.dataset.p;
@@ -9292,7 +10200,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'tx-new':
       closeAllSheets();
-      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
+      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.c ? { c: el.dataset.c } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
       break;
     case 'kt':
       UI.kt = el.dataset.k || '';
@@ -9315,8 +10223,25 @@ document.addEventListener('click', async (e) => {
       closeAllSheets();
       location.hash = '#hajri';
       break;
-    case 'tx-edit':
-      sheetTx(null, el.dataset.id);
+    case 'tx-edit': {
+      const r = S.rec.get(el.dataset.id);
+      if (r && isBillIn(r) && isOwner()) sheetBillIn(r.pt, r.id); // a supplier's bill opens with its trips
+      else sheetTx(null, el.dataset.id);
+      break;
+    }
+    case 'billin':
+      closeAllSheets();
+      sheetBillIn(el.dataset.pt || '');
+      break;
+    case 'billin-save':
+      saveBillIn();
+      break;
+    case 'bi-all':
+    case 'bi-none':
+      if (!ov || !ov.B) break;
+      readBillIn(ov);
+      for (const r of billCands(ov.B)) ov.B.man.set(r.id, act === 'bi-all');
+      renderBillIn(ov);
       break;
     case 'tx-save':
       saveTx(el.dataset.id, el.dataset.more === '1');
@@ -9427,6 +10352,39 @@ document.addEventListener('click', async (e) => {
       UI.date = todayISO();
       render();
       break;
+    case 'fut-yes': {
+      // hajri of a day to come, confirmed once for that day; the tap that was asked about is done now
+      const d = ov && ov.futD;
+      const again = ov && ov.retry;
+      if (d) (UI.futOk = UI.futOk || {})[d] = true;
+      closeSheet();
+      if (again) again();
+      break;
+    }
+    case 'fut-today':
+      closeSheet();
+      UI.date = todayISO();
+      render();
+      break;
+    case 'kind-clear': {
+      // one kind a day: the other kind's lines go to Recently deleted, then the tap is done
+      const ids = ov && ov.kindRecs;
+      const again = ov && ov.retry;
+      clearKind(ids);
+      closeSheet();
+      if (again) again();
+      else render();
+      toast((ids || []).length + ' line કાઢી — Settings → Recently deleted માં છે');
+      break;
+    }
+    case 'kind-fix': {
+      const g = gangOf(el.dataset.g);
+      const o = g && otherKindOn(g, UI.date, g.md === 'count' ? 'count' : 'names');
+      if (o) clearKind(o.recs.map((a) => a.id));
+      render();
+      if (o) toast(o.recs.length + ' line કાઢી — Settings → Recently deleted માં છે');
+      break;
+    }
     case 'datepick':
       openSheet(
         'તારીખ',

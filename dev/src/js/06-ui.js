@@ -23,6 +23,7 @@ function allowedViews() {
   const v = [];
   if (can('att') || can('upad')) v.push('hajri');
   if (memberTypes().length) v.push('kharch');
+  if (can('loan')) v.push('party'); // his own lenders: the loans he noted himself, nobody else's
   if (can('rep')) v.push('report'); // the figures of his own sites only: nothing else reaches his phone
   return v.length ? v : ['kharch'];
 }

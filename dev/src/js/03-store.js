@@ -1,7 +1,23 @@
 /* ---------- Store ---------- */
 // Every record lives in S.rec (id → record) and in IndexedDB. `u` = last-changed time; the newest `u` wins everywhere.
+/** The records' map counts its changes (`rev`), so a figure worked out from all of them (which trips are in a bill) is
+ *  worked out again only after something changed. Records are replaced, never changed in place. */
+class RecMap extends Map {
+  set(k, v) {
+    this.rev = (this.rev || 0) + 1;
+    return super.set(k, v);
+  }
+  delete(k) {
+    this.rev = (this.rev || 0) + 1;
+    return super.delete(k);
+  }
+  clear() {
+    this.rev = (this.rev || 0) + 1;
+    return super.clear();
+  }
+}
 const S = {
-  rec: new Map(),
+  rec: new RecMap(),
   meta: { k: 'meta', dirty: [], site: '', view: 'kharch', cfg: null, me: null, cp: {}, epoch: '', off: 0, lastFull: 0, avSeen: 0, users: {}, info: null },
   loaded: false,
 };
@@ -133,6 +149,7 @@ function memberTypes() {
   if (can('pay')) out.push('pay');
   if (can('inc')) out.push('inc');
   if ((can('exp') || can('upad') || can('pay') || can('inc')) && myPool()) out.push('cnt');
+  if (can('loan')) out.push(...LOAN_T); // given by the owner to the users he chooses (it is not a site's money)
   return out;
 }
 /** The cash pool a supervisor works from ('' for the owner). */
@@ -154,6 +171,7 @@ const BLOCK_WHY = {
   verified: '✔ Owner એ ચકાસી લીધી છે — હવે બદલાય નહીં',
   locked: '🔒 આ દિવસનો હિસાબ owner એ બંધ કર્યો છે',
   date: 'આટલી જૂની entry owner જ બદલી શકે',
+  billed: 'આ ફેરો owner ના બિલમાં ગણાઈ ગયો છે — બદલવો હોય તો owner ને કહો',
 };
 /** Why a supervisor may not change this record here ('' = he may). The Sheet checks the same rules again. */
 function memberBlock(r) {
@@ -161,6 +179,7 @@ function memberBlock(r) {
   if (r.t === 'att') return isLockedDay(r.s, r.d) ? 'locked' : '';
   if (String(r.id).indexOf(myUid() + '-t') !== 0) return 'not_yours';
   if (r.vf) return 'verified';
+  if (billOf(r)) return 'billed'; // known here only to a user who reads the reports; the Sheet checks it for everybody
   if (isLockedDay(r.s, r.d)) return 'locked';
   if (me().days && r.d < addDays(todayISO(), -me().days)) return 'date';
   return '';

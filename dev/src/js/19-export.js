@@ -64,7 +64,7 @@ async function exportXlsx() {
     X.utils.json_to_sheet(
       tx.map((r) => ({
         Date: r.d,
-        Site: sn(r.s),
+        Site: LOAN_T.includes(r.t) ? '' : sn(r.s), // a loan is no site's
         Type: TYPES[r.t].l,
         Amount: r.a,
         Sign: TYPES[r.t].sign,
@@ -89,6 +89,8 @@ async function exportXlsx() {
         Retention: (r.dd || {}).ret || '',
         Royalty: (r.dd || {}).roy || '',
         OtherDed: (r.dd || {}).oth || '',
+        BillNo: r.bn || '', // a supplier's bill ("બિલ આવ્યું"): its number and how many trips it covers
+        BillTrips: Array.isArray(r.cov) ? billTrips(r).length : '',
         Id: r.id,
       })),
     ),
@@ -129,6 +131,7 @@ async function exportXlsx() {
               .map((f) => f[1])
               .join('; '),
             EntryBy: userName(r.by) || r.by || '',
+            InBill: billOf(r) ? billOf(r).bn || 'હા' : '', // the supplier's bill this trip is in
             Id: r.id,
           };
         }),

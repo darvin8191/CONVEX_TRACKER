@@ -19,8 +19,8 @@ function sheetNew() {
     }
     if (can('pay')) add('exp', 'swap', 'પાર્ટીને ચૂકવ્યા', 'data-act="tx-new" data-t="pay"');
     if (can('inc')) add('inc', 'income', 'આવક (RA)', 'data-act="tx-new" data-t="inc"');
+    if (!mem || can('loan')) add('lin', 'loan', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"'); // a user: his own loans
     if (!mem) {
-      add('lin', 'loan', 'ઉછીના લીધા / આપ્યા', 'data-act="tx-new" data-t="lin"');
       add('neu', 'xfer', 'Transfer', 'data-act="tx-new" data-t="xfer"');
       if (depOk()) add('lin', 'bank', 'ડિપોઝિટ (EMD / SD)', 'data-act="tx-new" data-t="dep"');
     }
@@ -29,6 +29,7 @@ function sheetNew() {
   const small = [];
   if (sites().length && can('att')) small.push('<button class="chip" data-act="gang-new">+ ગેંગ</button>', '<button class="chip" data-act="lab-new"' + gd + '>+ મજૂર</button>');
   if (!mem || can('exp') || can('mat') || can('pay')) small.push('<button class="chip" data-act="party-new" data-k="vendor">+ પાર્ટી</button>');
+  if (mem && can('loan')) small.push('<button class="chip" data-act="party-new" data-k="lender">+ ધીરનાર</button>');
   if (!mem) small.push('<button class="chip" data-act="site-new">+ site</button>', '<button class="chip" data-act="tx-new" data-t="open">Opening balance</button>');
   openSheet(
     'નવી entry' + (curSite() ? ' · ' + (curSite().code || curSite().n) : ''),

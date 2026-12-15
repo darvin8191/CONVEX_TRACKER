@@ -1,6 +1,6 @@
 /* ---------- events ---------- */
 const OWNER_ACTS = new Set(
-  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json import-yes users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add'.split(
+  'site-new site-edit site-save site-del works wk-add wk-save cats cat-add cat-rm cats-save cat-new cat-new-save settings-save restore export-xlsx export-grid export-json import-json import-yes users user-new user-edit user-save user-key user-del user-preset mirror resync own-link lab-del party-edit party-del tx-verify tx-hist day-verify unv pool-share pool-verify gang-del gang-wk-add gang-sk-add billin billin-save bi-all bi-none'.split(
     ' ',
   ),
 );
@@ -18,6 +18,9 @@ const PERM_ACTS = {
   'atth-save': 'att',
   gcnt: 'att',
   gcntnum: 'att',
+  'kind-clear': 'att',
+  'kind-fix': 'att',
+  'fut-yes': 'att',
   got: 'att',
   'gcnt-save': 'att',
   'gang-new': 'att',
@@ -63,9 +66,14 @@ document.addEventListener('click', async (e) => {
       D.confirm = false;
       // a party that does not belong to the new kind of entry is not carried along (a client on an expense, a supplier
       // on a loan): the entry would name somebody it has nothing to do with
-      const ks = partyKinds(D.t);
+      const ks = partyKinds(D.t, D.c);
       if (D.pt && ks && !ks.includes((S.rec.get(D.pt) || {}).k)) D.pt = '';
-    } else if (el.dataset.c !== undefined) D.c = el.dataset.c;
+    } else if (el.dataset.c !== undefined) {
+      D.c = el.dataset.c;
+      // interest names the lender it was paid to; any other expense names a supplier (or nobody)
+      const ks = partyKinds(D.t, D.c);
+      if (D.pt && ks && !ks.includes((S.rec.get(D.pt) || {}).k)) D.pt = '';
+    }
     else if (el.dataset.p2) D.p2 = el.dataset.p2;
     else if (el.dataset.m2) D.m2 = el.dataset.m2;
     else if (el.dataset.p) D.p = el.dataset.p;
@@ -267,7 +275,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'tx-new':
       closeAllSheets();
-      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
+      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.c ? { c: el.dataset.c } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
       break;
     case 'kt':
       UI.kt = el.dataset.k || '';
@@ -290,8 +298,25 @@ document.addEventListener('click', async (e) => {
       closeAllSheets();
       location.hash = '#hajri';
       break;
-    case 'tx-edit':
-      sheetTx(null, el.dataset.id);
+    case 'tx-edit': {
+      const r = S.rec.get(el.dataset.id);
+      if (r && isBillIn(r) && isOwner()) sheetBillIn(r.pt, r.id); // a supplier's bill opens with its trips
+      else sheetTx(null, el.dataset.id);
+      break;
+    }
+    case 'billin':
+      closeAllSheets();
+      sheetBillIn(el.dataset.pt || '');
+      break;
+    case 'billin-save':
+      saveBillIn();
+      break;
+    case 'bi-all':
+    case 'bi-none':
+      if (!ov || !ov.B) break;
+      readBillIn(ov);
+      for (const r of billCands(ov.B)) ov.B.man.set(r.id, act === 'bi-all');
+      renderBillIn(ov);
       break;
     case 'tx-save':
       saveTx(el.dataset.id, el.dataset.more === '1');
@@ -402,6 +427,39 @@ document.addEventListener('click', async (e) => {
       UI.date = todayISO();
       render();
       break;
+    case 'fut-yes': {
+      // hajri of a day to come, confirmed once for that day; the tap that was asked about is done now
+      const d = ov && ov.futD;
+      const again = ov && ov.retry;
+      if (d) (UI.futOk = UI.futOk || {})[d] = true;
+      closeSheet();
+      if (again) again();
+      break;
+    }
+    case 'fut-today':
+      closeSheet();
+      UI.date = todayISO();
+      render();
+      break;
+    case 'kind-clear': {
+      // one kind a day: the other kind's lines go to Recently deleted, then the tap is done
+      const ids = ov && ov.kindRecs;
+      const again = ov && ov.retry;
+      clearKind(ids);
+      closeSheet();
+      if (again) again();
+      else render();
+      toast((ids || []).length + ' line કાઢી — Settings → Recently deleted માં છે');
+      break;
+    }
+    case 'kind-fix': {
+      const g = gangOf(el.dataset.g);
+      const o = g && otherKindOn(g, UI.date, g.md === 'count' ? 'count' : 'names');
+      if (o) clearKind(o.recs.map((a) => a.id));
+      render();
+      if (o) toast(o.recs.length + ' line કાઢી — Settings → Recently deleted માં છે');
+      break;
+    }
     case 'datepick':
       openSheet(
         'તારીખ',

@@ -5,11 +5,11 @@
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.4.0';
+const APP_VER = '1.5.0';
 // the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
 // (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
 // the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
-const SHEET_VER = '1.4.0';
+const SHEET_VER = '1.5.0';
 const BUILD = '__BUILD__'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));

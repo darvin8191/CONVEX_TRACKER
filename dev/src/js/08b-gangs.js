@@ -83,7 +83,7 @@ function viewHajri() {
     ' ' +
     fmtD(d, { year: true }) +
     '</button><button class="nav" data-act="date" data-n="1" aria-label="પછીનો દિવસ">›</button></div>' +
-    (d !== todayISO() ? '<div class="chips" style="margin-top:6px"><button class="chip" data-act="datetoday">↩ આજે જાઓ</button></div>' : '') +
+    (d !== todayISO() ? '<div class="chips" style="margin-top:6px"><button class="chip" data-act="datetoday">↩ આજે જાઓ</button>' + (d > todayISO() ? '<span class="small mut" style="align-self:center">આવતી તારીખ</span>' : '') + '</div>' : '') +
     (isLockedDay(site.id, d) ? '<div class="note">🔒 આ દિવસનો હિસાબ બંધ છે' + (mem ? ' — ફેરફાર owner જ કરી શકે' : ' — supervisor બદલી નહીં શકે') + '</div>' : '');
   // tabs: kind of work, then the gangs of that kind (with the day's hajri; nothing filled = absent = 0)
   h +=
@@ -286,8 +286,31 @@ function gangPage(g, d) {
     // every advance / kharchi of the gang in one list (also those given to its members one by one)
     (rates ? '<button class="btn wide" style="margin-top:8px" data-act="gang-list" data-g="' + g.id + '">ઉપાડ યાદી · ' + gangMoney(g.id).length + '</button>' : '') +
     '</div>';
-  h += g.md === 'count' ? countRows(g, d) : memberRows(g, d);
+  h += kindWarn(g, d) + (g.md === 'count' ? countRows(g, d) : memberRows(g, d));
   return h;
+}
+/**
+ * A gang's day filled the other way (before the gang was switched between names and heads): said, so the page does not
+ * look empty. Filled both ways (on two phones, or before "one kind a day" was the rule): counted twice — said, with the fix.
+ */
+function kindWarn(g, d) {
+  const cur = g.md === 'count' ? 'count' : 'names';
+  const other = otherKindOn(g, d, cur); // the lines of the other kind
+  if (!other) return '';
+  const mine = otherKindOn(g, d, cur === 'count' ? 'names' : 'count'); // the lines of the gang's own kind
+  const how = other.kind === 'names' ? 'નામથી' : 'ગણતરીથી';
+  if (!mine) return '<div class="note" id="kindnote">આ દિવસની હાજરી ' + how + ' ભરેલી છે (' + esc(otherKindText(g, other)) + ') — એ ગણાય છે.</div>';
+  return (
+    '<div class="warn" id="kindwarn">⚠ આ દિવસે ' +
+    esc(g.n) +
+    ' ની હાજરી ' +
+    how +
+    ' પણ ભરેલી છે (' +
+    esc(otherKindText(g, other)) +
+    ') — બંને ગણાય છે, એટલે દિવસ બે વાર ગણાય. એક દિવસે એક જ રીત રાખો.' +
+    (can('att') ? '<div class="chipwrap" style="margin-top:8px"><button class="btn sm danger" data-act="kind-fix" data-g="' + g.id + '">' + (other.kind === 'names' ? 'નામવાળી હાજરી કાઢો' : 'ગણતરીવાળી હાજરી કાઢો') + '</button></div>' : '') +
+    '</div>'
+  );
 }
 /** Advances, kharchi, final payments and measurement bills of a gang: on the gang and on its members; newest first. */
 function gangMoney(gid) {

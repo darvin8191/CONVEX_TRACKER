@@ -20,7 +20,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.4.0';
+var VERSION = '1.5.0';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -31,9 +31,11 @@ function dict_(o) {
 }
 var MASTER_T = dict_({ site: 1, lab: 1, gang: 1, party: 1, payer: 1, set: 1 });
 /** What the owner can allow a user, one checkbox each. */
-var PERM_KEYS = ['att', 'exp', 'mat', 'upad', 'pay', 'inc', 'rep'];
+var PERM_KEYS = ['att', 'exp', 'mat', 'upad', 'pay', 'inc', 'rep', 'loan'];
 /** Money entries a user may make, by type (see memberTypes_ for which checkbox opens which). */
-var MEMBER_TX = dict_({ exp: 1, bill: 1, upad: 1, settle: 1, mapa: 1, pay: 1, inc: 1, cnt: 1 });
+var MEMBER_TX = dict_({ exp: 1, bill: 1, upad: 1, settle: 1, mapa: 1, pay: 1, inc: 1, cnt: 1, lin: 1, lrep: 1, lout: 1, lrec: 1 });
+/** Money borrowed and lent: no site's, an account of its own; members see and note it only with "ઉછીના" (perm loan). */
+var LOAN_T_ = dict_({ lin: 1, lrep: 1, lout: 1, lrec: 1 });
 /** Entry types a user with "રિપોર્ટ" receives for his sites (loans, transfers and openings stay the owner's). */
 var REP_T = dict_({ exp: 1, inc: 1, bill: 1, pay: 1, upad: 1, settle: 1, mapa: 1, cnt: 1 });
 var RA_DED = ['tds', 'gst', 'ret', 'roy', 'oth'];
@@ -401,6 +403,18 @@ function tabState_(name) {
 function mastersState_() {
   return tabState_('m');
 }
+/** receipt id → the id of the live supplier bill ("બિલ આવ્યું") that lists it among its trips. */
+function coverOf_(T) {
+  var m = Object.create(null);
+  Object.keys(T || {}).forEach(function (k) {
+    var r = T[k];
+    if (r && !r.x && r.t === 'bill' && Array.isArray(r.cov))
+      r.cov.forEach(function (id) {
+        if (typeof id === 'string' && !m[id]) m[id] = r.id;
+      });
+  });
+  return m;
+}
 /** Same content? (The time stamp and the marks this script adds itself do not count.) */
 function same_(a, b) {
   if (!a || !b) return false;
@@ -486,6 +500,7 @@ function memberTypes_(me) {
   if (p.pay) t.pay = 1;
   if (p.inc) t.inc = 1;
   if ((p.exp || p.upad || p.pay || p.inc) && me.payer) t.cnt = 1; // whoever handles cash can note a cash count of his own pool
+  if (p.loan) t.lin = t.lrep = t.lout = t.lrec = 1; // given by the owner to the users he chooses
   return t;
 }
 /** A labourer or gang of one of his sites (for attendance and for advances / payments). */
@@ -619,16 +634,17 @@ function checkMember_(me, r, M, today, prev, since) {
     if (!memberTypes_(me)[r.t]) return { err: 'not_allowed' };
     if (!memberIdOk_(me, r.id, 't')) return { err: 'not_yours' };
     // the version stored NOW must also be one he may touch: no re-dating, moving or re-typing of an entry that is locked for him
-    var old = prev(r.id, 'tx');
+    var old = prev(r.id, 'tx'),
+      loan = !!LOAN_T_[r.t];
     if (old && !memberTypes_(me)[old.t]) return { err: 'not_allowed' };
-    if (old && !inSites_(me, old.s)) return { err: 'site' };
+    if (old && !LOAN_T_[old.t] && !inSites_(me, old.s)) return { err: 'site' };
     if (old && !dateOk(old.d)) return { err: 'date' };
-    if (se) return { err: se };
+    if (se && !loan) return { err: se };
     if (!dateOk(r.d)) return { err: 'date' };
     var a = Number(r.a) || 0,
       q = Number(r.q) || 0;
     if (!isFinite(a) || a < 0 || a > 1e9 || !isFinite(q) || q < 0 || q > 1e9) return { err: 'amount' };
-    rec = { id: r.id, t: r.t, s: r.s, d: r.d, a: Math.round(a * 100) / 100, u: u, by: me.uid, w: me.uid };
+    rec = { id: r.id, t: r.t, s: loan ? '' : r.s, d: r.d, a: Math.round(a * 100) / 100, u: u, by: me.uid, w: me.uid };
     if (r.t !== 'bill' && r.t !== 'mapa') {
       rec.p = old && old.p ? old.p : me.payer || ''; // the pool the owner assigned to this member - or what the owner put on this entry since
       rec.m = r.t !== 'cnt' && (r.m === 'bank' || r.m === 'upi') ? r.m : 'cash'; // a count is of cash in hand
@@ -659,10 +675,11 @@ function checkMember_(me, r, M, today, prev, since) {
       rec.c = str_(r.c, 40);
       if (r.pt) {
         var pt = typeof r.pt === 'string' ? M[r.pt] : null,
-          kinds = r.t === 'inc' ? { client: 1 } : { vendor: 1, mukadam: 1 };
+          kinds = r.t === 'inc' ? { client: 1 } : loan || (r.t === 'exp' && p.loan && r.c === 'int') ? { lender: 1 } : { vendor: 1, mukadam: 1 };
         if (!pt || pt.t !== 'party' || pt.x || !kinds[pt.k]) return { err: 'party' };
+        if (kinds.lender && !memberIdOk_(me, r.pt, 'p')) return { err: 'party' }; // his loans are with his own lenders only
         rec.pt = r.pt;
-      } else if (r.t === 'pay') return { err: 'party' }; // a payment is always to somebody
+      } else if (r.t === 'pay' || loan) return { err: 'party' }; // a payment is always to somebody, a loan always with somebody
       if (q > 0 && (r.t === 'exp' || r.t === 'bill')) {
         rec.q = q;
         rec.qu = str_(r.qu, 12);
@@ -675,7 +692,7 @@ function checkMember_(me, r, M, today, prev, since) {
     rec.n = str_(r.n, 500);
     if (r.x) rec.x = true;
     // checked by the owner, or inside a closed period: refused, unless it changes nothing (a repeat after a lost answer)
-    var lockErr = old && old.vf ? 'verified' : (old && lockedOn_(M, old.s, old.d)) || lockedOn_(M, r.s, r.d) ? 'locked' : '';
+    var lockErr = old && old.vf ? 'verified' : old && old.t === 'bill' && prev(r.id, 'cov') ? 'billed' : (old && lockedOn_(M, old.s, old.d)) || lockedOn_(M, r.s, r.d) ? 'locked' : '';
     return lockErr ? { rec: rec, lockErr: lockErr } : { rec: rec };
   }
   if (r.t === 'xfer') {
@@ -776,9 +793,10 @@ function checkMember_(me, r, M, today, prev, since) {
     };
   }
   if (r.t === 'party') {
-    if (!p.mat && !p.exp && !p.pay) return { err: 'not_allowed' };
+    var pk = r.k === 'lender' && p.loan ? 'lender' : 'vendor';
+    if (pk === 'vendor' ? !p.mat && !p.exp && !p.pay : false) return { err: 'not_allowed' };
     if (!memberIdOk_(me, r.id, 'p')) return { err: 'not_yours' };
-    if (cur && (cur.t !== 'party' || cur.k !== 'vendor')) return { err: 'bad_id' };
+    if (cur && (cur.t !== 'party' || cur.k !== pk)) return { err: 'bad_id' };
     var pn = str_(r.n, 80).trim();
     if (!pn) return { err: 'name' };
     if (cur) {
@@ -790,7 +808,7 @@ function checkMember_(me, r, M, today, prev, since) {
       rec.w = me.uid;
       return { rec: rec };
     }
-    return { rec: { id: r.id, t: 'party', n: pn, k: 'vendor', ph: str_(r.ph, 20), u: u, by: me.uid, w: me.uid } };
+    return { rec: { id: r.id, t: 'party', n: pn, k: pk, ph: str_(r.ph, 20), u: u, by: me.uid, w: me.uid } };
   }
   return { err: 'not_allowed' };
 }
@@ -804,7 +822,7 @@ function pick_(r, keys) {
   return o;
 }
 /** Fields of his own money entries / material receipts that a member receives. */
-var OWN_F = ['id', 't', 's', 'd', 'a', 'p', 'm', 'c', 'pt', 'l', 'g', 'n', 'q', 'qu', 'rt', 'q2', 'qu2', 'it', 'veh', 'ch', 'roy', 'wg', 'wt', 'wn', 'br', 'gr', 'ok', 'rm', 'drv', 'ra', 'gs', 'dd', 'rel', 'u', 'by', 'x', 'vf'];
+var OWN_F = ['id', 't', 's', 'd', 'a', 'p', 'm', 'c', 'pt', 'l', 'g', 'n', 'q', 'qu', 'rt', 'q2', 'qu2', 'it', 'veh', 'ch', 'roy', 'wg', 'wt', 'wn', 'br', 'gr', 'ok', 'rm', 'drv', 'ra', 'gs', 'dd', 'rel', 'u', 'by', 'x', 'vf', 'bn', 'cov', 'bq'];
 /** Advances and payments to the labourers / gangs of his sites, by anybody: what he needs to show what each one is owed. */
 var CREW_PAY_F = ['id', 't', 's', 'd', 'a', 'l', 'g', 'n', 'q', 'qu', 'rt', 'u', 'by', 'x'];
 /** Fields of other entries on his cash pool (advances to him, what was noted as paid from his cash): the money only. */
@@ -830,9 +848,11 @@ function viewFor_(me, r, minD) {
       return gv;
     case 'party':
       // names only, to pick one: suppliers / contractors for whoever enters or pays for material, labour or expenses,
-      // clients for whoever notes income or reads reports. Lenders stay the owner's.
+      // clients for whoever notes income or reads reports. Lenders: a user with "ઉછીના" gets only the lenders he added
+      // himself - his loans are an account of his own; the owner's lenders and loans never reach his phone.
       if ((r.k === 'vendor' || r.k === 'mukadam') && (p.exp || p.mat || p.pay || p.upad || p.rep)) return pick_(r, ['id', 't', 'n', 'k', 'u', 'x']);
       if (r.k === 'client' && (p.inc || p.rep)) return pick_(r, ['id', 't', 'n', 'k', 'u', 'x']);
+      if (r.k === 'lender' && p.loan && memberIdOk_(me, r.id, 'p')) return pick_(r, ['id', 't', 'n', 'k', 'ph', 'u', 'x']);
       return null;
     case 'payer':
       return money && r.id === me.payer ? pick_(r, ['id', 't', 'n', 'u', 'x']) : null;
@@ -845,11 +865,21 @@ function viewFor_(me, r, minD) {
       return crew && inSites_(me, r.s) && typeof r.d === 'string' && (rates || r.d >= minD) ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
     default:
       if (!TX_T[r.t] || typeof r.d !== 'string') return null;
+      var mine = String(r.id).indexOf(me.uid + '-t') === 0;
+      // "ઉછીના": the loans he noted himself and the interest he paid on them, from the start (his lenders' balances). The
+      // owner's loans never reach him; a loan that moved his own pool still does (below), with the money fields only, so
+      // his cash in hand is right
+      if (p.loan && mine && (LOAN_T_[r.t] || (r.t === 'exp' && r.c === 'int'))) return pick_(r, OWN_F);
       var old = r.d < minD, // older than ~2 months
         onPool = !!(me.payer && money && (r.p === me.payer || r.p2 === me.payer));
       // "રિપોર્ટ": everything of his sites that makes the site's figures (no loans, transfers or openings), from the
-      // start, so the report's "from the start" figures are the owner's figures
-      if (p.rep && REP_T[r.t] && inSites_(me, r.s)) return pick_(r, OWN_F);
+      // start, so the report's "from the start" figures are the owner's figures. A cash count is about one pool, not a
+      // site: only a count of his own pool (the owner's own cash in hand is not a site figure).
+      if (p.rep && REP_T[r.t] && inSites_(me, r.s) && (r.t !== 'cnt' || (me.payer && r.p === me.payer))) {
+        var rv = pick_(r, OWN_F);
+        if (r.c === 'int' && !mine) delete rv.pt; // interest is a site's cost; whom the owner paid it to is not
+        return rv;
+      }
       // advances and payments to the labour of his sites, from the start, so what each one is owed is right on his phone;
       // one paid from his own pool also carries its pool and mode, so his "મારો હિસાબ" counts it
       if (rates && (r.t === 'upad' || r.t === 'settle' || r.t === 'mapa') && inSites_(me, r.s)) {
@@ -917,6 +947,14 @@ function push_(me, recs, cpRead) {
     viewD = addDays_(today, -MEMBER_WINDOW_DAYS),
     X = {}, // latest stored tx / att versions, read only when a member's batch needs them
     prev = function (id, name) {
+      if (name === 'cov') {
+        // the owner's live supplier bill ("બિલ આવ્યું") this receipt is in, if any: a trip in a bill is locked for members
+        if (!X.cov) {
+          if (!X.tx) X.tx = tabState_('tx');
+          X.cov = coverOf_(X.tx);
+        }
+        return X.cov[id] || null;
+      }
       if (!X[name]) X[name] = tabState_(name);
       return X[name][id];
     },
@@ -1206,7 +1244,7 @@ var MIRROR = {
 var TYPE_L = { exp: 'ખર્ચ', inc: 'આવક', bill: 'ઉધાર બિલ / માલ', pay: 'પાર્ટીને ચૂકવ્યા', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ (ઠેકો)', lin: 'ઉછીના લીધા', lrep: 'ઉછીના પાછા આપ્યા', lout: 'ઉછીના આપ્યા', lrec: 'ઉછીના પાછા મળ્યા', xfer: 'Transfer', open: 'Opening balance', cnt: 'રોકડ ગણતરી', dep: 'ડિપોઝિટ આપી (EMD / SD)', depr: 'ડિપોઝિટ પાછી મળી' };
 var TYPE_SIGN = { exp: -1, inc: 1, bill: 0, pay: -1, upad: -1, settle: -1, mapa: 0, lin: 1, lrep: -1, lout: -1, lrec: 1, xfer: 0, open: 1, cnt: 0, dep: -1, depr: 1 };
 var ITEM_L = { cem: 'સિમેન્ટ', stl: 'સળિયા (TMT)', snd: 'રેતી', kap: 'કપચી', grt: 'ગ્રીટ', met: 'મેટલ', mur: 'મુરમ', gsb: 'GSB', brk: 'ઈંટ', fab: 'Fly-ash ઈંટ', aac: 'AAC block', rmc: 'RMC', wat: 'પાણી ટેન્કર', dsl: 'ડીઝલ', shu: 'સેન્ટિંગ / plywood', hw: 'હાર્ડવેર', ele: 'ઇલેક્ટ્રિક', plm: 'પ્લમ્બિંગ' };
-var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', oth: 'અન્ય' };
+var CAT_L = { mat: 'મટીરીયલ', sent: 'સેન્ટિંગ', bhar: 'ભરાઈ', chan: 'ચણતર', lab: 'છૂટક મજૂરી', mach: 'JCB / હાઇડ્રા / મશીન', bhad: 'ગાડી ભાડું', dsl: 'ડીઝલ', hw: 'હાર્ડવેર / દુકાન', rep: 'રીપેરિંગ', food: 'ચા-નાસ્તો / જમવાનું', tool: 'ટૂલ્સ / સામાન', off: 'ઓફિસ / મોબાઇલ', int: 'વ્યાજ (ઉછીના)', oth: 'અન્ય' };
 var KIND_L = { vendor: 'દુકાન / સપ્લાયર', mukadam: 'મુકાદમ / પેટા-કોન્ટ્રાક્ટર', client: 'ક્લાયન્ટ / આવક', lender: 'ઉછીના (લેણ-દેણ)' };
 /** Kinds of work a gang does (the app's defaults; the owner can add his own in settings). */
 var DEP_L = { emd: 'EMD', sd: 'Security Deposit', fdr: 'FDR / BG margin', oth: 'બીજી' };
@@ -1468,7 +1506,7 @@ function rowFor_(r, M, U) {
       return [
         r.id,
         r.d || '',
-        nm(r.s),
+        LOAN_T_[r.t] ? '' : nm(r.s), // a loan is no site's (also one noted on a site before 1.5)
         TYPE_L[r.t] || r.t,
         r.x ? '' : Number(r.a) || 0,
         TYPE_SIGN[r.t] || 0,
@@ -1479,7 +1517,7 @@ function rowFor_(r, M, U) {
         r.g ? 'ગેંગ: ' + nm(r.g) : nm(r.l),
         r.q || '',
         (r.qu || '') + (r.t === 'mapa' && r.rt ? ' × ₹' + r.rt : ''),
-        r.n || '',
+        (r.bn || (Array.isArray(r.cov) && r.cov.length) ? 'બિલ ' + (r.bn || '') + (Array.isArray(r.cov) && r.cov.length ? ' · ' + r.cov.length + ' ફેરા' : '') + (r.n ? ' · ' : '') : '') + (r.n || ''), // a supplier's bill: its number and how many trips it covers
         r.ra || '',
         Number(r.gs) || '',
         Number(r.dd && r.dd.tds) || '',

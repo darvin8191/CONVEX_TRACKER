@@ -7,7 +7,7 @@ function sheetParty(id, kind, after) {
     esc(p.n) +
     '" placeholder="દા.ત. Meman NS Enterprise" autofocus></div>' +
     (isMember()
-      ? ''
+      ? '<input type="hidden" id="p-mk" value="' + (p.k === 'lender' && can('loan') ? 'lender' : 'vendor') + '">' // a user adds suppliers, and lenders if he has "ઉછીના"
       : '<div class="fld"><label>પ્રકાર</label><div class="chipwrap" id="p-k">' +
         PKINDS.map((k) => '<button class="chip' + (p.k === k[0] ? ' on' : '') + '" data-k="' + k[0] + '">' + k[1] + '</button>').join('') +
         '</div></div>') +
@@ -46,7 +46,8 @@ function saveParty(id) {
     return;
   }
   const k = ($('#p-k .on', ov) || { dataset: { k: 'vendor' } }).dataset.k;
-  const r = Object.assign({}, id ? S.rec.get(id) : { id: newId('p'), t: 'party' }, { n, k: isMember() ? 'vendor' : k, ph: $('#p-ph', ov).value.trim() });
+  const mk = $('#p-mk', ov) ? $('#p-mk', ov).value : 'vendor';
+  const r = Object.assign({}, id ? S.rec.get(id) : { id: newId('p'), t: 'party' }, { n, k: isMember() ? (id ? S.rec.get(id).k : mk) : k, ph: $('#p-ph', ov).value.trim() });
   putLocal(r, { silent: true });
   const after = ov.after;
   closeSheet();
