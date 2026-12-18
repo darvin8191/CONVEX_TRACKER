@@ -49,8 +49,8 @@ HEAD = """<!doctype html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="cb-icon-192.png">
-<link rel="apple-touch-icon" href="cb-icon-192.png">
+<link rel="icon" href="cb-app-icon-192.png">
+<link rel="apple-touch-icon" href="cb-app-icon-apple-180.png">
 <link rel="preload" href="inter-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="inter-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="notosansgujarati.woff2" as="font" type="font/woff2" crossorigin>

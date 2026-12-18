@@ -8,9 +8,10 @@ const ASSETS = [
   './manifest.json',
   './xlsx.full.min.js',
   './qrcode.js',
-  './cb-icon-192.png',
-  './cb-icon-512.png',
-  './cb-icon-maskable-512.png',
+  './cb-app-icon-192.png',
+  './cb-app-icon-512.png',
+  './cb-app-icon-maskable-512.png',
+  './cb-app-icon-apple-180.png',
   // the brand's own fonts, kept on the device: the app looks the same with no internet, and a printed page too
   './inter-400.woff2',
   './inter-500.woff2',

@@ -8,6 +8,8 @@
 - **એક જ "+"** — હાજરી, ખર્ચ, માલ, ઉપાડ / ખર્ચી, માપ બિલ, ચૂકવણી, આવક, ઉછીના, Transfer: બધી entry એક જ બટનથી. Site પસંદ કરેલી હોય તો ફરી પૂછતું નથી.
 - **ઉપર હંમેશા:** Convex Build નો logo, આજનો વાર અને આખી તારીખ, અને seconds સાથેની ચાલુ ઘડિયાળ (દા.ત. `Monday, 14 December 2026` · `10:37:05 PM`) — form ખુલ્લું હોય ત્યારે પણ. એની નીચેની પટ્ટીમાં site, sync ની સ્થિતિ અને **છેલ્લું sync ક્યારે થયું**, **A4** અને Settings.
 - **A4:** જે screen પર હો એ A4 પાના પર — જુઓ, print કરો, કે PDF બનાવો (નીચે "A4 — જુઓ / Print / PDF").
+- **App icon (1.5.3 થી):** brand kit (18 Dec 2026) નો App Icon — સફેદ seal જેવો આકાર, એમાં X અને teal લીટી. Install થયેલી app નો icon Chrome ના app update સાથે બદલાય (phone charging માં અને Wi-Fi પર); Chrome પૂછે તો OK / Update.
+- **App shortcuts (1.5.3 થી):** home screen પર app ના icon ઉપર long-press કરો → **નવો ખર્ચ**, **આજની હાજરી**, **માલ આવ્યો**, **ચકાસવાની entries**. કોઈ પણ shortcut ને ખેંચીને home screen પર અલગ icon તરીકે મૂકી શકાય. જેને જે કામની છૂટ ન હોય એનું shortcut app સામાન્ય રીતે ખોલે અને કારણ લખે; "ચકાસવાની entries" ફક્ત owner માટે (બીજાને પોતાની entries દેખાય). Shortcut કંઈ save કરતું નથી — form ખૂલે અને Save ની રાહ જુએ. Install થયેલી app માં shortcuts Chrome ના app update સાથે આવે (phone charging માં અને Wi-Fi પર હોય ત્યારે; એક દિવસ સુધી લાગી શકે).
 - આ repo માં ફક્ત code છે. કોઈ data, URL કે key અહીં નથી અને ક્યારેય મૂકવા નહીં.
 
 ---

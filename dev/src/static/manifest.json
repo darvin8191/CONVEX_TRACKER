@@ -10,8 +10,50 @@
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",
   "icons": [
-    { "src": "cb-icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "cb-icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "cb-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "cb-app-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "cb-app-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "cb-app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "નવો ખર્ચ",
+      "short_name": "ખર્ચ",
+      "description": "ખર્ચનું form સીધું ખૂલે",
+      "url": "./?do=exp",
+      "icons": [
+        { "src": "sc-exp-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "sc-exp-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+      ]
+    },
+    {
+      "name": "આજની હાજરી",
+      "short_name": "હાજરી",
+      "description": "આજના દિવસની હાજરી",
+      "url": "./?do=hajri",
+      "icons": [
+        { "src": "sc-hajri-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "sc-hajri-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+      ]
+    },
+    {
+      "name": "માલ આવ્યો",
+      "short_name": "માલ",
+      "description": "માલ આવ્યાનું form સીધું ખૂલે",
+      "url": "./?do=mat",
+      "icons": [
+        { "src": "sc-mat-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "sc-mat-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+      ]
+    },
+    {
+      "name": "ચકાસવાની entries",
+      "short_name": "ચકાસણી",
+      "description": "Manager / supervisor ની જે entries હજી ✔ નથી થઈ",
+      "url": "./?do=check",
+      "icons": [
+        { "src": "sc-check-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "sc-check-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" }
+      ]
+    }
   ]
 }
