@@ -1,7 +1,7 @@
 // CONVEX_TRACKER service worker: keeps the app itself on the device so it opens with no internet, and sends entries the
 // Sheet has not received yet when the app is closed or in the background (the last part of this file).
 // The page's own sync calls never pass through here: they go straight to the network.
-const VERSION = 'convex-tracker-fc918ff77f';
+const VERSION = 'convex-tracker-146b66a2dd';
 const ASSETS = [
   './',
   './index.html',

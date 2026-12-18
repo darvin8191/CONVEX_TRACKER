@@ -182,8 +182,8 @@ function inPage(SITE, MUT) {
     const doc = docGrid();
     const G = gridRows(curSite(), ym, '');
     const tb = tables(doc)[0];
-    const trs = Array.from(document.querySelectorAll('#vc table.grid tbody tr'));
-    const rows = tb ? tb.rows.filter((r) => r.cls !== 'tot') : [];
+    const trs = Array.from(document.querySelectorAll('#vc table.grid tbody tr:not(.grp):not(.gsum)'));
+    const rows = tb ? tb.rows.filter((r) => !['tot', 'grp', 'sub'].includes(r.cls)) : []; // a gang's heading, its total and its balance line are not rows of a name
     eq(ym + ' lines', rows.length, trs.length);
     rows.forEach((r, i) => {
       const tds = Array.from(trs[i].children).map(txt);
@@ -199,7 +199,18 @@ function inPage(SITE, MUT) {
       } else eq(ym + ' ' + mine[0] + ' in gang', cellText(r.c[G.days.length + 3]), 'ગેંગ ખાતામાં');
     });
     const tiles = Array.from(document.querySelectorAll('#vc > .kpis .kpi .v')).map((v) => scrNorm(txt(v)));
-    kvOf(doc).forEach((it, i) => eq(ym + ' tile ' + it[0], paperNorm(it[1], true), tiles[i]));
+    kvOf(doc)
+      .slice(0, tiles.length) // the paper of one gang also has its balance before and after the month
+      .forEach((it, i) => eq(ym + ' tile ' + it[0], paperNorm(it[1], true), tiles[i]));
+    // the gangs, one after another: each gang's lines together, its account line last
+    if (G.groups) {
+      eq(ym + ' groups cover the rows', G.groups.reduce((s, g) => s + g.to - g.from, 0), G.rows.length);
+      for (const gr of G.groups) {
+        const part = G.rows.slice(gr.from, gr.to);
+        if (gr.id !== LOOSE) eq(ym + ' ' + gr.label + ' only its own', part.every((r) => (r.kind === 'gang' ? r.id === gr.id : S.rec.get(r.id).g === gr.id)), true);
+        if (gr.acct >= 0) eq(ym + ' ' + gr.label + ' account line last', gr.acct, gr.to - 1);
+      }
+    }
     if (rows.length) {
       const t = tb.rows[tb.rows.length - 1].c;
       eq(ym + ' total days', cellText(t[1]), num(G.tot.days));

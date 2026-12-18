@@ -50,6 +50,7 @@ table.pt td.r,table.pt td.nw{white-space:nowrap}
 table.pt .c{text-align:center;font-variant-numeric:tabular-nums}
 table.pt .s{display:block;font-size:7.5pt;line-height:1.35;font-weight:400;color:#5A5D64;white-space:normal}
 table.pt .b{font-weight:600}
+table.pt tr{font:inherit;color:inherit;margin:0} /* a line's class (sub) must not take the app's own style of that name */
 table.pt tr.grp td{font-weight:600;background:#EFF2F2;border-top:.6pt solid #0F1115}
 table.pt tr.tot td{font-weight:600;border-top:.75pt solid #0F1115}
 table.pt tr.sub td{color:#3A3D44;background:#F7F9F9}
@@ -63,6 +64,7 @@ table.pt.mus thead th small{display:block;font-size:6pt;font-weight:400;color:#7
 table.pt.mus .nm{text-align:left;padding-left:1.2mm;padding-right:.8mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 table.pt.mus td.r,table.pt.mus th.r{text-align:right;padding-right:1mm}
 table.pt.mus .sun{background:#EFF2F2}
+table.pt .gs{font-weight:400;color:#5A5D64}
 .psign{display:flex;gap:10mm;padding-top:13mm}
 .psign div{flex:1;border-top:.5pt solid #0F1115;padding-top:1.2mm;font-size:8pt;color:#3A3D44;text-align:center}
 `;
@@ -465,11 +467,11 @@ function docKharch() {
     file: 'Kharch_' + period,
     blocks: [
       { k: 'info', items: info },
-      { k: 'kv', items: kv },
+      { k: 'kv', items: kv, o: 'kv' },
       rows.length
         ? { k: 'table', cols: [{ l: 'પ્રકાર', w: 36 }, { l: 'વિગત', w: 82 }, { l: 'ખાતું / રીત', w: 36 }, { l: 'રકમ ₹', w: 32, a: 'r' }], rows: body }
         : { k: 'note', text: 'આ સમયગાળામાં કોઈ entry નથી.' },
-      { k: 'note', text: '+ = આવ્યા, − = ગયા. ઉધાર બિલ, માપ બિલ, Transfer અને રોકડ ગણતરી માં નિશાની નથી: એ આવક કે ખર્ચમાં ગણાતા નથી. દિવસની લાઇનમાં એ દિવસની આવક (+) અને ખર્ચ (−).' },
+      { k: 'note', o: 'note', text: '+ = આવ્યા, − = ગયા. ઉધાર બિલ, માપ બિલ, Transfer અને રોકડ ગણતરી માં નિશાની નથી: એ આવક કે ખર્ચમાં ગણાતા નથી. દિવસની લાઇનમાં એ દિવસની આવક (+) અને ખર્ચ (−).' },
     ],
   };
 }
@@ -544,13 +546,14 @@ function docLedger(pid) {
         ['હિસાબ', st.t],
       ],
     },
-    { k: 'kv', items: kv },
+    { k: 'kv', items: kv, o: 'kv' },
   ];
   const gs = gangsAll().filter((g) => g.pt === pid);
   if (gs.length) {
-    blocks.push({ k: 'h', text: 'એની ગેંગ — મજૂરીનો હિસાબ', small: '(ઉપરનું બાકી ફક્ત માલ / બિલ નું છે)' });
+    blocks.push({ k: 'h', o: 'lgang', text: 'એની ગેંગ — મજૂરીનો હિસાબ', small: '(ઉપરનું બાકી ફક્ત માલ / બિલ નું છે)' });
     blocks.push({
       k: 'table',
+      o: 'lgang',
       cols: [{ l: 'ગેંગ', w: 62 }, { l: 'Site', w: 46 }, { l: 'કમાણી ₹', w: 26, a: 'r', k: 'm' }, { l: 'ચૂકવ્યા ₹', w: 26, a: 'r', k: 'm' }, { l: 'બાકી ₹', w: 26, a: 'r', k: 'm' }],
       rows: gs.map((g) => {
         const s = gangStats(g.id);
@@ -559,16 +562,17 @@ function docLedger(pid) {
     });
   }
   if (rows.length) {
-    blocks.push({ k: 'h', text: 'ખાતું', small: fmtDY(rows[0].d) + ' – ' + fmtDY(rows[rows.length - 1].d) + ' · ' + rows.length + ' entries' });
+    blocks.push({ k: 'h', o: 'ent', text: 'ખાતું', small: fmtDY(rows[0].d) + ' – ' + fmtDY(rows[rows.length - 1].d) + ' · ' + rows.length + ' entries' });
     blocks.push({
       k: 'table',
+      o: 'ent',
       cols: client
         ? [{ l: 'તારીખ', w: 23, cls: 'nw' }, { l: 'પ્રકાર', w: 38 }, { l: 'વિગત', w: 92 }, { l: 'રકમ ₹', w: 34, a: 'r' }]
         : [{ l: 'તારીખ', w: 23, cls: 'nw' }, { l: 'પ્રકાર', w: 32 }, { l: 'વિગત', w: 66 }, { l: 'રકમ ₹', w: 28, a: 'r' }, { l: 'પછી બાકી ₹', w: 38, a: 'r' }],
       rows: body,
     });
   } else blocks.push({ k: 'note', text: 'હજી કોઈ entry નથી.' });
-  return { id: 'ledger', title: 'પાર્ટી ખાતું', sub: p.n, file: 'Ledger_' + p.n, blocks };
+  return { id: 'ledger', title: 'પાર્ટી ખાતું', sub: p.n, file: 'Ledger_' + p.n, blocks, optl: { ent: 'દરેક entry', lgang: 'એની ગેંગ — મજૂરી' } };
 }
 function docParties() {
   const q = (UI.f.pq || '').toLowerCase();
@@ -587,7 +591,7 @@ function docParties() {
     sub: UI.pk ? kind(UI.pk) : 'બધી પાર્ટી',
     file: 'Parties',
     blocks: [
-      { k: 'kv', items: (mem ? [] : [['પાર્ટીને આપવાના બાકી', pRs(owe)]]).concat(can('loan') ? [['ઉછીના આપવાના', pRs(ls.weOwe)], ['ઉછીના લેવાના', pRs(ls.theyOwe)]] : [], [['પાર્ટી', String(ps.length)]]) },
+      { k: 'kv', o: 'kv', items: (mem ? [] : [['પાર્ટીને આપવાના બાકી', pRs(owe)]]).concat(can('loan') ? [['ઉછીના આપવાના', pRs(ls.weOwe)], ['ઉછીના લેવાના', pRs(ls.theyOwe)]] : [], [['પાર્ટી', String(ps.length)]]) },
       ps.length
         ? {
             k: 'table',
@@ -606,12 +610,13 @@ function docDue() {
   const tot = r2(owe.reduce((s, x) => s + x.owe, 0));
   const nt = wait.reduce((s, x) => s + x.trips.length, 0);
   const plain = (h) => String(h).replace(/<[^>]+>/g, '');
-  const blocks = [{ k: 'kv', items: [['બિલ / ઉધાર — ચૂકવવાના બાકી', pRs(tot)], ['માલ આવ્યો — બિલ બાકી', nt + ' ફેરા']] }];
-  blocks.push({ k: 'h', text: 'બિલ આવ્યું — ચૂકવણી બાકી', small: owe.length ? owe.length + ' પાર્ટી' : '' });
+  const blocks = [{ k: 'kv', o: 'kv', items: [['બિલ / ઉધાર — ચૂકવવાના બાકી', pRs(tot)], ['માલ આવ્યો — બિલ બાકી', nt + ' ફેરા']] }];
+  blocks.push({ k: 'h', o: 'owe', text: 'બિલ આવ્યું — ચૂકવણી બાકી', small: owe.length ? owe.length + ' પાર્ટી' : '' });
   blocks.push(
     owe.length
       ? {
           k: 'table',
+          o: 'owe',
           cols: [{ l: '#', w: 9, a: 'c' }, { l: 'પાર્ટી', w: 62 }, { l: 'ઉધાર ₹', w: 30, a: 'r' }, { l: 'ચૂકવ્યા ₹', w: 30, a: 'r' }, { l: 'બાકી ₹', w: 30, a: 'r' }, { l: 'છેલ્લું બિલ', w: 25 }],
           rows: owe.map((x, i) => [
             String(i + 1),
@@ -622,13 +627,14 @@ function docDue() {
             x.last ? { t: fmtDY(x.last.d), s: isBillIn(x.last) && x.last.bn ? 'બિલ ' + x.last.bn : '' } : '',
           ]),
         }
-      : { k: 'note', text: 'કોઈ ચૂકવણી બાકી નથી.' },
+      : { k: 'note', o: 'owe', text: 'કોઈ ચૂકવણી બાકી નથી.' },
   );
-  blocks.push({ k: 'h', text: 'માલ આવ્યો — બિલ બાકી', small: wait.length ? nt + ' ફેરા' : '' });
+  blocks.push({ k: 'h', o: 'wait', text: 'માલ આવ્યો — બિલ બાકી', small: wait.length ? nt + ' ફેરા' : '' });
   blocks.push(
     wait.length
       ? {
           k: 'table',
+          o: 'wait',
           cols: [{ l: '#', w: 9, a: 'c' }, { l: 'પાર્ટી', w: 52 }, { l: 'ફેરા', w: 14, a: 'r' }, { l: 'જથ્થો', w: 56 }, { l: 'તારીખ', w: 55 }],
           rows: wait.map((x, i) => [
             String(i + 1),
@@ -638,40 +644,56 @@ function docDue() {
             { t: tripSpan(x.trips), s: [...new Set(x.trips.map((r) => (r.s ? nameOf(r.s) : 'site વગર')))].join(', ') },
           ]),
         }
-      : { k: 'note', text: 'બિલ વગરનો કોઈ માલ નથી.' },
+      : { k: 'note', o: 'wait', text: 'બિલ વગરનો કોઈ માલ નથી.' },
   );
-  return { id: 'due', title: 'બિલ / ચૂકવણી', sub: 'સપ્લાયર અને મુકાદમ', file: 'Bills_due', blocks };
+  return { id: 'due', title: 'બિલ / ચૂકવણી', sub: 'સપ્લાયર અને મુકાદમ', file: 'Bills_due', blocks, optl: { owe: 'બિલ આવ્યું — ચૂકવણી બાકી', wait: 'માલ આવ્યો — બિલ બાકી' } };
 }
 /** A day's attendance of the site (or of the open gang): every name with A / ½ / P, OT, hajri, and the day's wage. */
 function docHajriDay() {
   const site = curSite();
   if (!site) return null;
   const d = UI.date,
-    rates = seeRates(),
     h = hpd();
   const cats = hajriCats(site);
-  const one = UI.hw && UI.hw !== LOOSE ? gangOf(UI.hg) : null;
-  const looseOnly = UI.hw === LOOSE;
   const hv = (v) => (HAJRI_V.find((x) => x[0] === v) || [0, num(v)])[1];
-  const cols = [{ l: '#', w: 9, a: 'c' }, { l: 'નામ', w: rates ? 61 : 87 }, { l: 'હાજરી', w: 17, a: 'c' }, { l: 'OT કલાક', w: 17, a: 'c' }, { l: 'કુલ હાજરી', w: 20, a: 'r' }];
-  if (rates) cols.push({ l: 'ભાવ ₹', w: 22, a: 'r', k: 'm' }, { l: 'મજૂરી ₹', w: 26, a: 'r', k: 'm' });
-  cols.push({ l: 'સહી / નોંધ', w: rates ? 14 : 36 });
-  const body = [];
-  const grp = (label, hajri, wage, note) => body.push({ cls: 'grp', c: [{ t: label, s: note || '', span: 4 }, { t: num(hajri), a: 'r' }].concat(rates ? ['', wage == null ? '' : wage] : [], ['']) });
-  const labLine = (l, i) => {
-    const a = attOn(l.id, d);
-    const here = a && a.s === site.id;
-    const c = [String(i), { t: l.n, s: a && !here ? 'બીજી site પર' : '' }, !a ? 'A' : !here ? '—' : l.k === 'G' ? num(a.v || 0) : hv(a.v), here && a.oh ? num(a.oh) : '', here ? { t: num(attHajri(a)), a: 'r' } : ''];
-    if (rates) c.push(rateOn(l, d) || '', here ? attEarn(a) : '');
-    c.push('');
-    body.push({ c });
-  };
+  // the parts of the day: each gang (in the order of the tabs), then those in no gang; which of them is chosen in the
+  // A4 view (by default the gang or tab that is open, else all)
+  const parts = [];
   for (const cat of cats) {
-    if (cat.k === LOOSE) {
-      if (one) continue;
+    if (cat.k === LOOSE) parts.push({ id: LOOSE, n: 'ગેંગ વગરના', loose: cat.loose });
+    else for (const g of cat.gs) parts.push({ id: g.id, n: g.n, g, cat });
+  }
+  const ids = parts.map((p) => p.id);
+  const open = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
+  const pick = a4Set('day', 'gangs', ids, open && ids.includes(open) ? [open] : ids);
+  const chosen = parts.filter((p) => pick.includes(p.id));
+  const all = chosen.length === parts.length;
+  const o = a4o('day', { money: true, absent: true, signcol: true });
+  const rates = seeRates() && o.money;
+  const cols = [{ l: '#', w: 9, a: 'c' }, { l: 'નામ', w: 61 + (rates ? 0 : 48) + (o.signcol ? 0 : 14) }, { l: 'હાજરી', w: 17, a: 'c' }, { l: 'OT કલાક', w: 17, a: 'c' }, { l: 'કુલ હાજરી', w: 20, a: 'r' }];
+  if (rates) cols.push({ l: 'ભાવ ₹', w: 22, a: 'r', k: 'm' }, { l: 'મજૂરી ₹', w: 26, a: 'r', k: 'm' });
+  if (o.signcol) cols.push({ l: 'સહી / નોંધ', w: rates ? 14 : 36 - 22 });
+  const body = [];
+  const tail = () => (o.signcol ? [''] : []);
+  const grp = (label, hajri, wage, note) => body.push({ cls: 'grp', c: [{ t: label, s: note || '', span: 4 }, { t: num(hajri), a: 'r' }].concat(rates ? ['', wage == null ? '' : wage] : [], tail()) });
+  const labLines = (list) => {
+    let i = 0;
+    for (const l of list) {
+      const a = attOn(l.id, d);
+      const here = a && a.s === site.id;
+      if (!o.absent && !(here && attHajri(a) > 0)) continue; // only those who worked here that day
+      const c = [String(++i), { t: l.n, s: a && !here ? 'બીજી site પર' : '' }, !a ? 'A' : !here ? '—' : l.k === 'G' ? num(a.v || 0) : hv(a.v), here && a.oh ? num(a.oh) : '', here ? { t: num(attHajri(a)), a: 'r' } : ''];
+      if (rates) c.push(rateOn(l, d) || '', here ? attEarn(a) : '');
+      body.push({ c: c.concat(tail()) });
+    }
+  };
+  let sH = 0,
+    sE = 0; // the day of the parts chosen
+  for (const p of chosen) {
+    if (p.id === LOOSE) {
       let th = 0,
         te = 0;
-      for (const l of cat.loose) {
+      for (const l of p.loose) {
         const a = attOn(l.id, d);
         if (a && a.s === site.id) {
           th += attHajri(a);
@@ -679,32 +701,31 @@ function docHajriDay() {
         }
       }
       grp('ગેંગ વગરના મજૂર', Math.round(th * 1000) / 1000, r2(te));
-      cat.loose.forEach((l, i) => labLine(l, i + 1));
+      labLines(p.loose);
+      sH += th;
+      sE += te;
       continue;
     }
-    if (looseOnly) continue;
-    for (const g of cat.gs) {
-      if (one && g.id !== one.id) continue;
-      const t = gangToday(g, d);
-      const byMapa = gangBasisOn(g, d) === 'mapa';
-      grp(g.n + ' — ' + cat.l + (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + nameOf(g.pt) : ''), t.h, t.e, byMapa ? 'આ દિવસે હિસાબ માપ પ્રમાણે — હાજરીની રકમ ફક્ત સરખામણી માટે, કુલ મજૂરીમાં ગણી નથી' : '');
-      if (g.md === 'count') {
-        const a = gangAttOn(g.id, d);
-        const cnt = (a && a.c) || {},
-          oh = (a && a.oh) || {};
-        gangSkills(g).forEach((sk, i) => {
-          const n = Number(cnt[sk.k]) || 0,
-            o = Number(oh[sk.k]) || 0;
-          const c = [String(i + 1), sk.l, num(n), o ? num(o) : '', { t: num(Math.round((n + o / h) * 1e6) / 1e6), a: 'r' }];
-          if (rates) c.push(skillRateOn(g, sk.k, d) || '', r2((n + o / h) * skillRateOn(g, sk.k, d)));
-          c.push('');
-          body.push({ c });
-        });
-      } else
-        gangMembers(g.id)
-          .filter((l) => l.act !== false || attOn(l.id, d))
-          .forEach((l, i) => labLine(l, i + 1));
-    }
+    const g = p.g;
+    const t = gangToday(g, d);
+    const byMapa = gangBasisOn(g, d) === 'mapa';
+    grp(g.n + ' — ' + p.cat.l + (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + nameOf(g.pt) : ''), t.h, t.e, byMapa ? 'આ દિવસે હિસાબ માપ પ્રમાણે — હાજરીની રકમ ફક્ત સરખામણી માટે, કુલ મજૂરીમાં ગણી નથી' : '');
+    sH += t.h;
+    sE += t.ec;
+    if (g.md === 'count') {
+      const a = gangAttOn(g.id, d);
+      const cnt = (a && a.c) || {},
+        oh = (a && a.oh) || {};
+      let i = 0;
+      for (const sk of gangSkills(g)) {
+        const n = Number(cnt[sk.k]) || 0,
+          ot = Number(oh[sk.k]) || 0;
+        if (!o.absent && !(n + ot > 0)) continue;
+        const c = [String(++i), sk.l, num(n), ot ? num(ot) : '', { t: num(Math.round((n + ot / h) * 1e6) / 1e6), a: 'r' }];
+        if (rates) c.push(skillRateOn(g, sk.k, d) || '', r2((n + ot / h) * skillRateOn(g, sk.k, d)));
+        body.push({ c: c.concat(tail()) });
+      }
+    } else labLines(gangMembers(g.id).filter((l) => l.act !== false || attOn(l.id, d)));
   }
   // the whole site's day, as the tiles of the હાજરી tab count it
   let tH = 0,
@@ -716,85 +737,158 @@ function docHajriDay() {
     }
   tH = Math.round(tH * 1e6) / 1e6;
   tE = r2(tE);
+  sH = Math.round(sH * 1e6) / 1e6;
+  sE = r2(sE);
+  // one gang (opened from its page, or the one ticked of several): its own figures; the whole site: the site's day
+  const lone = chosen.length === 1 && (open === chosen[0].id || parts.length > 1) ? chosen[0] : null;
+  const one = lone && lone.g ? lone.g : null;
+  const whole = all && !lone;
   const tOne = one ? gangToday(one, d) : null;
   const kv = one
     ? [['ગેંગની હાજરી', num(tOne.h)]].concat(rates ? [[gangBasisOn(one, d) === 'mapa' ? 'હાજરીથી (ફક્ત સરખામણી)' : 'મજૂરી', pRs(tOne.e)]] : [])
-    : [['હાજરી (માણસ-દિવસ)', num(tH)]].concat(rates ? [['એ દિવસની મજૂરી', pRs(tE)]] : []);
-  if (!one && !looseOnly && body.length) body.push({ cls: 'tot', c: [{ t: 'કુલ (આખી site)', span: 4 }, { t: num(tH), a: 'r' }].concat(rates ? ['', tE] : [], ['']) });
+    : whole
+      ? [['હાજરી (માણસ-દિવસ)', num(tH)]].concat(rates ? [['એ દિવસની મજૂરી', pRs(tE)]] : [])
+      : lone
+        ? [['હાજરી — ' + lone.n, num(sH)]].concat(rates ? [['મજૂરી — ' + lone.n, pRs(sE)]] : [])
+        : [['હાજરી (પસંદ કરેલી ગેંગ)', num(sH)]].concat(rates ? [['મજૂરી (પસંદ કરેલી ગેંગ)', pRs(sE)]] : []);
+  if (!lone && body.length) body.push({ cls: 'tot', c: [{ t: whole ? 'કુલ (આખી site)' : 'કુલ (પસંદ કરેલી ગેંગ)', span: 4 }, { t: num(whole ? tH : sH), a: 'r' }].concat(rates ? ['', whole ? tE : sE] : [], tail()) });
   const dt = parseISO(d);
   const dateTxt = DAY_EN[dt.getDay()] + ', ' + fmtDY(d);
+  const opts = [];
+  if (parts.length > 1) opts.push({ k: 'gangs', l: 'ગેંગ', items: parts.map((p) => [p.id, p.n]), v: pick });
+  opts.push({ k: 'absent', l: 'ગેરહાજર (A) ના નામ પણ', v: o.absent });
+  if (seeRates()) opts.push({ k: 'money', l: 'ભાવ અને મજૂરી', v: o.money });
+  opts.push({ k: 'signcol', l: 'સહી / નોંધ કોલમ', v: o.signcol });
   return {
     id: 'day',
     title: 'હાજરી પત્રક',
     sub: site.n + ' · ' + dateTxt,
-    file: 'Hajri_' + (site.code || site.n) + '_' + d,
+    file: 'Hajri_' + (site.code || site.n) + (whole ? '' : '_' + chosen.map((p) => p.n).join('_')) + '_' + d,
+    opts,
     blocks: [
-      { k: 'info', items: [['Site', site.n], ['તારીખ', dateTxt], ['ગેંગ', one ? one.n : looseOnly ? 'ગેંગ વગરના' : 'બધી'], ['1 હાજરી', h + ' કલાક']] },
-      { k: 'kv', items: kv },
-      body.length ? { k: 'table', cols, rows: body } : { k: 'note', text: 'આ દિવસે કોઈ ગેંગ કે મજૂર નથી.' },
-      { k: 'note', text: 'A = ગેરહાજર (હાજરી ન ભરી હોય એ પણ A), ½ = અડધો, P = 1, 1½ / 2 = વધારે. OT કલાક ÷ ' + h + ' હાજરીમાં ઉમેરાય.' },
-      { k: 'sign', labels: ['Supervisor', 'ઠેકેદાર / મુકાદમ', 'Convex Build'] },
+      { k: 'info', items: [['Site', site.n], ['તારીખ', dateTxt], ['ગેંગ', whole || !chosen.length ? 'બધી' : chosen.map((p) => p.n).join(', ')], ['1 હાજરી', h + ' કલાક']] },
+      { k: 'kv', items: kv, o: 'kv' },
+      body.length ? { k: 'table', cols, rows: body } : { k: 'note', text: o.absent ? 'આ દિવસે કોઈ ગેંગ કે મજૂર નથી.' : 'આ દિવસે કોઈની હાજરી નથી.' },
+      { k: 'note', o: 'note', text: (o.absent ? 'A = ગેરહાજર (હાજરી ન ભરી હોય એ પણ A), ' : 'ફક્ત હાજર હતા એ નામ. ') + '½ = અડધો, P = 1, 1½ / 2 = વધારે. OT કલાક ÷ ' + h + ' હાજરીમાં ઉમેરાય.' },
+      { k: 'sign', o: 'sign', labels: ['Supervisor', one ? 'ઠેકેદાર — ' + (one.pt && nameOf(one.pt) ? nameOf(one.pt) : one.n) : 'ઠેકેદાર / મુકાદમ', 'Convex Build'] },
     ],
   };
 }
-/** The month's register of a site: one line a name, one column a day. Landscape. */
+/** A gang's whole balance before the month `ym` and at its end (from the same sums as its page: all of it, minus what is
+ *  dated from the 1st of the month on). */
+function gangCarry(gid, ym, month) {
+  const all = gangStats(gid),
+    from = gangStats(gid, { from: ym + '-01' });
+  const before = r2(all.baki - from.baki);
+  return { before, end: r2(before + month) };
+}
+/**
+ * The month's register of a site: one line a name, one column a day, gang by gang. Landscape. What it shows is chosen
+ * in the A4 view: which gangs (by default the one that is open, else all), each labourer's line or one line a gang,
+ * money or hajri only, and each gang's balance before the month and at its end.
+ */
 function docGrid() {
   const site = curSite();
   if (!site) return null;
   const ym = UI.grid ? UI.ym : UI.date.slice(0, 7);
   const scope = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
-  const G = gridRows(site, ym, scope);
+  const G = gridRows(site, ym, '');
   const mem = isMember();
+  const ids = G.groups.map((g) => g.id);
+  const pick = a4Set('grid', 'gangs', ids, scope && ids.includes(scope) ? [scope] : ids);
+  const groups = G.groups.filter((g) => pick.includes(g.id));
+  const o = a4o('grid', { names: true, money: true, prev: true });
+  const money = !mem && o.money;
+  const prev = money && o.prev && groups.some((g) => g.acct >= 0 && gangOf(g.id));
+  const many = groups.length > 1;
   const DL = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   const nd = G.days.length;
-  const dw = mem ? 6.6 : 5.75;
-  const cols = [{ l: 'નામ', w: mem ? 273 - nd * dw - 16 : 273 - nd * dw - 13 - 51, cls: 'nm' }];
+  const dw = money ? 5.75 : 6.6;
+  const cols = [{ l: 'નામ', w: money ? 273 - nd * dw - 13 - 51 : 273 - nd * dw - 16, cls: 'nm' }];
   for (const d of G.days) {
     const dow = parseISO(d).getDay();
     cols.push({ h: Number(d.slice(8)) + '<small>' + DL[dow] + '</small>', w: dw, cls: dow === 0 ? 'sun' : '' });
   }
-  cols.push({ l: 'દિવસ', w: mem ? 16 : 13, a: 'r' });
-  if (!mem) cols.push({ l: 'કમાણી ₹', w: 17, a: 'r', k: 'm' }, { l: 'ઉપાડ ₹', w: 17, a: 'r', k: 'm' }, { l: 'બાકી ₹', w: 17, a: 'r', k: 'm' });
-  const body = G.rows.map((r) => {
-    const c = [{ t: r.n, cls: r.kind === 'gang' ? 'b' : '' }];
-    for (const v of r.cells) {
+  cols.push({ l: 'દિવસ', w: money ? 13 : 16, a: 'r' });
+  if (money) cols.push({ l: 'કમાણી ₹', w: 17, a: 'r', k: 'm' }, { l: 'ઉપાડ ₹', w: 17, a: 'r', k: 'm' }, { l: 'બાકી ₹', w: 17, a: 'r', k: 'm' });
+  const line = (name, bold, cells, days, earned, paid, baki) => {
+    const c = [{ t: name, cls: bold ? 'b' : '' }];
+    for (const v of cells) {
       const t = v == null ? '·' : v === 0.5 ? '½' : num(v);
       c.push(t.length > 3 ? { t, cls: t.length > 5 ? 'x3' : t.length > 4 ? 'x2' : 'xs' } : t);
     }
-    c.push({ t: num(r.days), a: 'r' });
-    if (!mem) {
-      c.push(r.earned);
-      if (r.paid == null) c.push({ t: 'ગેંગ ખાતામાં', span: 2, a: 'c' });
-      else c.push(r.paid, r.baki);
+    c.push({ t: num(days), a: 'r' });
+    if (money) {
+      c.push(earned);
+      if (paid == null) c.push({ t: 'ગેંગ ખાતામાં', span: 2, a: 'c' });
+      else c.push(paid, baki);
     }
-    return { c };
-  });
-  const T = G.tot;
+    return c;
+  };
+  const gname = (gr) => (gr.id === LOOSE ? 'ગેંગ વગરના' : gangOf(gr.id) ? gangOf(gr.id).n : '');
+  const monthEnd = ym + '-' + String(nd).padStart(2, '0');
+  const upto = monthEnd >= todayISO() ? 'આજ સુધીનું કુલ બાકી' : fmtD(monthEnd) + ' સુધીનું કુલ બાકી';
+  const body = [];
+  const T = { days: 0, earned: 0, paid: 0 };
+  let one = null; // the one gang's balance before / after, for the tiles
+  for (const gr of groups) {
+    if (many) body.push({ cls: 'grp', c: [{ h: esc(gr.label) + ' <span class="gs">· ' + esc(gr.sub) + '</span>', span: cols.length, cls: 'nm' }] });
+    const rows = G.rows.slice(gr.from, gr.to);
+    const t = gr.tot;
+    if (o.names) {
+      for (const r of rows) body.push({ c: line(r.n, r.kind === 'gang', r.cells, r.days, r.earned, r.paid, r.baki) });
+      if (many && gr.acct < 0 && rows.length > 1) body.push({ cls: 'sub', c: line(gname(gr) + ' — કુલ', true, t.cells, t.days, t.earned, t.paid, t.baki) });
+    } else if (gr.acct >= 0) {
+      const r = G.rows[gr.acct];
+      body.push({ c: line(r.n, true, r.cells, r.days, r.earned, r.paid, r.baki) });
+    } else body.push({ c: line(gname(gr) + ' — કુલ', true, t.cells, t.days, t.earned, t.paid, t.baki) });
+    if (prev && gr.acct >= 0 && gangOf(gr.id)) {
+      const r = G.rows[gr.acct];
+      const cy = gangCarry(gr.id, ym, r.baki);
+      if (!many) one = cy;
+      body.push({ cls: 'sub', c: [{ t: 'ગયા મહિના સુધીનું બાકી ' + pRs(cy.before) + '   +   આ મહિનાનું ' + pRs(r.baki) + '   =   ' + upto + ' ' + pRs(cy.end) + (cy.end < 0 ? ' (વધારે અપાયા)' : ''), span: cols.length, a: 'r' }] });
+    }
+    T.days += t.days;
+    T.earned += t.earned;
+    T.paid += t.paid;
+  }
+  T.days = Math.round(T.days * 1e6) / 1e6;
+  T.earned = r2(T.earned);
+  T.paid = r2(T.paid);
   if (body.length) {
-    const c = [{ t: 'કુલ', span: nd + 1 }, { t: num(T.days), a: 'r' }];
-    if (!mem) c.push(T.earned, T.paid, r2(T.earned - T.paid));
+    const c = [{ t: many ? (groups.length === G.groups.length ? 'કુલ (આખી site)' : 'કુલ (પસંદ કરેલી ગેંગ)') : 'કુલ', span: nd + 1 }, { t: num(T.days), a: 'r' }];
+    if (money) c.push(T.earned, T.paid, r2(T.earned - T.paid));
     body.push({ cls: 'tot', c });
   }
-  const g = scope && scope !== LOOSE ? gangOf(scope) : null;
   const kv = [['કુલ હાજરી', num(T.days)]];
-  if (!mem) kv.push(['કમાણી', pRs(T.earned)], ['ચૂકવ્યું', pRs(T.paid)], ['આ મહિનાનું બાકી', pRs(T.earned - T.paid)]);
+  if (money) kv.push(['કમાણી', pRs(T.earned)], ['ચૂકવ્યું', pRs(T.paid)], ['આ મહિનાનું બાકી', pRs(T.earned - T.paid)]);
+  if (money && one) kv.push(['ગયા મહિના સુધીનું બાકી', pRs(one.before)], [upto, pRs(one.end)]);
+  const single = groups.length === 1 && groups[0].id !== LOOSE ? gangOf(groups[0].id) : null;
+  const who = groups.length === G.groups.length && many ? 'બધા મજૂર અને ગેંગ' : groups.map(gname).join(', ');
+  const opts = [];
+  if (G.groups.length > 1) opts.push({ k: 'gangs', l: 'ગેંગ', items: G.groups.map((g) => [g.id, gname(g)]), v: pick });
+  opts.push({ k: 'names', l: 'દરેક મજૂરની લાઇન', v: o.names });
+  if (!mem) opts.push({ k: 'money', l: 'પૈસા (કમાણી / ઉપાડ / બાકી)', v: o.money });
+  if (money && groups.some((g) => g.acct >= 0 && gangOf(g.id))) opts.push({ k: 'prev', l: 'ગયા મહિનાનું બાકી', v: o.prev });
   return {
     id: 'grid',
     title: 'માસિક હાજરી પત્રક',
     sub: site.n + ' · ' + fmtYM(ym),
     orient: 'l',
-    file: 'Hajri_' + (site.code || site.n) + '_' + ym,
+    file: 'Hajri_' + (site.code || site.n) + (groups.length < G.groups.length || single ? '_' + groups.map(gname).join('_') : '') + '_' + ym,
+    opts,
     blocks: [
-      { k: 'info', items: [['Site', site.n], ['મહિનો', fmtYM(ym)], ['ગેંગ', g ? g.n : scope === LOOSE ? 'ગેંગ વગરના' : 'બધા મજૂર અને ગેંગ'], ['1 હાજરી', hpd() + ' કલાક']] },
-      { k: 'kv', items: kv },
+      { k: 'info', items: [['Site', site.n], ['મહિનો', fmtYM(ym)], ['ગેંગ', G.groups.length ? who : 'બધા મજૂર અને ગેંગ'], ['1 હાજરી', hpd() + ' કલાક']] },
+      { k: 'kv', items: kv, o: 'kv' },
       body.length ? { k: 'table', cls: 'mus', cols, rows: body } : { k: 'note', text: 'આ મહિને હાજરી નથી.' },
       {
         k: 'note',
+        o: 'note',
         text:
-          '1 = આખો દિવસ, ½ = અડધો, 1.5 / 2 = વધારે (OT કલાક ઉમેરાઈને), · = ભરી નથી = ગેરહાજર.' +
-          (mem ? '' : ' ઠેકેદારને પૈસા જતા હોય એ ગેંગના મજૂરની કમાણી ફક્ત જોવા માટે — ગણતરી "ગેંગ ખાતું" લાઇનમાં (માપ બિલ સાથે).'),
+          '1 = આખો દિવસ, ½ = અડધો, 1.5 / 2 = વધારે (OT કલાક ઉમેરાઈને), 0 = A ભરેલી (ગેરહાજર), · = ભરી નથી = ગેરહાજર.' +
+          (money && o.names ? ' ઠેકેદારને પૈસા જતા હોય એ ગેંગના મજૂરની કમાણી ફક્ત જોવા માટે — ગણતરી "ગેંગ ખાતું" લાઇનમાં (માપ બિલ સાથે).' : ''),
       },
-      { k: 'sign', labels: ['Supervisor', 'ઠેકેદાર / મુકાદમ', 'Convex Build'] },
+      { k: 'sign', o: 'sign', labels: ['Supervisor', single ? 'ઠેકેદાર — ' + (single.pt && nameOf(single.pt) ? nameOf(single.pt) : single.n) : 'ઠેકેદાર / મુકાદમ', 'Convex Build'] },
     ],
   };
 }
@@ -841,14 +935,15 @@ function docGang(gid) {
         ['હિસાબ', basisLabel(g) + (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + nameOf(g.pt) : '')],
       ],
     },
-    { k: 'kv', items: [['કુલ હાજરી', num(st.days)], ['કમાણી', pRs(st.earned)], ['ઉપાડ', pRs(st.upad)], ['હિસાબ ચૂકવ્યો', pRs(st.settle)], [st.baki < 0 ? 'વધારે અપાયા' : 'બાકી (આપવાના)', pRs(Math.abs(st.baki))]], n: 5 },
+    { k: 'kv', o: 'kv', items: [['કુલ હાજરી', num(st.days)], ['કમાણી', pRs(st.earned)], ['ઉપાડ', pRs(st.upad)], ['હિસાબ ચૂકવ્યો', pRs(st.settle)], [st.baki < 0 ? 'વધારે અપાયા' : 'બાકી (આપવાના)', pRs(Math.abs(st.baki))]], n: 5 },
   ];
-  if (st.byMapa || st.basis === 'mapa') blocks.push({ k: 'note', text: 'માપ પ્રમાણે ' + pRs(st.byMapa) + ' · હાજરી પ્રમાણે થાય ' + pRs(st.byAtt) + ' — કમાણીમાં દરેક દિવસ એ દિવસની રીત પ્રમાણે એક જ વાર ગણાયો છે.' });
-  blocks.push({ k: 'h', text: 'મહિના પ્રમાણે' });
+  if (st.byMapa || st.basis === 'mapa') blocks.push({ k: 'note', o: 'note', text: 'માપ પ્રમાણે ' + pRs(st.byMapa) + ' · હાજરી પ્રમાણે થાય ' + pRs(st.byAtt) + ' — કમાણીમાં દરેક દિવસ એ દિવસની રીત પ્રમાણે એક જ વાર ગણાયો છે.' });
+  blocks.push({ k: 'h', o: 'months', text: 'મહિના પ્રમાણે' });
   blocks.push(
     months.length
       ? {
           k: 'table',
+          o: 'months',
           cols: [
             { l: 'મહિનો', w: 22, cls: 'nw' },
             { l: 'હાજરી', w: 18, a: 'r' },
@@ -861,12 +956,13 @@ function docGang(gid) {
           ],
           rows: months,
         }
-      : { k: 'note', text: 'હજી હાજરી કે entry નથી.' },
+      : { k: 'note', o: 'months', text: 'હજી હાજરી કે entry નથી.' },
   );
   if (ent.length) {
-    blocks.push({ k: 'h', text: 'ઉપાડ, હિસાબ અને માપ બિલ', small: ent.length + ' entries' });
+    blocks.push({ k: 'h', o: 'ent', text: 'ઉપાડ, હિસાબ અને માપ બિલ', small: ent.length + ' entries' });
     blocks.push({
       k: 'table',
+      o: 'ent',
       cols: [{ l: 'તારીખ', w: 23, cls: 'nw' }, { l: 'પ્રકાર', w: 36 }, { l: 'વિગત', w: 68 }, { l: 'ખાતું / રીત', w: 32 }, { l: 'રકમ ₹', w: 28, a: 'r' }],
       rows: ent.map((r) => {
         const c = txCells(r, null);
@@ -874,8 +970,8 @@ function docGang(gid) {
       }),
     });
   }
-  blocks.push({ k: 'sign', labels: ['ઠેકેદાર / મુકાદમ', 'Convex Build'] });
-  return { id: 'gang', title: 'ગેંગ ખાતું', sub: g.n + ' · ' + nameOf(g.s), file: 'Gang_' + g.n, blocks };
+  blocks.push({ k: 'sign', o: 'sign', labels: [g.pt && nameOf(g.pt) ? 'ઠેકેદાર — ' + nameOf(g.pt) : 'ઠેકેદાર / મુકાદમ', 'Convex Build'] });
+  return { id: 'gang', title: 'ગેંગ ખાતું', sub: g.n + ' · ' + nameOf(g.s), file: 'Gang_' + g.n, blocks, optl: { months: 'મહિના પ્રમાણે', ent: 'ઉપાડ, હિસાબ અને માપ બિલ' } };
 }
 /** A labourer's own account (one who is paid himself): month by month, then his advances and settlements. */
 function docLab(id) {
@@ -908,29 +1004,31 @@ function docLab(id) {
   const dec = ent.some((r) => hasPaise(r.a)) ? 2 : 0;
   const blocks = [
     { k: 'info', items: [['મજૂર', l.n], ['Site', l.s ? nameOf(l.s) : '—'], ['ગેંગ', g ? g.n : 'ગેંગ વગર'], ['ભાવ', '₹' + NF.format(curRate(l)) + (l.k === 'G' ? ' / head' : ' / દિવસ')]] },
-    { k: 'kv', items: [['કુલ હાજરી', num(a.days)], ['કમાણી', pRs(a.earned)], ['ઉપાડ', pRs(a.upad)], ['હિસાબ ચૂકવ્યો', pRs(a.settle)], [a.baki < 0 ? 'વધારે અપાયા' : 'બાકી (આપવાના)', pRs(Math.abs(a.baki))]], n: 5 },
+    { k: 'kv', o: 'kv', items: [['કુલ હાજરી', num(a.days)], ['કમાણી', pRs(a.earned)], ['ઉપાડ', pRs(a.upad)], ['હિસાબ ચૂકવ્યો', pRs(a.settle)], [a.baki < 0 ? 'વધારે અપાયા' : 'બાકી (આપવાના)', pRs(Math.abs(a.baki))]], n: 5 },
   ];
-  if (g && g.pm !== 'member') blocks.push({ k: 'note', text: '"' + g.n + '" ગેંગના પૈસા ઠેકેદારને, ગેંગના એક ખાતામાં ગણાય: અહીં એની હાજરી અને એની રકમ ફક્ત જોવા માટે.' });
-  blocks.push({ k: 'h', text: 'મહિના પ્રમાણે' });
+  if (g && g.pm !== 'member') blocks.push({ k: 'note', o: 'note', text: '"' + g.n + '" ગેંગના પૈસા ઠેકેદારને, ગેંગના એક ખાતામાં ગણાય: અહીં એની હાજરી અને એની રકમ ફક્ત જોવા માટે.' });
+  blocks.push({ k: 'h', o: 'months', text: 'મહિના પ્રમાણે' });
   blocks.push(
     months.length
       ? {
           k: 'table',
+          o: 'months',
           cols: [{ l: 'મહિનો', w: 30, cls: 'nw' }, { l: 'હાજરી', w: 24, a: 'r' }, { l: 'કમાણી ₹', w: 33, a: 'r', k: 'm' }, { l: 'ઉપાડ ₹', w: 33, a: 'r', k: 'm' }, { l: 'ચૂકવ્યો ₹', w: 33, a: 'r', k: 'm' }, { l: 'પછી બાકી ₹', w: 33, a: 'r', k: 'm' }],
           rows: months,
         }
-      : { k: 'note', text: 'હજી હાજરી નથી.' },
+      : { k: 'note', o: 'months', text: 'હજી હાજરી નથી.' },
   );
   if (ent.length) {
-    blocks.push({ k: 'h', text: 'ઉપાડ અને હિસાબ', small: ent.length + ' entries' });
+    blocks.push({ k: 'h', o: 'ent', text: 'ઉપાડ અને હિસાબ', small: ent.length + ' entries' });
     blocks.push({
       k: 'table',
+      o: 'ent',
       cols: [{ l: 'તારીખ', w: 24, cls: 'nw' }, { l: 'પ્રકાર', w: 40 }, { l: 'વિગત', w: 56 }, { l: 'ખાતું / રીત', w: 36 }, { l: 'રકમ ₹', w: 30, a: 'r' }],
       rows: ent.map((r) => ({ c: [fmtDY(r.d), { t: TYPES[r.t].l, cls: 'b' }, r.n || '', (nameOf(r.p) ? nameOf(r.p) + ' · ' : '') + (MODE_L[r.m] || 'Cash'), { t: pAmt(r.a, dec), a: 'r' }] })),
     });
   }
-  blocks.push({ k: 'sign', labels: ['મજૂરની સહી / અંગૂઠો', 'Convex Build'] });
-  return { id: 'lab', title: 'મજૂર ખાતું', sub: l.n + (l.s ? ' · ' + nameOf(l.s) : ''), file: 'Labour_' + l.n, blocks };
+  blocks.push({ k: 'sign', o: 'sign', labels: ['મજૂરની સહી / અંગૂઠો', 'Convex Build'] });
+  return { id: 'lab', title: 'મજૂર ખાતું', sub: l.n + (l.s ? ' · ' + nameOf(l.s) : ''), file: 'Labour_' + l.n, blocks, optl: { months: 'મહિના પ્રમાણે', ent: 'ઉપાડ અને હિસાબ' } };
 }
 /** A supervisor's cash: what he was given, what he spent, what he should hold — every movement, oldest first. */
 function docPool(pid) {
@@ -955,20 +1053,20 @@ function docPool(pid) {
   if (Math.round(st.bal.upi)) kv.push(['UPI', pRs(st.bal.upi)]);
   const blocks = [
     { k: 'info', items: [['ખાતું', nameOf(pid) || 'site cash'], ['તારીખ', fmtDY(todayISO())], ['લેવડ-દેવડ', String(st.moves.length)], ['સ્વીકાર બાકી', st.unacked.length ? st.unacked.length + ' advance' : 'નથી']] },
-    { k: 'kv', items: kv },
+    { k: 'kv', o: 'kv', items: kv },
   ];
-  if (st.last) blocks.push({ k: 'note', text: 'છેલ્લી રોકડ ગણતરી ' + fmtDY(st.last.d) + ': ' + pRs(st.last.a) + ' · હિસાબ મુજબ ' + pRs(st.lastCalc) + ' · ફરક ' + pRs(st.lastDiff, true) });
+  if (st.last) blocks.push({ k: 'note', o: 'note', text: 'છેલ્લી રોકડ ગણતરી ' + fmtDY(st.last.d) + ': ' + pRs(st.last.a) + ' · હિસાબ મુજબ ' + pRs(st.lastCalc) + ' · ફરક ' + pRs(st.lastDiff, true) });
   blocks.push(
     body.length
       ? { k: 'table', cols: [{ l: 'તારીખ', w: 23, cls: 'nw' }, { l: 'વિગત', w: 66 }, { l: 'રીત', w: 16 }, { l: 'મળ્યા ₹', w: 26, a: 'r' }, { l: 'ખર્ચ / પાછા ₹', w: 26, a: 'r' }, { l: 'બેલેન્સ ₹', w: 30, a: 'r' }], rows: body }
       : { k: 'note', text: 'હજી કોઈ લેવડ-દેવડ નથી.' },
   );
   if (st.counts.length) {
-    blocks.push({ k: 'h', text: 'રોકડ ગણતરી' });
-    blocks.push({ k: 'table', cols: [{ l: 'તારીખ', w: 30, cls: 'nw' }, { l: 'નોંધ', w: 116 }, { l: 'ગણી ₹', w: 40, a: 'r', k: 'm' }], rows: st.counts.slice(0, 12).map((c) => [fmtDY(c.d), c.n || '', c.a]) });
+    blocks.push({ k: 'h', o: 'counts', text: 'રોકડ ગણતરી' });
+    blocks.push({ k: 'table', o: 'counts', cols: [{ l: 'તારીખ', w: 30, cls: 'nw' }, { l: 'નોંધ', w: 116 }, { l: 'ગણી ₹', w: 40, a: 'r', k: 'm' }], rows: st.counts.slice(0, 12).map((c) => [fmtDY(c.d), c.n || '', c.a]) });
   }
-  blocks.push({ k: 'sign', labels: ['Supervisor', 'Convex Build'] });
-  return { id: 'pool', title: 'Supervisor હિસાબ', sub: nameOf(pid) || 'site cash', file: 'Cash_' + (nameOf(pid) || 'pool'), blocks };
+  blocks.push({ k: 'sign', o: 'sign', labels: ['Supervisor', 'Convex Build'] });
+  return { id: 'pool', title: 'Supervisor હિસાબ', sub: nameOf(pid) || 'site cash', file: 'Cash_' + (nameOf(pid) || 'pool'), blocks, optl: { counts: 'રોકડ ગણતરી' } };
 }
 /** Any screen as it stands: its figures, tables and lists read off the screen itself (so they cannot differ from it). */
 function docFromDom(root, title, sub, file) {
@@ -1035,11 +1133,11 @@ function docFromDom(root, title, sub, file) {
         if (b) blocks.push(b);
       } else if (c.matches('select')) blocks.push({ k: 'note', text: c.options[c.selectedIndex] ? c.options[c.selectedIndex].text : '' });
       else if (c.matches('.note,.warn')) {
-        if (!c.querySelector('button')) blocks.push({ k: 'note', text: pText(plain(c)) });
+        if (!c.querySelector('button')) blocks.push({ k: 'note', o: 'note', text: pText(plain(c)) });
       } else if (c.matches('.card')) {
         if (c.querySelector('.kpis,table.rep,.list')) walk(c); // a card of buttons only (Export / Backup) is not for paper
       } else if (c.matches('.scrollx,.gcard,.wrapc,.sh-b')) walk(c);
-      else if (c.matches('div.small,div.sub') && !c.querySelector('button')) blocks.push({ k: 'note', text: pText(plain(c)) });
+      else if (c.matches('div.small,div.sub') && !c.querySelector('button')) blocks.push({ k: 'note', o: 'note', text: pText(plain(c)) });
     }
   };
   walk(root);
@@ -1089,7 +1187,93 @@ function a4Docs() {
 }
 
 /* ===================== the A4 view ===================== */
-const Prt = { docs: [], doc: null, pages: [], zoom: false };
+const Prt = { docs: [], doc: null, pages: [], zoom: false, opt: {} };
+/* ----- "PDF માં શું બતાવવું": what a paper shows, chosen before it is printed or sent ----- */
+// A paper offers its choices in `doc.opts` ({k, l, v} a tick; {k, l, items: [[id, label]], v: [ids]} which of a set, e.g.
+// which gangs). Parts of a paper that can be left out carry `o` (a key of A4_PARTS, or of the paper's own `optl`).
+// Ticks are kept on this device, per paper; which gangs is not (it follows the page the A4 view was opened from).
+const A4_PARTS = { kv: 'ઉપરના સરવાળા', note: 'નીચેની નોંધ', sign: 'સહીની જગ્યા' };
+const A4O_KEY = 'ct_a4o';
+function a4Saved() {
+  try {
+    return JSON.parse(localStorage.getItem(A4O_KEY) || '{}') || {};
+  } catch (e) {
+    return {};
+  }
+}
+/** The choices of paper `id` for the keys of `defs`: as ticked in this view or before on this device, else `defs`. */
+function a4o(id, defs) {
+  if (!Prt.opt[id]) Prt.opt[id] = Object.assign({}, a4Saved()[id] || {});
+  const o = Prt.opt[id],
+    out = {};
+  for (const k of Object.keys(defs)) out[k] = o[k] === undefined ? defs[k] : o[k];
+  return out;
+}
+/** Which of a set (gangs) the paper takes: as ticked in this view, else `def`; never none. */
+function a4Set(id, k, all, def) {
+  if (!Prt.opt[id]) a4o(id, {});
+  const v = Prt.opt[id][k];
+  const pick = (Array.isArray(v) ? v : def).filter((x) => all.includes(x));
+  return pick.length ? pick : all.slice();
+}
+/** After a paper is built: its parts that can be left out become ticks, and the parts not ticked are taken out. */
+function a4Finish(doc) {
+  if (!doc) return doc;
+  const names = Object.assign({}, A4_PARTS, doc.optl || {});
+  const own = Object.keys(doc.optl || {});
+  const tags = [...new Set(doc.blocks.map((b) => b.o).filter((k) => names[k]))].sort((a, b) => (own.includes(b) ? 1 : 0) - (own.includes(a) ? 1 : 0)); // the paper's own parts first
+  const o = a4o(doc.id, Object.fromEntries(tags.map((k) => [k, true])));
+  doc.opts = (doc.opts || []).concat(tags.map((k) => ({ k, l: names[k], v: o[k] })));
+  doc.blocks = doc.blocks.filter((b) => !b.o || o[b.o] !== false);
+  return doc;
+}
+function a4OptsHtml(doc) {
+  const os = (doc && doc.opts) || [];
+  if (!os.length) return '';
+  const chip = (k, v, on, l) => '<button class="chip sm' + (on ? ' on' : '') + '" data-act="a4-opt" data-k="' + k + '"' + (v ? ' data-v="' + esc(v) + '"' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '">' + (on ? '✓ ' : '') + esc(l) + '</button>';
+  let h = '<div class="prt-opts" id="prt-o"><div class="prt-oh">PDF માં શું બતાવવું</div>';
+  for (const x of os.filter((y) => y.items)) h += '<div class="chipwrap"><span class="prt-ol">' + esc(x.l) + ':</span>' + x.items.map(([v, l]) => chip(x.k, v, x.v.includes(v), l)).join('') + '</div>';
+  const ticks = os.filter((y) => !y.items);
+  if (ticks.length) h += '<div class="chipwrap">' + ticks.map((x) => chip(x.k, '', x.v, x.l)).join('') + '</div>';
+  return h + '</div>';
+}
+/** A tick of "PDF માં શું બતાવવું" changed: the paper is made again at once, so what is seen is what prints. */
+function a4Toggle(k, v) {
+  if (!Prt.doc) return;
+  const id = Prt.doc.id;
+  const x = (Prt.doc.opts || []).find((y) => y.k === k);
+  if (!x) return;
+  const o = Prt.opt[id] || (Prt.opt[id] = {});
+  if (x.items) {
+    const cur = x.v.slice();
+    const i = cur.indexOf(v);
+    if (i >= 0) {
+      if (cur.length === 1) return toast('ઓછામાં ઓછી એક રાખો');
+      cur.splice(i, 1);
+    } else cur.push(v);
+    o[k] = x.items.map((it) => it[0]).filter((y) => cur.includes(y)); // in the paper's own order
+  } else {
+    o[k] = !x.v;
+    const keep = {};
+    for (const [kk, vv] of Object.entries(o)) if (typeof vv === 'boolean') keep[kk] = vv;
+    try {
+      const all = a4Saved();
+      all[id] = keep;
+      localStorage.setItem(A4O_KEY, JSON.stringify(all));
+    } catch (e) {}
+  }
+  const pick = Prt.docs.find((d) => d[0] === id);
+  let doc = null;
+  try {
+    doc = pick && a4Finish(pick[2]());
+  } catch (e) {
+    console.error(e);
+  }
+  if (!doc) return toast('આ પાનું બની શક્યું નહીં');
+  Prt.doc = doc;
+  Prt.pages = paginate(doc);
+  renderA4();
+}
 function ensurePgCss() {
   if (document.getElementById('pgcss')) return;
   const st = document.createElement('style');
@@ -1097,10 +1281,12 @@ function ensurePgCss() {
   st.textContent = PG_CSS;
   document.head.appendChild(st);
 }
-/** Open the A4 view on the paper `id` (or the first one that fits this screen). */
-async function openA4(id) {
+/** Open the A4 view on the paper `id` (or the first one that fits this screen). `keep`: another paper of the same view
+ *  (its choice of gangs stays); otherwise the view opens fresh from the page it was called from. */
+async function openA4(id, keep) {
   const docs = a4Docs();
   if (!docs.length) return toast('અહીં print કરવા જેવું કંઈ નથી');
+  if (!keep) Prt.opt = {};
   ensurePgCss();
   try {
     // the sheets are measured, so the letters have to be the real ones first
@@ -1109,7 +1295,7 @@ async function openA4(id) {
   const pick = docs.find((d) => d[0] === id) || docs[0];
   let doc = null;
   try {
-    doc = pick[2]();
+    doc = a4Finish(pick[2]());
   } catch (e) {
     console.error(e);
   }
@@ -1151,6 +1337,7 @@ function renderA4() {
       ? '<div class="prt-docs chips">' + Prt.docs.map((d) => '<button class="chip' + (d[0] === doc.id ? ' on' : '') + '" data-act="a4-doc" data-k="' + d[0] + '">' + esc(d[1]) + '</button>').join('') + '</div>'
       : '') +
     '<div class="prt-scroll" id="prt-s">' +
+    a4OptsHtml(doc) +
     Prt.pages.map((p, i) => '<div class="pgwrap' + (land ? ' l' : '') + '">' + pageHtml(doc, p, i, n, Prt.stamp) + '</div>').join('') +
     '</div><div class="prt-foot"><button class="btn pri grow" data-act="a4-print">' +
     icon('printer') +

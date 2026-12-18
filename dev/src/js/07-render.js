@@ -23,11 +23,18 @@ function render() {
 /** A KPI value never hides digits behind "…": a long one gets a smaller font; two amounts ("₹8,325 / ₹1,800") that
  *  still do not fit go on two lines (the break is only at the spaces, never inside a number). */
 function fitKpis(root) {
+  const rg = document.createRange();
   for (const el of $$('.kpi .v', root || document)) {
     el.style.fontSize = '';
     el.style.whiteSpace = '';
     const big = parseFloat(getComputedStyle(el).fontSize) || 22;
-    const over = () => el.scrollWidth > el.clientWidth; // even 1 px more shows "…"
+    // even a fraction of a pixel more shows "…": scrollWidth is a whole number and misses it ("₹30,500 / ₹35,0…"), so the
+    // letters themselves are measured against the box
+    const over = () => {
+      if (el.scrollWidth > el.clientWidth) return true;
+      rg.selectNodeContents(el);
+      return rg.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.05;
+    };
     let fs = big;
     while (over() && fs > 16) el.style.fontSize = --fs + 'px';
     if (over() && /\s/.test(el.textContent.trim())) {

@@ -3,6 +3,10 @@ const LOOSE = '_loose'; // labourers who are in no gang
 function seeRates() {
   return !isMember() || can('upad') || can('rep');
 }
+/** A gang's or labourer's balance in words: "બાકી ₹…" (to be paid), or "વધારે અપાયા ₹…" when more was paid than earned. */
+function bakiWords(v) {
+  return v < 0 ? '<span class="exp">વધારે અપાયા ' + money(-v) + '</span>' : 'બાકી ' + money(v);
+}
 /** Work kinds with at least one gang at this site, each with its gangs; labourers in no gang as a last kind. A stopped
  *  gang (or labourer) still shows on the days it worked, so an old day reads the same as it did then. */
 function hajriCats(site) {
@@ -127,7 +131,7 @@ function hajriOverview(site, cats, d) {
             esc(g.n) +
             ' <span class="tag exp">બંધ</span></div><div class="t2">' +
             esc(wkLabel(g.wk)) +
-            (seeRates() ? ' · બાકી ' + money(gangStats(g.id).baki) : '') +
+            (seeRates() ? ' · ' + bakiWords(gangStats(g.id).baki) : '') +
             '</div></div><span class="mut">›</span></button>',
         )
         .join('') +
@@ -165,7 +169,7 @@ function hajriOverview(site, cats, d) {
               '</div><div class="t2">' +
               (g.md === 'count' ? 'ગણતરીથી' : gangMembers(g.id).filter((l) => l.act !== false).length + ' મજૂર') +
               (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + esc(nameOf(g.pt)) : '') +
-              (st ? ' · બાકી ' + money(st.baki) : '') +
+              (st ? ' · ' + bakiWords(st.baki) : '') +
               '</div></div><div class="amt num' +
               (t.h ? '' : ' mut') +
               '">' +
@@ -180,7 +184,8 @@ function hajriOverview(site, cats, d) {
     .join('');
   return (
     dayKpis(site, d) +
-    (can('att') && n ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="">✓ બધી ગેંગ: ગઈ વખત જેવી / બધા P</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    // no "fill every gang" here: a gang is filled on its own page, where its names are in sight
+    (can('att') && n ? '<div class="chipwrap acts"><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
     rows +
     (loose
       ? '<div class="sub">ગેંગ વગરના</div><div class="list"><button class="it" data-act="hw" data-w="' +
@@ -256,10 +261,12 @@ function gangPage(g, d) {
         money((since || st).earned) +
         ' / <span class="upad">' +
         money((since || st).upad) +
-        '</span></div></div><div class="kpi"><div class="l">બાકી (કુલ)</div><div class="v num ' +
+        '</span></div></div><div class="kpi"><div class="l">' +
+        (st.baki < 0 ? 'વધારે અપાયા (કુલ)' : 'બાકી (કુલ)') +
+        '</div><div class="v num ' +
         (st.baki >= 0 ? 'inc' : 'exp') +
         '">' +
-        money(st.baki) +
+        money(Math.abs(st.baki)) +
         '</div></div>'
       : '') +
     '</div>' +
@@ -370,10 +377,12 @@ function gangListBody(gid) {
       money(st.settle) +
       '</div></div><div class="kpi"><div class="l">કમાણી</div><div class="v num">' +
       money(st.earned) +
-      '</div></div><div class="kpi"><div class="l">બાકી (કુલ)</div><div class="v num ' +
+      '</div></div><div class="kpi"><div class="l">' +
+      (st.baki < 0 ? 'વધારે અપાયા (કુલ)' : 'બાકી (કુલ)') +
+      '</div><div class="v num ' +
       (st.baki >= 0 ? 'inc' : 'exp') +
       '">' +
-      money(st.baki) +
+      money(Math.abs(st.baki)) +
       '</div></div></div>' +
       (ent.length ? list : '<div class="note">હજી કોઈ ઉપાડ / ખર્ચી નથી.</div>') +
       '<div class="small mut" style="margin-top:8px">' +
@@ -433,9 +442,10 @@ function memberRows(g, d) {
   const cAtt = can('att');
   return (
     (cAtt
-      ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="' +
+      ? '<div class="chipwrap acts"><button class="chip" data-act="allpresent" data-scope="' +
         g.id +
         '">✓ બધા P</button>' +
+        (ms.length ? '<button class="chip" data-act="aslast" data-scope="' + g.id + '">↺ ગઈ વખત જેવી</button>' : '') +
         (g.pm === 'member' && can('upad') && ms.length ? '<button class="chip" data-act="kharchi" data-scope="' + g.id + '">₹ બધાને ખર્ચી</button>' : '') +
         '<button class="chip" data-act="lab-new" data-g="' +
         g.id +
@@ -498,7 +508,7 @@ function countRows(g, d) {
     .join('');
   const t = gangToday(g, d);
   return (
-    (cAtt ? '<div class="chips"><button class="chip" data-act="allpresent" data-scope="' + g.id + '">✓ ગઈ વખત જેટલા</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    (cAtt ? '<div class="chipwrap acts"><button class="chip" data-act="allpresent" data-scope="' + g.id + '">↺ ગઈ વખત જેટલા</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
     '<div class="list">' +
     rows +
     '</div><div class="note">કુલ ' +
@@ -514,8 +524,9 @@ function looseRows(site, loose, d) {
   const cAtt = can('att');
   return (
     (cAtt || can('upad')
-      ? '<div class="chips">' +
+      ? '<div class="chipwrap acts">' +
         (cAtt ? '<button class="chip" data-act="allpresent" data-scope="' + LOOSE + '">✓ બધા P</button>' : '') +
+        (cAtt && loose.length ? '<button class="chip" data-act="aslast" data-scope="' + LOOSE + '">↺ ગઈ વખત જેવી</button>' : '') +
         (can('upad') && loose.length ? '<button class="chip" data-act="kharchi" data-scope="' + LOOSE + '">₹ બધાને ખર્ચી</button>' : '') +
         (cAtt ? '<button class="chip" data-act="lab-new">+ મજૂર</button>' : '') +
         '</div>'

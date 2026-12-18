@@ -103,7 +103,7 @@ window.LF = {
     LF.go('hajri', { site, ym, hw: '', hg: '', grid: true });
     const out = {
       kpis: LF.kpis(document.querySelector('#vc > .kpis') || document.createElement('div')),
-      rows: [...document.querySelectorAll('#vc table.grid tbody tr')].map((tr) => {
+      rows: [...document.querySelectorAll('#vc table.grid tbody tr:not(.grp):not(.gsum)')].map((tr) => { // a gang's heading and total lines are not rows of a name
         const b = tr.querySelector('td.nm button');
         return { id: b.dataset.l || b.dataset.g, kind: b.dataset.l ? 'lab' : 'gang', tds: [...tr.children].map((td) => LF.txt(td)) };
       }),

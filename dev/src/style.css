@@ -126,6 +126,8 @@ b,strong{font-weight:var(--wS)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chipwrap{display:flex;flex-wrap:wrap;gap:8px}
+.mnav{display:inline-flex;gap:4px}
+.chip.ar{min-width:36px;padding:4px 10px;justify-content:center}
 .chip .cnt{font-size:12px;font-weight:var(--wS);color:var(--mut);font-variant-numeric:tabular-nums;min-width:8px;text-align:center}
 .chip.on .cnt{color:inherit;opacity:.85}
 .chip.add{border-style:dashed;border-color:var(--teal);color:var(--teal-d)}
@@ -244,6 +246,10 @@ table.grid td.h{background:var(--upad-bg);color:var(--upad);font-weight:var(--wS
 table.grid td.a{color:var(--mut)}
 table.grid td.o{background:var(--lin-bg);color:var(--lin);font-weight:var(--wS)}
 table.grid td.sun,table.grid th.sun{background:var(--soft)}
+table.grid tr.grp td{background:var(--soft);text-align:left;font-weight:var(--wS);color:var(--fg);padding:6px 0}
+table.grid tr.grp .gl{position:sticky;left:0;display:inline-block;padding:0 8px;white-space:nowrap}
+table.grid tr.grp .gsub{font-weight:var(--wB);color:var(--mut);font-size:12.5px}
+table.grid tr.gsum td{font-weight:var(--wS);border-top:1.5px solid var(--fg2)}
 .scrollx{overflow-x:auto;max-width:100%;border:var(--bw) solid var(--line);border-radius:var(--radius);background:var(--card)}
 table.rep{width:100%;border-collapse:collapse;font-size:14px}
 table.rep th,table.rep td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -350,10 +356,15 @@ table.rep tr[data-act]{cursor:pointer}
 .pgwrap{position:relative;margin:0 auto 12px;background:#fff;box-shadow:0 1px 8px rgba(15,17,21,.22);overflow:hidden}
 .pgwrap>.pg{position:absolute;left:0;top:0;transform-origin:0 0}
 .prt-foot{flex:none;display:flex;gap:8px;padding:10px var(--gr) calc(10px + env(safe-area-inset-bottom,0px)) var(--gl);background:var(--card);border-top:1px solid var(--line)}
+.prt-opts{max-width:760px;margin:0 auto 12px;padding:10px 12px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.prt-oh{font-weight:var(--wS);font-size:14.5px;margin-bottom:8px;color:var(--fg)}
+.prt-opts .chipwrap{gap:6px;align-items:center}
+.prt-opts .chipwrap+.chipwrap{margin-top:8px}
+.prt-ol{font-size:13px;color:var(--mut);margin-right:2px}
 @media print{
   html.a4-open:root{padding:0!important}
   html.a4-open,html.a4-open body{height:auto!important;background:#fff!important;overflow:visible!important}
-  html.a4-open body::before,html.a4-open #app,html.a4-open #sheets,html.a4-open #toasts,html.a4-open #stale,html.a4-open #upd,html.a4-open .prt-bar,html.a4-open .prt-docs,html.a4-open .prt-foot{display:none!important}
+  html.a4-open body::before,html.a4-open #app,html.a4-open #sheets,html.a4-open #toasts,html.a4-open #stale,html.a4-open #upd,html.a4-open .prt-bar,html.a4-open .prt-docs,html.a4-open .prt-opts,html.a4-open .prt-foot{display:none!important}
   html.a4-open #prt{position:static!important;display:block!important;background:none!important}
   html.a4-open .prt-scroll{overflow:visible!important;padding:0!important}
   /* a hair under A4 (the sheet itself stays 210 x 297, its last 0.2 mm of white is cut): a browser that finds the page

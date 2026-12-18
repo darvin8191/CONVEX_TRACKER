@@ -77,8 +77,16 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
     const out = {};
     for (const [name, js] of STATES) {
       await page.evaluate(js);
-      // what the screen says, whatever it looks like: the text of the content box, and each party's page
-      out[name] = await page.evaluate(() => document.querySelector('#vc').textContent.replace(/\s+/g, ' ').trim());
+      // what the screen says, whatever it looks like: the text of the content box, and each party's page. The month
+      // register is read line by line, in any order (from v1.5.4 its lines come gang by gang, under a heading per gang)
+      out[name] = await page.evaluate(() => {
+        const grid = document.querySelector('#vc table.grid');
+        if (!grid) return document.querySelector('#vc').textContent.replace(/\s+/g, ' ').trim();
+        const t = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+        const rows = Array.from(grid.querySelectorAll('tbody tr:not(.grp):not(.gsum)')).map(t).sort();
+        const rest = Array.from(document.querySelector('#vc').children).filter((c) => !c.contains(grid)).map(t);
+        return rest.join(' ') + ' | ' + t(grid.querySelector('thead')) + ' | ' + rows.join(' / ');
+      });
     }
     const parties = await page.evaluate(() => [...S.rec.values()].filter((r) => r.t === 'party' && !r.x).map((r) => r.id).sort());
     for (const pid of parties) {
@@ -132,6 +140,16 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
     // total) as "મૂડીમાંથી ₹…" where it read "−₹…"
     [/મારી મૂડી — [\s\S]*?ગણાતી નથી\./g, ''],
     [/મૂડીમાંથી ₹/g, '−₹'],
+    // v1.5.4 — હાજરી → બધા has no button that fills every gang; a gang's page has "↺ ગઈ વખત જેવી" and the head-count
+    // gang's button reads "↺ ગઈ વખત જેટલા"; a balance below zero reads "વધારે અપાયા ₹…"; the grid's note explains 0
+    [/✓ બધી ગેંગ: ગઈ વખત જેવી \/ બધા P/g, ''],
+    [/↺ ગઈ વખત જેવી/g, ''],
+    [/[✓↺] ગઈ વખત જેટલા/g, 'ગઈ વખત જેટલા'],
+    [/વધારે અપાયા \(કુલ\)₹/g, 'બાકી (કુલ)−₹'],
+    [/વધારે અપાયા ₹/g, 'બાકી −₹'],
+    [/, 0 = A ભરેલી, · = ભરી નથી — બંને ગેરહાજર\./g, ', · = ભરી નથી = ગેરહાજર.'],
+    // …and the ખર્ચ tab's month ‹ › stand beside the month instead of at the end of the row
+    [/[‹›]/g, '', /^entries /],
   ];
   const plain = (t, name) => INTENDED.reduce((x, [re, to, only]) => (!only || only.test(name) ? x.replace(re, to) : x), t);
   for (const k of Object.keys(before.screens)) before.screens[k] = plain(before.screens[k], k);

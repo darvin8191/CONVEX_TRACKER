@@ -257,7 +257,10 @@ document.addEventListener('click', async (e) => {
       openA4();
       break;
     case 'a4-doc':
-      openA4(el.dataset.k);
+      openA4(el.dataset.k, true);
+      break;
+    case 'a4-opt':
+      a4Toggle(el.dataset.k, el.dataset.v);
       break;
     case 'a4-close':
       closeA4();
@@ -520,6 +523,9 @@ document.addEventListener('click', async (e) => {
     }
     case 'allpresent':
       allPresent(el.dataset.scope || '');
+      break;
+    case 'aslast':
+      allPresent(el.dataset.scope || '', 'last');
       break;
     case 'hw':
       UI.hw = el.dataset.w || '';

@@ -268,8 +268,9 @@ async function exportGrid() {
   const ym = UI.ym;
   const scope = UI.hw === LOOSE ? LOOSE : UI.hw && UI.hg ? UI.hg : '';
   const G = gridRows(site, ym, scope);
-  const rows = G.rows.map((r) => {
-    const row = { Name: r.n };
+  const gangOfRow = (i) => (G.groups.find((g) => i >= g.from && i < g.to) || { label: '' }).label; // the rows come gang by gang
+  const rows = G.rows.map((r, i) => {
+    const row = { Name: r.n, Gang: gangOfRow(i) };
     r.cells.forEach((v, i) => (row[String(i + 1)] = v == null ? '' : v));
     row.Days = r.days;
     row.Earned = r.earned;

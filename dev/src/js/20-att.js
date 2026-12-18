@@ -120,40 +120,84 @@ function gangAttOn(gid, d) {
   const r = S.rec.get(gid + '_' + d);
   return r && r.t === 'att' && !r.x ? r : null;
 }
-/** "✓ બધા હાજર": P for every labourer of the open gang (or of the site) not marked yet; a head-count gang gets the
- *  counts of its last day (within a week). */
-function allPresent(scope) {
+/** How far back "the last time" is looked for: a month, so a gang that was off for a week or two still finds its day. */
+const LAST_DAYS = 31;
+/**
+ * Fills the open gang's day in one tap. Nothing already marked on this day is changed, and the toast can undo it.
+ *  - "✓ બધા P" (no `mode`): P for every labourer of the gang (or of the site) not marked yet.
+ *  - "↺ ગઈ વખત જેવી" (`mode` 'last'): each of them as he was on the gang's last day with hajri before this one: P, ½,
+ *    1½ or 2. OT hours are not copied (they belong to one day). Who was not present on that day (absent, or not in
+ *    the gang yet) stays unmarked, which is A.
+ * A head-count gang gets the counts of its last day with heads either way ("↺ ગઈ વખત જેટલા").
+ */
+function allPresent(scope, mode) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
-  if (attClosed(site, d, () => allPresent(scope))) return;
+  const last = mode === 'last';
+  if (attClosed(site, d, () => allPresent(scope, mode))) return;
   const made = [];
-  let mixed = 0; // gangs left out: that day is filled the other way already (one kind a day)
-  const gangs = scope === '_loose' ? [] : gangsForSite(site.id).filter((g) => g.act !== false && (!scope || g.id === scope));
-  const labs = labsForSite(site.id).filter((l) => (scope === '_loose' ? !l.g || !gangOf(l.g) : !scope ? true : l.g === scope));
+  let mixed = 0, // gangs / labourers left out: that day is filled the other way already (one kind a day)
+    gone = 0, // "as last time": not present on the day copied from, so left unmarked
+    from = '', // the day copied from
+    noPrev = 0; // a gang with nothing to copy from within LAST_DAYS
+  const gangs = scope === LOOSE ? [] : gangsForSite(site.id).filter((g) => g.act !== false && (!scope || g.id === scope));
+  const labs = labsForSite(site.id).filter((l) => (scope === LOOSE ? !l.g || !gangOf(l.g) : !scope ? true : l.g === scope));
   for (const g of gangs) {
     if (g.md !== 'count' || gangAttOn(g.id, d)) continue;
     if (otherKindOn(g, d, 'count')) {
       mixed++;
       continue;
     }
-    let last = null;
-    for (let i = 1; i <= 7 && !last; i++) last = gangAttOn(g.id, addDays(d, -i));
-    if (!last || !last.c) continue;
+    let prev = null;
+    for (let i = 1; i <= LAST_DAYS && !prev; i++) {
+      const a = gangAttOn(g.id, addDays(d, -i));
+      if (a && a.c && Object.keys(a.c).some((k) => Number(a.c[k]) > 0)) prev = a; // a day it came (a day of 0 heads is skipped)
+    }
+    if (!prev) {
+      noPrev++;
+      continue;
+    }
+    if (!from || prev.d > from) from = prev.d;
     const id = g.id + '_' + d;
     const ex = S.rec.get(id);
     made.push({ id, prev: ex ? Object.assign({}, ex) : null });
-    putLocal(Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: g.id }, { s: site.id, d, c: Object.assign({}, last.c), x: false }), { silent: true });
+    const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: g.id }, { s: site.id, d, c: Object.assign({}, prev.c), x: false });
+    delete r.oh; // a line taken out earlier and filled again does not bring back its old OT hours
+    putLocal(r, { silent: true });
   }
-  for (const l of labs) {
+  const named = labs.filter((l) => !(l.g && gangOf(l.g) && (gangOf(l.g).md === 'count' || gangOf(l.g).act === false))); // not counted by heads, not a stopped gang
+  // "as last time": the last day before this one on which any of them had hajri here
+  let src = '';
+  if (last && named.length)
+    for (let i = 1; i <= LAST_DAYS && !src; i++) {
+      const dd = addDays(d, -i);
+      if (
+        named.some((l) => {
+          const a = attOn(l.id, dd);
+          return !!a && a.s === site.id && a.v > 0;
+        })
+      )
+        src = dd;
+    }
+  if (last && named.length && !src) noPrev++;
+  for (const l of named) {
     if (attOn(l.id, d)) continue;
-    if (l.g && gangOf(l.g) && (gangOf(l.g).md === 'count' || gangOf(l.g).act === false)) continue; // counted by heads, or a gang that is not working
     if (l.g && otherKindOn(gangOf(l.g), d, 'names')) {
       mixed++;
       continue;
     }
     let v = 1;
-    if (l.k === 'G') {
+    if (last) {
+      if (!src) continue;
+      const p = attOn(l.id, src);
+      if (!p || p.s !== site.id || !(p.v > 0)) {
+        gone++;
+        continue;
+      }
+      v = p.v;
+      from = src;
+    } else if (l.k === 'G') {
       for (let i = 1; i <= 7; i++) {
         const p = attOn(l.id, addDays(d, -i));
         if (p && p.v > 0) {
@@ -165,11 +209,21 @@ function allPresent(scope) {
     const id = l.id + '_' + d;
     const ex = S.rec.get(id);
     made.push({ id, prev: ex ? Object.assign({}, ex) : null });
-    putLocal(Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', l: l.id }, { s: site.id, d, v, x: false }), { silent: true });
+    const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', l: l.id }, { s: site.id, d, v, x: false });
+    delete r.oh; // a line taken out earlier and filled again does not bring back its old OT hours
+    putLocal(r, { silent: true });
   }
   render();
+  const heads = made.length && !made.some((m) => S.rec.get(m.id) && S.rec.get(m.id).l); // only head counts were written
+  const said = !made.length
+    ? ''
+    : heads
+      ? fmtD(from) + ' જેટલા માણસ ભર્યા'
+      : last
+        ? fmtD(from) + ' જેવી હાજરી: ' + made.length + ' ભરાઈ' + (gone ? ' · ' + gone + ' ત્યારે ગેરહાજર' : '')
+        : made.length + ' હાજરી ભરાઈ';
   if (made.length)
-    toast(made.length + ' હાજરી ભરાઈ' + (mixed ? ' (બીજી રીતે ભરેલી ' + mixed + ' ગેંગ / મજૂર છોડ્યા)' : ''), () => {
+    toast(said + (mixed ? ' (બીજી રીતે ભરેલી ' + mixed + ' ગેંગ / મજૂર છોડ્યા)' : ''), () => {
       for (const m of made) {
         if (m.prev) putLocal(m.prev, { silent: true });
         else {
@@ -180,7 +234,14 @@ function allPresent(scope) {
       render();
       toast('Undo થયું');
     });
-  else toast(mixed ? 'આ દિવસે બીજી રીતે ભરેલી હાજરી છે — એક દિવસે એક જ રીત' : 'બધાની હાજરી પહેલેથી ભરેલી છે');
+  else
+    toast(
+      mixed
+        ? 'આ દિવસે બીજી રીતે ભરેલી હાજરી છે — એક દિવસે એક જ રીત'
+        : noPrev
+          ? 'આ દિવસ પહેલાંના ' + LAST_DAYS + ' દિવસમાં હાજરી મળી નથી' + (last ? ' — "✓ બધા P" વાપરો' : ' — માણસ ગણીને ભરો')
+          : 'બધાની હાજરી પહેલેથી ભરેલી છે',
+    );
 }
 function sheetAttNum(labId) {
   const l = S.rec.get(labId);

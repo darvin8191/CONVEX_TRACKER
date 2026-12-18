@@ -218,14 +218,19 @@ function viewKharch() {
   if (!unv) UI.f.unv = false;
   const chMap = challanCounts();
   const rc = UI.f.range;
-  const chips = [
-    ['today', 'આજે'],
-    ['week', '7 દિવસ'],
-    ['month', fmtYM(UI.rym)],
-    ['all', 'બધું'],
-  ]
-    .map((c) => '<button class="chip' + (rc === c[0] ? ' on' : '') + '" data-act="range" data-r="' + c[0] + '">' + c[1] + '</button>')
-    .join('') + (unv ? '<button class="chip' + (UI.f.unv ? ' on' : ' warnchip') + '" data-act="unv">ચકાસવાની ' + unv + '</button>' : '');
+  const chips =
+    [
+      ['today', 'આજે'],
+      ['week', '7 દિવસ'],
+      ['month', fmtYM(UI.rym)],
+      ['all', 'બધું'],
+    ]
+      .map((c) => {
+        const b = '<button class="chip' + (rc === c[0] ? ' on' : '') + '" data-act="range" data-r="' + c[0] + '">' + c[1] + '</button>';
+        // the month's ‹ › stand on either side of it (at the end of the row they were off a phone's screen)
+        return c[0] === 'month' && rc === 'month' ? '<span class="mnav"><button class="chip ar" data-act="rym" data-n="-1" aria-label="આગલો મહિનો">‹</button>' + b + '<button class="chip ar" data-act="rym" data-n="1" aria-label="પછીનો મહિનો">›</button></span>' : b;
+      })
+      .join('') + (unv ? '<button class="chip' + (UI.f.unv ? ' on' : ' warnchip') + '" data-act="unv">ચકાસવાની ' + unv + '</button>' : '');
   const typeSel = '';
   const dayTot = new Map();
   for (const x of rows) {
@@ -262,9 +267,8 @@ function viewKharch() {
   return (
     (mem ? myPoolCard() : '') +
     tabsHtml +
-    '<div class="chips">' +
+    '<div class="chipwrap acts">' + // on two lines rather than off the screen
     chips +
-    (rc === 'month' ? '<button class="chip" data-act="rym" data-n="-1">‹</button><button class="chip" data-act="rym" data-n="1">›</button>' : '') +
     '</div>' +
     '<div class="srch"><input class="inp" id="q" type="search" placeholder="શોધો: note, પાર્ટી, રકમ…" value="' +
     esc(UI.f.q) +

@@ -75,6 +75,37 @@ def logo_symbols():
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">' + ''.join(out) + '</svg>'
 
 
+# The line about the maker at the end of the opening intro: 'by' = "by DARVIN", 'patel' = "by Darvin Patel",
+# 'gu' = "DARVIN દ્વારા". None leaves the intro out of the page altogether.
+INTRO_CREDIT = 'by'
+
+
+def intro_markup():
+    """The opening intro: the logo letter by letter (so each can come in on its own), the X with its line as one group,
+    CONVEX_TRACKER and the maker's line; with its starter right after it, before anything else of the page."""
+    if not INTRO_CREDIT:
+        return ''
+    parts = json.loads(read(SRC, 'brand', 'logo-parts.json'))
+    vb = '0 -120.37 838.7 207.6'
+    ink, teal = '#0F1115', '#0E7C7B'
+    part = lambda cls, d, fill: '<svg class="ib-p %s" viewBox="%s" aria-hidden="true"><path d="%s" fill="%s"/></svg>' % (cls, vb, d, fill)
+    by = {
+        'by': '<div class="ib-by"><span>by</span><b>DARVIN</b></div>',
+        'patel': '<div class="ib-by pt"><span>by</span><b>Darvin Patel</b></div>',
+        'gu': '<div class="ib-by gu"><b>DARVIN</b><span>દ્વારા</span></div>',
+    }[INTRO_CREDIT]
+    html = (
+        '<div id="intro" class="ib" aria-hidden="true"><div class="ib-stack"><div class="ib-logo">'
+        + ''.join(part('ib-l ib-' + k.lower(), parts[k], ink) for k in 'CONVE')
+        + ''.join(part('ib-b ib-b' + k.lower(), parts[k], ink) for k in 'BUILD')
+        + '<div class="ib-x">' + part('ib-xs', parts['X'], ink) + part('ib-line', parts['line'], teal) + '</div>'
+        + '</div><div class="ib-name">CONVEX_TRACKER</div>' + by + '</div></div>\n'
+    )
+    starter = read(SRC, 'intro', 'intro.js')
+    check_syntax(starter, 'the intro')
+    return html + '<script>\n' + starter + '</script>\n'
+
+
 def check_syntax(js, what):
     """A syntax error anywhere stops the whole page (or the whole backend): refuse to build one. Needs node; without it the
     check is skipped with a line saying so, never silently."""
@@ -94,8 +125,8 @@ def check_syntax(js, what):
 
 
 def main():
-    css = read(SRC, 'style.css') + EXTRA_CSS
-    body = read(SRC, 'body.html').replace('<!--LOGOS-->', logo_symbols())
+    css = read(SRC, 'style.css') + EXTRA_CSS + (read(SRC, 'intro', 'intro.css') if INTRO_CREDIT else '')
+    body = intro_markup() + read(SRC, 'body.html').replace('<!--LOGOS-->', logo_symbols())
     js = '\n'.join(read(f) for f in sorted(glob.glob(os.path.join(SRC, 'js', '*.js'))))
     html = HEAD % css + body + '<script>\n' + js + '</script>\n</body>\n</html>\n'
     check_syntax(js, 'the app script')

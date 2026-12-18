@@ -1,0 +1,61 @@
+/* the opening intro (v1.5.4): see src/intro/intro.js */
+.ib{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:#FFFFFF;overflow:hidden;
+  font-family:Inter,'Noto Sans Gujarati',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.ib-stack{display:flex;flex-direction:column;align-items:center;margin-top:-2vh}
+.ib-logo{position:relative;width:var(--lw,216px);aspect-ratio:838.7/207.6}
+.ib-p{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ib-x{position:absolute;inset:0;transform-origin:85.65% 49.8%;will-change:transform}
+.ib-line{transform-origin:85.65% 49.8%}
+.ib-name{margin-top:var(--g1,26px);font-size:15px;line-height:20px;font-weight:600;letter-spacing:.06em;color:#0F1115;white-space:nowrap}
+.ib-by{margin-top:var(--g2,46px);line-height:24px;white-space:nowrap;text-align:center}
+.ib-by span{font-size:13px;font-weight:400;color:#5B616B;letter-spacing:.01em}
+.ib-by b{font-size:17px;font-weight:600;color:#0F1115;letter-spacing:.12em;margin-left:.3em}
+.ib-by.gu span{font-family:'Noto Sans Gujarati',Inter,sans-serif;font-size:17px;color:#0F1115;font-weight:500;margin-left:.35em;letter-spacing:0}
+.ib-by.gu b{margin-left:0}
+.ib-by.pt b{letter-spacing:.02em;font-size:17px}
+
+@keyframes ibGrow{
+  0%{transform:translate(var(--dx),var(--dy)) scale(var(--s0));animation-timing-function:cubic-bezier(.05,.7,.1,1)}
+  27.586%{transform:translate(var(--dx),var(--dy)) scale(var(--s1))}
+  68.966%{transform:translate(var(--dx),var(--dy)) scale(var(--s1));animation-timing-function:cubic-bezier(.2,0,0,1)}
+  100%{transform:none}}
+@keyframes ibStrike{
+  0%,44.828%{transform:rotate(-42.59deg) scaleX(1) rotate(42.59deg);animation-timing-function:cubic-bezier(.05,.7,.1,1)}
+  68.966%{transform:rotate(-42.59deg) scaleX(var(--k)) rotate(42.59deg);animation-timing-function:cubic-bezier(.2,0,0,1)}
+  100%{transform:rotate(-42.59deg) scaleX(1) rotate(42.59deg)}}
+@keyframes ibInk{0%,44.828%{opacity:1}62%,72.414%{opacity:0}100%{opacity:1}}
+@keyframes ibFan{from{opacity:0;transform:translateX(calc(var(--lw,216px) * .085))}to{opacity:1;transform:none}}
+@keyframes ibRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ibIn{from{opacity:0}to{opacity:1}}
+@keyframes ibOut{to{opacity:0;visibility:hidden}}
+@keyframes ibSettle{from{transform:translate(var(--dx),var(--dy)) scale(var(--s0))}to{transform:none}}
+@keyframes ibFlick{from{transform:rotate(-42.59deg) scaleX(1.7) rotate(42.59deg)}to{transform:rotate(-42.59deg) scaleX(1) rotate(42.59deg)}}
+
+/* full: 0 icon as Android left it · 0-400 grows to fill the screen · 400-650 holds · 650-1000 the teal line strikes
+   across the screen · 1000-1450 gathers into the logo · 1650 CONVEX_TRACKER · 2150 by DARVIN · 3000-3300 into the app */
+.ib.full .ib-x{animation:ibGrow 1450ms linear 0ms both}
+.ib.full .ib-line{animation:ibStrike 1450ms linear 0ms both}
+.ib.full .ib-xs{animation:ibInk 1450ms linear 0ms both}
+.ib.full .ib-e{animation:ibFan 300ms cubic-bezier(.05,.7,.1,1) 1100ms both} .ib.full .ib-v{animation:ibFan 300ms cubic-bezier(.05,.7,.1,1) 1140ms both}
+.ib.full .ib-n{animation:ibFan 300ms cubic-bezier(.05,.7,.1,1) 1180ms both} .ib.full .ib-o{animation:ibFan 300ms cubic-bezier(.05,.7,.1,1) 1220ms both}
+.ib.full .ib-c{animation:ibFan 300ms cubic-bezier(.05,.7,.1,1) 1260ms both}
+.ib.full .ib-bb{animation:ibRise 280ms cubic-bezier(.05,.7,.1,1) 1200ms both} .ib.full .ib-bu{animation:ibRise 280ms cubic-bezier(.05,.7,.1,1) 1230ms both}
+.ib.full .ib-bi{animation:ibRise 280ms cubic-bezier(.05,.7,.1,1) 1260ms both} .ib.full .ib-bl{animation:ibRise 280ms cubic-bezier(.05,.7,.1,1) 1290ms both}
+.ib.full .ib-bd{animation:ibRise 280ms cubic-bezier(.05,.7,.1,1) 1320ms both}
+.ib.full .ib-name{animation:ibRise 300ms cubic-bezier(.05,.7,.1,1) 1650ms both}
+.ib.full .ib-by{animation:ibRise 250ms cubic-bezier(.05,.7,.1,1) 2150ms both}
+.ib.full{animation:ibOut 300ms cubic-bezier(.3,0,.8,.15) 3000ms forwards}
+
+/* short (every other open that day): the icon settles into the finished picture, a flick of the line, 1 s in all */
+.ib.short .ib-x{animation:ibSettle 350ms cubic-bezier(.2,0,0,1) 0ms both}
+.ib.short .ib-line{animation:ibFlick 350ms cubic-bezier(.2,0,0,1) 0ms both}
+.ib.short .ib-l,.ib.short .ib-b,.ib.short .ib-name,.ib.short .ib-by{animation:ibIn 300ms ease-out 120ms both}
+.ib.short{animation:ibOut 250ms cubic-bezier(.3,0,.8,.15) 750ms forwards}
+
+/* the phone set to "remove animations": no movement, the finished picture comes and goes */
+.ib.reduced .ib-stack{animation:ibIn 200ms linear 0ms both}
+.ib.reduced{animation:ibOut 200ms linear 900ms forwards}
+
+/* a tap anywhere: straight into the app */
+.ib.skip{animation:ibOut 150ms linear 0ms forwards!important}
+.ib.full,.ib.short,.ib.reduced{display:flex}

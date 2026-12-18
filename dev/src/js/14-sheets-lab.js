@@ -208,10 +208,12 @@ function sheetLabDetail(id) {
     money(m.paid) +
     '</div></div><div class="kpi"><div class="l">પાછલું બાકી</div><div class="v num">' +
     money(prev) +
-    '</div></div><div class="kpi"><div class="l">કુલ બાકી (આપવાનું)</div><div class="v num ' +
+    '</div></div><div class="kpi"><div class="l">' +
+    (a.baki < 0 ? 'વધારે અપાયા (કુલ)' : 'કુલ બાકી (આપવાનું)') +
+    '</div><div class="v num ' +
     (a.baki >= 0 ? 'inc' : 'exp') +
     '">' +
-    money(a.baki) +
+    money(Math.abs(a.baki)) +
     '</div></div><div class="kpi"><div class="l">ઉપાડ limit (÷' +
     (settings().div || 2.5) +
     ')</div><div class="v num upad">' +
