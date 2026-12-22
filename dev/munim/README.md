@@ -55,24 +55,30 @@ version and reads once more, and it breaks the helper on purpose in four ways: t
   already today, if set to once a day); over a shortcut (`?do=`) or an invite link he does not come at all.
 - **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
 
-## His notes: not in the Sheet yet
-Tenders, BOQ, RA figures, letters, dates, reminders and camera counts are records of type `mud`. The app never sends them to a Sheet script
-that does not know them, so until Code.gs is changed they live on that one phone only (they are in its JSON backup). To keep them in the
-Sheet too, **when the owner agrees**, the script has to:
-1. accept a record with `t:'mud'` from the **owner** only: `{ id, t, k, s?, d, v, u, by, bu?, x? }`, stored as it is, newest `u` wins, like any other;
-   ids look like `mud…`, `mudmu`, `mudsmh`, `mudcam_<site>_<date>`, `clo_<site>_<date>`;
-2. **never** give a `mud` record to a member, neither in the usual answer nor in the full one;
-3. let one be up to 45,000 characters (the largest today, a part of a BOQ, is about 18,000);
-4. leave them out of the readable tabs (Transactions, Attendance, …) and of every total;
-5. in every answer of `sync` to the owner add `mud: 1`. That is the switch. If an older script is put back, the notes simply stay on the phone
-   again, even one that breaks on them (one try fails, then the entries go on without them; the notes are tried again after six hours).
+## His notes in the Sheet (script 1.6.0, since 23 December 2026, with the owner's yes)
+Tenders, BOQ, RA figures, letters, dates, reminders, the firms' details and camera counts are records of type `mud`:
+`{ id, t, k, s?, d, v, u, by, bu?, x? }`; ids look like `mud…`, `mudmu`, `mudsmh`, `mudcam_<site>_<date>`, `clo_<site>_<date>`. The app sends
+them only to a script that says `mud: 1` in its answer to the owner, in a round of their own after the entries. The script (`storeMud_`,
+`pullMud_` in `dev/apps-script/part2.js`):
+1. takes them from the **owner** only and keeps them in a hidden tab of their own, `_mud` (received, by, record, id, u): one row for each
+   version, the newest `u` wins, the newest three versions of a paper stay, older ones are emptied (their rows stay: devices count rows);
+2. **never** gives one to a member: what a member's phone asks for is read from the three other logs only;
+3. takes papers of up to 45,000 characters (the largest today, a part of a BOQ, is about 18,000); one that is longer stays on the phone;
+4. leaves them out of the readable tabs and of every total;
+5. reads them for the owner's devices after every entry has been read, at most about 600,000 characters in one answer. If the tab cannot be
+   read, the entries are answered as always.
 
-`tests/upgrade_test.py` plays such a script (`mode 'mud'` in `stub.py`), an old one, and one that breaks on unknown types.
+With an older script the notes simply stay on the phone, even with one that breaks on them (one try fails, then the entries go on without
+them; the notes are tried again after six hours). A device that still runs 1.5.4 takes them in without showing them (only its list of deleted
+entries names a deleted one "mud").
+
+Tests: `dev/test/v160.test.js` (the script), `dev/test/e2e-160.js` (two phones of the owner and a manager against the real script);
+`tests/upgrade_test.py` plays a script that knows them (`mode 'mud'` in `stub.py`), an old one, and one that breaks on unknown types.
 
 ## The way back
 `python3 dev/build.py --back`, then put `dev/dist` where the site is: the app as it was, with a cache name of its own and seven small lines, so that it
-leaves his notes alone (the plain build would send them to the Sheet after "read the whole Sheet again"). It opens on the same data; his
-notes stay in the store unseen and are there again when he comes back.
+leaves his notes alone and does not show or count them. It opens on the same data; his notes stay in the store (and in the Sheet) unseen and
+are there again when he comes back. The Sheet's script can stay as it is: 1.6.0 serves both.
 
 Good to know: camera pictures stay on the phone (IndexedDB `munim-cam`) and never go to the Sheet or into the backup · all his other data on the
 phone is in `S.meta` (mua muai muc mucl mui mux mub mj3 mutalk fest mudok mudt) and localStorage (munim mu-* mj* fest3 clo-typ) · none of his

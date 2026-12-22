@@ -231,7 +231,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 - **સવાલ:** "અંબુજાના કેટલા બાકી?", "આ મહિને ડીઝલ કેટલું?", "ગઈકાલે કોણ આવ્યું?" — જવાબ app ના આંકડામાંથી.
 - **બિલ આવ્યું:** ભાવ વગર નોંધેલા ફેરાનું બિલ આવે ત્યારે "બધા N નું ભેગું બિલ" પસંદ કરો — એ ફેરાનું એક બિલ નોંધાય (app ના "+ બિલ આવ્યું" જેવું જ).
 - **આજનો હિસાબ પૂરો કરીએ:** હાજરી → ખર્ચ → માલ → રોકડ → કાલ. **તપાસ:** ડબલ entry, ખૂટતી હાજરી, વધારે ઉપાડ.
-- **Office:** ટેન્ડર, BOQ, RA, પત્ર, તારીખો, રિમાઇન્ડર, photo — આ એની પોતાની નોંધ છે અને હાલ **એ phone માં જ** રહે છે (Sheet માં નહીં); ⋮ → Settings → JSON backup માં આવી જાય છે.
+- **Office:** ટેન્ડર, BOQ, RA, પત્ર, તારીખો, રિમાઇન્ડર, પેઢીની વિગત — આ એની પોતાની નોંધ છે. Sheet script **1.6.0 થી** એ પણ Sheet માં સચવાય (છુપાવેલું `_mud` tab) અને તમારા બીજા device પર આપમેળે આવે. કોઈ supervisor / manager ને એ ક્યારેય જતી નથી; Transactions વગેરે tabs, બાકી કે report માં એ ગણાતી નથી. એની એક જ નોંધ બે device પર બદલો તો પાછળથી બદલેલી રહે. એક નોંધ 45,000 અક્ષર સુધી. Camera ના photo phone માં જ રહે છે (ફક્ત ગણતરી Sheet માં જાય). જૂની script હોય ત્યાં સુધી બધી નોંધ એ phone માં જ રહે; JSON backup માં બધી આવી જાય છે.
 - **Supervisor** ના phone માં ફક્ત એક લીટીનું ખાનું: બોલે એટલે app નું form ભરાઈને ખૂલે, Save એ દબાવે. કોઈ આંકડો, બાકી કે જવાબ એને દેખાતો નથી.
 - કોઈ AI, server કે subscription નથી: બધું phone માં જ. Mic Chrome નું પોતાનું છે. બે વસ્તુ મરજીથી ચાલુ કરી શકાય (શરૂઆતમાં બંધ): પોતાની મફત AI key, અને રાત્રે message માટે પોતાની Apps Script.
 - **ગોઠવણ:** મુનિમજી → મુનિમજીની ગોઠવણ: આવકાર દર વખતે / દિવસમાં એક વાર / બંધ, એની લંબાઈ, હલનચલન.
@@ -241,7 +241,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 ## Update
 
 - **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે (upload પછી GitHub ને થોડી મિનિટ લાગે; ત્યાં સુધી જૂનું version ચાલે). Settings ના નીચે version અને build દેખાય છે.
-- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.4.0 Sheet script 1.2.2 સાથે પણ ચાલે છે, પણ 1.4.0 નો script નાખો: એમાં 15 Dec 2026 ની તપાસના Sheet તરફના સુધારા છે.)
+- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.4.0 Sheet script 1.2.2 સાથે પણ ચાલે છે, પણ 1.4.0 નો script નાખો: એમાં 15 Dec 2026 ની તપાસના Sheet તરફના સુધારા છે. App 1.6.0 script 1.5.0 સાથે પણ ચાલે છે; script 1.6.0 થી મુનિમજીની નોંધ પણ Sheet માં સચવાય છે.)
 - **Backend (Code.gs):** Apps Script માં નવો code paste → Save → **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. *"New deployment" ક્યારેય નહીં* — URL બદલાઈ જશે અને બધા devices માં ફરી નાખવો પડશે.
 
 ## Backup અને મુશ્કેલી વખતે
@@ -253,7 +253,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 - **Sheet ને જૂના version પર પાછી મૂકો (Version history → Restore)** કે છુપાવેલા tab ની line ભૂલથી કપાય: Sheet script 1.4.0 એ પકડે છે; દરેક owner device પોતાની બધી entries ફરી મોકલે છે અને supervisor ના phone બધું ફરી વાંચે છે. એક વાર દરેક device પર app ખોલી "✓ Sync" થવા દો.
 - **"N ફેરફાર ગયો નથી":** તમે (કે supervisor) કોઈ entry બદલી કે ✔ કરી ત્યારે phone એ બીજાનો નવો ફેરફાર હજી જોયો નહોતો — Sheet એ બીજાનો ફેરફાર રાખ્યો અને phone પર એ જ બતાવ્યો. Cloud screen માં યાદી છે; જોઈ લો, જરૂર હોય તો ફરી કરો, પછી "બરાબર, જોઈ લીધું".
 - **JSON backup import:** file પસંદ કરો એટલે પહેલાં કેટલા નવા / નવા version / જૂના records છે અને કઈ નવી sites છે તે બતાવે છે; "હા, import કરો" પછી જ ઉમેરાય છે.
-- Sheet ના `_m`, `_tx`, `_att` (છુપાવેલા) tabs અસલ data છે — edit / delete ન કરો. Transactions, Material, Attendance વગેરે tabs ફક્ત વાંચવા માટે છે; ત્યાંનો ફેરફાર app માં જતો નથી. (તાજા કરવા: Sheet menu **CONVEX_TRACKER → Readable tabs હમણાં update કરો**.)
+- Sheet ના `_m`, `_tx`, `_att`, `_mud` (છુપાવેલા) tabs અસલ data છે — edit / delete ન કરો. Transactions, Material, Attendance વગેરે tabs ફક્ત વાંચવા માટે છે; ત્યાંનો ફેરફાર app માં જતો નથી. (તાજા કરવા: Sheet menu **CONVEX_TRACKER → Readable tabs હમણાં update કરો**.)
 - Owner key કે owner link ખોટા હાથમાં જાય: Sheet → menu **CONVEX_TRACKER → નવી owner key બનાવો**, પછી તમારા devices માં નવી key નાખો.
 - Setup વખતે owner key Execution log માં દેખાય છે અને થોડા દિવસ તમારા Google account ના log માં રહે છે. Sheet ને ક્યારેય કોઈ સાથે *edit* access થી share કરવાના હો તો પહેલા menu થી નવી owner key બનાવી લો (menu થી બનેલી key ક્યાંય log થતી નથી).
 - Phone બદલો / app data clear થાય: નવા phone માં link ખોલી Cloud જોડો — બધું Sheet માંથી પાછું આવે છે.
@@ -307,6 +307,8 @@ node dev/test/v141.test.js     # v1.4.1 backend: a report-only user gets a cash 
 node dev/test/e2e-141.js       # v1.4.1: one kind of hajri a gang-day, a site's report and the chosen month's FY, hajri of a day to come, the site of an entry
 node dev/test/v150.test.js     # v1.5.0 backend: a "ઉછીના" user sees only his own loans; a trip in a supplier's bill is locked for its supervisor
 node dev/test/e2e-150.js       # v1.5.0: supplier's bill matched to its trips, "બિલ / ચૂકવણી", loans in no site, interest, a manager's own loans
+node dev/test/v160.test.js     # v1.6.0 backend: મુનિમજી's papers in their own hidden tab: the owner's alone, newest wins, never in a total or a member's answer
+node dev/test/e2e-160.js       # v1.6.0: they go by themselves once the script keeps them, reach the other device; not one screen or figure changes; a broken or older script never holds an entry
                                # v1.5.2: "મારી મૂડી" (own cash / bank, ગયા − આવ્યા) on screen and on paper; "મૂડીમાંથી ₹…" in "પૈસા ક્યાં છે"
 python3 dev/munim/tests/upgrade_test.py LIVE NEW BACK   # v1.6: 3,800 TEST entries, every screen, paper and figure the same to the letter with him and without
 python3 dev/munim/tests/fit_test.py NEW                 # v1.6: he writes what the app's own forms write; also files_test.py and sw_test.py (dev/munim/README.md)

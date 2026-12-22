@@ -7,6 +7,8 @@
  * How the data is kept
  *  - Three append-only log tabs: _m (sites, labourers, parties, payers, settings), _tx (money entries), _att (attendance).
  *    Every accepted record version is one row: [received time, user name, record JSON]. Nothing is ever edited in place.
+ *  - A fourth hidden tab, _mud: the papers of the owner's helper (મુનિમજી: tenders, BOQ, dates, reminders). They are no
+ *    entries: no total, no readable tab and no supervisor's phone ever gets them (see storeMud_ / pullMud_).
  *  - Readable tabs (Transactions, Attendance, Sites, Labourers, Parties, Payers) are rebuilt from the logs by refreshMirror_().
  *    They are for reading only — edits made there never reach the app.
  *  - Users and the SHA-256 hashes of their keys live in Script Properties, never in the sheet.
@@ -20,9 +22,9 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 var TZ = 'Asia/Kolkata';
-var LOGS = { m: '_m', tx: '_tx', att: '_att' };
+var LOGS = { m: '_m', tx: '_tx', att: '_att', mud: '_mud' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
 function dict_(o) {
   var m = Object.create(null);
@@ -344,7 +346,7 @@ function lastSitting_(me) {
 
 /* ---------------- log tabs ---------------- */
 function tabOf_(t) {
-  return MASTER_T[t] ? 'm' : t === 'att' ? 'att' : TX_T[t] ? 'tx' : null;
+  return MASTER_T[t] ? 'm' : t === 'att' ? 'att' : TX_T[t] ? 'tx' : t === 'mud' ? 'mud' : null;
 }
 function log_(name) {
   var sh = ss_().getSheetByName(LOGS[name]);
@@ -464,7 +466,7 @@ function base_(r) {
 function checkOwner_(me, r) {
   var e = base_(r);
   if (e) return { err: e };
-  if (JSON.stringify(r).length > 40000) return { err: 'too_big' };
+  if (JSON.stringify(r).length > (r.t === 'mud' ? MUD_MAX : 40000)) return { err: 'too_big' };
   if (r.u > Date.now() + 300000) r.u = Date.now();
   if (!r.by) r.by = me.uid;
   delete r.mb; // set by this script only, on a supervisor's change (see mergeLab_)
@@ -617,6 +619,7 @@ function memberIdOk_(me, id, kind) {
 function checkMember_(me, r, M, today, prev, since) {
   var e = base_(r);
   if (e) return { err: e };
+  if (r.t === 'mud') return { err: 'not_allowed' }; // the helper's papers are the owner's alone
   var now = Date.now(),
     u = r.u > now + 300000 ? now : r.u,
     p = me.perms || {},
@@ -917,8 +920,8 @@ function poolOpening_(me, st, minD) {
 function opHist_(id, t) {
   var name = tabOf_(t);
   if (!name || !id || id.length > 80) return { ok: false, err: 'bad_request' };
-  var sh = log_(name),
-    last = sh.getLastRow(),
+  var sh = name === 'mud' ? mudTab_(false) : log_(name),
+    last = sh ? sh.getLastRow() : 0,
     out = [];
   if (last < 2) return { ok: true, list: out };
   var vals = sh.getRange(2, 1, last - 1, 3).getValues(),

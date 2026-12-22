@@ -101,6 +101,20 @@ class Sheet {
     };
     return api;
   }
+  /** ['B5:E5', …]: only what Code.gs uses of a RangeList. */
+  getRangeList(list) {
+    const at = list.map((a) => {
+      const m = /^([A-Z])(\d+):([A-Z])(\d+)$/.exec(a);
+      if (!m || +m[2] < 1 || +m[4] > this.maxRows || m[3].charCodeAt(0) - 64 > this.maxCols) throw new Error('Range not found: ' + a);
+      return [+m[2], m[1].charCodeAt(0) - 64, +m[4], m[3].charCodeAt(0) - 64];
+    });
+    return {
+      clearContent: () => {
+        for (const [r1, c1, r2, c2] of at) for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (this.rows[r - 1]) this.rows[r - 1][c - 1] = '';
+        if (this.onWrite) this.onWrite();
+      }
+    };
+  }
   setFrozenRows() {}
   hideSheet() {
     this.hidden = true;

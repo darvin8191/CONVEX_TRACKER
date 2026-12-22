@@ -611,7 +611,7 @@ for p in A.get('probes', []):
     cmp('probe', p['act'] + ' ' + p['phase'] + ' supervisor card text', ('ફરક ' + fmt(want, True)) if want else '✔', ('ફરક ' + it['t2'].split('ફરક ')[1].split(' ')[0]) if 'ફરક' in it.get('t2', '') else ('✔' if '✔' in it.get('t2', '') else it.get('t2')))
 cmp('run', 'no page errors on any phone', [], A['errors'][:10])
 cmp('run', 'no entry refused by the Sheet', [], A['rejects'][:5])
-cmp('run', 'Sheet script version', '1.5.0', A.get('backendVersion'))
+cmp('run', 'Sheet script version', '1.6.0', A.get('backendVersion'))
 # =============== 5. what is not by month ===============
 FA = A.get('finalAll')
 if FA:

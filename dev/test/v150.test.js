@@ -25,7 +25,7 @@ const u = () => ++T;
 run('setup()');
 const OWNER = /sh_[0-9a-f]{40}/.exec(env.logs.join('\n'))[0];
 const EPOCH = call({ k: OWNER, op: 'hello' }).epoch;
-ok('the script says 1.5.0', call({ k: OWNER, op: 'hello' }).v === '1.5.0', call({ k: OWNER, op: 'hello' }).v);
+ok('the script says 1.5.0 or newer', /^1\.([5-9]|\d\d)\./.test(call({ k: OWNER, op: 'hello' }).v), call({ k: OWNER, op: 'hello' }).v);
 const sync = (recs) => call({ k: OWNER, op: 'sync', epoch: EPOCH, since: {}, recs: recs || [] });
 const stored = (id) => sync([]).recs.find((x) => x.id === id);
 const mirror = () => {

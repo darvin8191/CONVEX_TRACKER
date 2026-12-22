@@ -4,7 +4,7 @@ function push_(me, recs, cpRead) {
   var acc = [],
     rej = [],
     fix = [], // stored versions a supervisor's phone should take as they are, because nothing new was stored for what it sent
-    rows = { m: [], tx: [], att: [] },
+    rows = { m: [], tx: [], att: [], mud: [] },
     today = todayIST_(),
     M = me.role === 'owner' ? null : mastersState_(),
     OM = null, // masters, read only when an owner's batch holds a labourer
@@ -63,7 +63,7 @@ function push_(me, recs, cpRead) {
     }
     var name = tabOf_(v.rec.t),
       was = M ? (name === 'm' ? M[v.rec.id] : X[name] && X[name][v.rec.id]) : null;
-    if (!M && name !== 'm' && typeof v.bu === 'number') {
+    if (!M && name !== 'm' && name !== 'mud' && typeof v.bu === 'number') {
       // The owner changed (or ticked ✔) an entry that was stored already; his phone says which version it showed him.
       // If somebody else changed or deleted that entry after the rows his phone had read — a supervisor's correction
       // that had not reached it yet — nothing is written over it blind: he gets the stored version back and makes his
@@ -115,6 +115,7 @@ function push_(me, recs, cpRead) {
   ['m', 'tx', 'att'].forEach(function (name) {
     if (rows[name].length) appendRecs_(name, rows[name], me.name);
   });
+  if (rows.mud.length) storeMud_(rows.mud, me.name); // last: whatever happens here, the entries above are written
   if (M) rowsUsed_(me, rows.m.length + rows.tx.length + rows.att.length);
   if (renamed) props_().setProperty('MR', '1'); // the next mirror run reads every row again, so every tab shows the new name
   return fix.length ? { acc: acc, rej: rej, fix: fix } : { acc: acc, rej: rej };
@@ -156,7 +157,131 @@ function pull_(me, req) {
   });
   for (var id in seen) out.recs.push(seen[id]);
   if (member) out.cp = seal_(me, out.cp);
+  else pullMud_(since, out);
   return out;
+}
+
+/* ---------------- the helper's papers (મુનિમજીની નોંધ) ---------------- */
+// Records of type `mud`, written and read by the owner's own devices only. They live in a hidden tab of their own, one row
+// for each version: received, by, record, id, u. The id and the time stamp stand beside the record, so that finding the
+// newest version of a paper does not mean reading papers of 45,000 characters.
+var MUD_MAX = 45500; // characters of one paper: 45,000 of its own and the marks this script adds (a cell of a Sheet holds 50,000)
+var MUD_KEEP = 3; // versions of a paper that stay in the tab; older ones are emptied, their rows stay (devices count rows)
+var MUD_CHARS = 600000; // characters of papers in one answer (and in one write); the rest comes with the next one
+var MUD_STEP = 20; // rows read at a time
+var MUD_HEAD = ['received', 'by', 'record (app data — edit ન કરો)', 'id', 'u'];
+/** The tab, or null while there is none yet: it is made when the first paper arrives (`make`: only while the lock is held). */
+function mudTab_(make) {
+  var ss = ss_(),
+    sh = ss.getSheetByName(LOGS.mud);
+  return sh || !make ? sh : ensureTab_(ss, LOGS.mud, MUD_HEAD, true);
+}
+/** Stores new versions; the newest `u` wins. One that is not newer than what is there (sent again after a lost answer, or an
+ *  older one that arrived late) is acknowledged and not stored again. */
+function storeMud_(recs, who) {
+  var sh = mudTab_(true),
+    last = sh.getLastRow(),
+    now = new Date(),
+    has = Object.create(null), // id → its rows: [{ n: row, u }]
+    part = [],
+    chars = 0,
+    drop = [];
+  var write = function () {
+    if (part.length) appendRows_(sh, part, [2, 3, 4]);
+    part = [];
+    chars = 0;
+  };
+  if (last >= 2)
+    sh.getRange(2, 4, last - 1, 2)
+      .getValues()
+      .forEach(function (x, i) {
+        var id = String(x[0] || '');
+        if (id) (has[id] = has[id] || []).push({ n: i + 2, u: Number(x[1]) || 0 });
+      });
+  recs.forEach(function (r) {
+    var o = (has[r.id] = has[r.id] || []);
+    if (
+      o.some(function (x) {
+        return x.u >= r.u;
+      })
+    )
+      return;
+    var js = JSON.stringify(r);
+    if (chars + js.length > MUD_CHARS) write();
+    part.push([now, safe_(who), js, r.id, r.u]);
+    chars += js.length;
+    o.push({ n: 0, u: r.u }); // its row is not known yet, and not needed: it is the newest
+    o.sort(function (x, y) {
+      return y.u - x.u || y.n - x.n;
+    });
+    o.splice(MUD_KEEP).forEach(function (x) {
+      if (x.n) drop.push('B' + x.n + ':E' + x.n);
+    });
+  });
+  write();
+  // only after the new versions are written: an interruption here leaves an old version too many, never one too few
+  try {
+    for (var i = 0; i < drop.length; i += 100) sh.getRangeList(drop.slice(i, i + 100)).clearContent();
+  } catch (e) {}
+}
+/**
+ * Adds to an owner's answer the papers that are new since his place in the tab (`since.mud`): only the newest version of
+ * each, and only once every entry has been read. Whatever goes wrong here is no matter of the entries: they are answered
+ * as always, and the papers come with the next call.
+ */
+function pullMud_(since, out) {
+  var was = Math.max(1, Math.floor(Number(since.mud)) || 1);
+  try {
+    var sh = mudTab_(false),
+      last = sh ? sh.getLastRow() : 0,
+      from = was + 1,
+      recs = [],
+      best = Object.create(null),
+      size = 0,
+      to,
+      i,
+      j;
+    if (last < 2) {
+      out.cp.mud = 1;
+      return;
+    }
+    if (from > last + 1) from = 2; // the tab is shorter than this device's place in it: from the start
+    if (out.more || from > last) {
+      if (from <= last) out.more = true;
+      out.cp.mud = from - 1;
+      return;
+    }
+    var ix = sh.getRange(from, 4, last - from + 1, 2).getValues();
+    for (i = 0; i < ix.length; i++) {
+      var id = String(ix[i][0] || '');
+      if (id && (best[id] === undefined || Number(ix[i][1]) >= Number(ix[best[id]][1]))) best[id] = i;
+    }
+    var need = function (k) {
+      return !!ix[k][0] && best[String(ix[k][0])] === k;
+    };
+    for (i = 0; i < ix.length && size < MUD_CHARS; i += MUD_STEP) {
+      var n = Math.min(MUD_STEP, ix.length - i),
+        any = false;
+      for (j = i; j < i + n; j++) if (need(j)) any = true;
+      if (any) {
+        var vals = sh.getRange(from + i, 3, n, 1).getValues();
+        for (j = 0; j < n; j++) {
+          if (!need(i + j) || !vals[j][0]) continue;
+          try {
+            var r = JSON.parse(vals[j][0]);
+            if (r && r.id && r.t === 'mud') recs.push(r);
+          } catch (e) {}
+          size += vals[j][0].length;
+        }
+      }
+      to = from + i + n - 1;
+    }
+    out.recs = out.recs.concat(recs);
+    out.cp.mud = to;
+    if (to < last) out.more = true;
+  } catch (e2) {
+    out.cp.mud = was;
+  }
 }
 
 /** A member's full refresh: the latest version of everything he may see (the app then drops whatever is not in it). */
@@ -221,8 +346,9 @@ function logGuard_(note) {
   } catch (e) {
     hw = {};
   }
-  ['m', 'tx', 'att'].forEach(function (name) {
-    var last = log_(name).getLastRow(),
+  ['m', 'tx', 'att', 'mud'].forEach(function (name) {
+    var sh = name === 'mud' ? mudTab_(false) : log_(name), // no _mud tab before the first paper: height 0
+      last = sh ? sh.getLastRow() : 0,
       was = Number(hw[name]) || 0;
     if (last < was) shrunk = true;
     if (last !== was) {
@@ -242,6 +368,7 @@ function opSync_(me, req) {
     logGuard_(false);
   } catch (e) {} // "setup_needed" and the like are reported by the calls below
   var out = { ok: true, now: Date.now(), v: VERSION, me: pubUser_(me), epoch: props_().getProperty('EPOCH') || '' };
+  if (me.role === 'owner') out.mud = 1; // this script keeps the helper's papers: the owner's app sends them from now on
   var recs = Array.isArray(req.recs) ? req.recs : [];
   if (recs.length > 500) return { ok: false, err: 'too_many' };
   var sameEpoch = !req.epoch || req.epoch === out.epoch;
@@ -803,7 +930,7 @@ function setup_() {
         ['CONVEX_TRACKER — આ Google Sheet તમારા app નો data છે.'],
         ['Transactions, Material, Attendance, Sites, Labourers, Parties, Payers tabs ફક્ત વાંચવા માટે છે. App માંથી entry થયા પછી થોડી મિનિટમાં આપમેળે update થાય છે.'],
         ['આ tabs માં કરેલો ફેરફાર app માં જતો નથી અને ફરી overwrite થઈ શકે છે. સુધારો હંમેશા app માં કરો.'],
-        ['_m, _tx, _att (છુપાવેલા tabs) app નો અસલ data છે — એને ક્યારેય edit કે delete ન કરો.'],
+        ['_m, _tx, _att, _mud (છુપાવેલા tabs) app નો અસલ data છે — એને ક્યારેય edit કે delete ન કરો.'],
         ['Backup: File → Version history માં આ Sheet ની જૂની આવૃત્તિઓ મળે છે. મહિને એક વાર File → Download → Excel પણ લઈ લો.'],
         ['Menu: CONVEX_TRACKER → Readable tabs હમણાં update કરો.'],
         ['આ Sheet કોઈ સાથે share કરશો તો એને બધો હિસાબ દેખાશે. Supervisor ને Sheet નહીં, app ની invite link આપો.']
