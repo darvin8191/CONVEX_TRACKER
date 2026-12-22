@@ -1,7 +1,15 @@
+/* ===== MUNIMJI OCR BEGIN ===== */
+// the photo reader's files (one core of 4 MB, two small scripts) are kept when they are first used, not at the install
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || !/\/ocr\/[^/]+\.js$/.test(new URL(e.request.url).pathname)) return;
+  e.stopImmediatePropagation();
+  e.respondWith(caches.open('munimji-ocr-1').then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => (r.ok && c.put(e.request, r.clone()), r))));
+});
+/* ===== MUNIMJI OCR END ===== */
 // CONVEX_TRACKER service worker: keeps the app itself on the device so it opens with no internet, and sends entries the
 // Sheet has not received yet when the app is closed or in the background (the last part of this file).
 // The page's own sync calls never pass through here: they go straight to the network.
-const VERSION = 'convex-tracker-146b66a2dd';
+const VERSION = 'convex-tracker-cd320fa9a5';
 const ASSETS = [
   './',
   './index.html',
@@ -39,7 +47,7 @@ self.addEventListener('install', (e) => {
   );
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== 'munimji-ocr-1').map((k) => caches.delete(k)))));
 });
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
@@ -127,7 +135,7 @@ async function bgSend() {
         const byId = new Map((await bgReq(os.getAll())).map((r) => [r.id, r]));
         recs = meta.dirty.map((id) => byId.get(id)); // in the order they were made, as the page sends them
       }
-      const todo = recs.filter((r) => r && r.id && r.t && !r.rj && sent.get(r.id) !== r.u && !skip.has(r.id));
+      const todo = recs.filter((r) => r && r.id && r.t && r.t !== 'mud' && !r.rj && sent.get(r.id) !== r.u && !skip.has(r.id));
       if (!todo.length) return 'done';
       // the page's own order (sendRank in 05-sync.js): a site, other names, a gang, its labourers, then entries —
       // nothing arrives before the thing it points to

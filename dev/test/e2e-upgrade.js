@@ -84,7 +84,7 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
         if (!grid) return document.querySelector('#vc').textContent.replace(/\s+/g, ' ').trim();
         const t = (el) => el.textContent.replace(/\s+/g, ' ').trim();
         const rows = Array.from(grid.querySelectorAll('tbody tr:not(.grp):not(.gsum)')).map(t).sort();
-        const rest = Array.from(document.querySelector('#vc').children).filter((c) => !c.contains(grid)).map(t);
+        const rest = Array.from(document.querySelector('#vc').children).filter((c) => !c.contains(grid) && !c.classList.contains('mubar')).map(t); // મુનિમજી's own button (1.6) is no part of the app's screen
         return rest.join(' ') + ' | ' + t(grid.querySelector('thead')) + ' | ' + rows.join(' / ');
       });
     }

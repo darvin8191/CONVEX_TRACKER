@@ -14,6 +14,7 @@
 - **હાજરી (1.5.4 થી):** ગેંગના પાના પર **↺ ગઈ વખત જેવી** — છેલ્લા ભરેલા દિવસે જેની જેવી હાજરી હતી (P, ½, 1½, 2) એવી જ ભરાય; OT કલાક નહીં, ભરેલી હાજરી બદલાય નહીં, UNDO થાય. "બધા" tab પરથી બધી ગેંગ એક tap માં ભરવાનું બટન નથી — દરેક ગેંગ એના પાના પર, નામ જોઈને. ગણતરીવાળી ગેંગ: **↺ ગઈ વખત જેટલા** (છેલ્લા મહિનામાં છેલ્લો દિવસ જે દિવસે માણસ હતા). ઉપાડ કમાણી કરતાં વધારે હોય ત્યાં "વધારે અપાયા ₹…".
 - **મહિનાનું પત્રક (1.5.4 થી):** ગેંગ પ્રમાણે — દરેક ગેંગનું મથાળું, એના મજૂર, પછી ગેંગ ખાતું; ગેંગ વગરના છેલ્લે. એ જ ક્રમ screen, A4 અને Excel (નવો "Gang" કોલમ) માં.
 - **PDF માં શું બતાવવું (1.5.4 થી):** A4 માં પાનાની ઉપર — કઈ ગેંગ, દરેક મજૂરની લાઇન કે ગેંગ દીઠ એક, પૈસા કે ફક્ત હાજરી, ગયા મહિના સુધીનું બાકી, ઉપરના સરવાળા, નોંધ, સહીની જગ્યા (દરેક પાનામાં એને લાગુ પડે એ). Tick બદલો એટલે નીચેનું પાનું તરત બદલાય; જે દેખાય એ જ print / PDF થાય. Tick phone યાદ રાખે (ગેંગ નહીં).
+- **મુનિમજી (1.6.0 થી):** દરેક screen પર નીચે જમણે ગોળ બટન. બોલો કે લખો ("ડીઝલ 2000", "કાળુને 5000 ઉપાડ", "રેતી 5 બ્રાસ આવી", "કોના કેટલા બાકી?") — નીચે "મુનિમજી" જુઓ. App ખૂલે ત્યારે logo અને "by Darvin" સાથે એ આવકાર આપે (5.5 સેકન્ડ, tap કરો તો સીધી app); એનો આવકાર બંધ કરો તો ઉપરનું 1.5.4 નું opening પાછું આવે.
 - આ repo માં ફક્ત code છે. કોઈ data, URL કે key અહીં નથી અને ક્યારેય મૂકવા નહીં.
 
 ---
@@ -223,6 +224,20 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 
 ---
 
+## મુનિમજી (1.6.0 થી)
+
+- **Entry:** એક લીટી બોલો કે લખો → card માં શું સમજાયું એ દેખાય (રકમ શબ્દોમાં પણ) → ખૂટતું પૂછે → **Save** દબાવો ત્યારે જ entry થાય. Save વગર કંઈ નોંધાતું નથી, બોલવાથી પણ નહીં. ✎ દબાવો તો એ જ વિગત સાથે app નું પોતાનું form ખૂલે. Save પછી UNDO.
+- જે entry બને એ app ના form થી બને એવી જ હોય — એટલે હિસાબ, બાકી, report, sync, Excel બધું પહેલાં જેવું જ.
+- **સવાલ:** "અંબુજાના કેટલા બાકી?", "આ મહિને ડીઝલ કેટલું?", "ગઈકાલે કોણ આવ્યું?" — જવાબ app ના આંકડામાંથી.
+- **બિલ આવ્યું:** ભાવ વગર નોંધેલા ફેરાનું બિલ આવે ત્યારે "બધા N નું ભેગું બિલ" પસંદ કરો — એ ફેરાનું એક બિલ નોંધાય (app ના "+ બિલ આવ્યું" જેવું જ).
+- **આજનો હિસાબ પૂરો કરીએ:** હાજરી → ખર્ચ → માલ → રોકડ → કાલ. **તપાસ:** ડબલ entry, ખૂટતી હાજરી, વધારે ઉપાડ.
+- **Office:** ટેન્ડર, BOQ, RA, પત્ર, તારીખો, રિમાઇન્ડર, photo — આ એની પોતાની નોંધ છે અને હાલ **એ phone માં જ** રહે છે (Sheet માં નહીં); ⋮ → Settings → JSON backup માં આવી જાય છે.
+- **Supervisor** ના phone માં ફક્ત એક લીટીનું ખાનું: બોલે એટલે app નું form ભરાઈને ખૂલે, Save એ દબાવે. કોઈ આંકડો, બાકી કે જવાબ એને દેખાતો નથી.
+- કોઈ AI, server કે subscription નથી: બધું phone માં જ. Mic Chrome નું પોતાનું છે. બે વસ્તુ મરજીથી ચાલુ કરી શકાય (શરૂઆતમાં બંધ): પોતાની મફત AI key, અને રાત્રે message માટે પોતાની Apps Script.
+- **ગોઠવણ:** મુનિમજી → મુનિમજીની ગોઠવણ: આવકાર દર વખતે / દિવસમાં એક વાર / બંધ, એની લંબાઈ, હલનચલન.
+- એનો code બગડે (બહુ જૂનું browser) તો પણ app એના વગર ખૂલે અને ચાલે.
+- **પાછું જૂનું version જોઈએ તો:** `python3 dev/build.py --back` થી બનેલી files મૂકવી (જૂની copy સીધી નહીં) — entries એમની એમ રહે, એની નોંધ phone માં સચવાયેલી રહે.
+
 ## Update
 
 - **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે (upload પછી GitHub ને થોડી મિનિટ લાગે; ત્યાં સુધી જૂનું version ચાલે). Settings ના નીચે version અને build દેખાય છે.
@@ -268,7 +283,8 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 ## Developer
 
 ```
-python3 dev/build.py           # dev/src → site files (repo root layout is produced in dev/dist)
+python3 dev/build.py           # dev/src → site files (repo root layout is produced in dev/dist), with મુનિમજી (dev/munim) joined as the last step
+                               # --plain: the app without him; --back: the way back (see dev/munim/README.md)
 python3 dev/to_root.py         # in a clone: build, then put the built files at the repo root (what Pages serves)
 node dev/test/backend.test.js  # server permission + sync logic against mocked Google services
 node dev/test/v11.test.js      # v1.1 rules: supervisor cash, material details, checks, closed days, history
@@ -292,6 +308,9 @@ node dev/test/e2e-141.js       # v1.4.1: one kind of hajri a gang-day, a site's 
 node dev/test/v150.test.js     # v1.5.0 backend: a "ઉછીના" user sees only his own loans; a trip in a supplier's bill is locked for its supervisor
 node dev/test/e2e-150.js       # v1.5.0: supplier's bill matched to its trips, "બિલ / ચૂકવણી", loans in no site, interest, a manager's own loans
                                # v1.5.2: "મારી મૂડી" (own cash / bank, ગયા − આવ્યા) on screen and on paper; "મૂડીમાંથી ₹…" in "પૈસા ક્યાં છે"
+python3 dev/munim/tests/upgrade_test.py LIVE NEW BACK   # v1.6: 3,800 TEST entries, every screen, paper and figure the same to the letter with him and without
+python3 dev/munim/tests/fit_test.py NEW                 # v1.6: he writes what the app's own forms write; also files_test.py and sw_test.py (dev/munim/README.md)
+NODE_OPTIONS="--require $PWD/dev/munim/tests/nowelcome.js" node dev/test/e2e.js   # the browser suites below and above run like this since 1.6 (his welcome switched off)
 python3 dev/test/life/gen.py && node dev/test/life/run.js && python3 dev/test/life/compare.py
                                # a whole TEST site, tender to the last deposit back, on two phones: every figure vs an independent notebook
 node dev/test/visual/a4-check.js   # every A4 paper of that TEST site against the app's screens and account functions (run test/life first)
@@ -319,4 +338,4 @@ Run `e2e-upgrade.js` and `fit.js` and take the "before" pictures before `to_root
 
 Look (v1.3): `dev/src/style.css` holds the Convex Build tokens (white, ink `#0F1115`, teal `#0E7C7B`), the logo drawings are in `dev/src/brand/` exactly as in the brand kit, and the fonts (Inter, Noto Sans Gujarati; SIL Open Font License) are bundled as WOFF2, so the app and its printed pages look the same with no internet. The A4 papers are built in `dev/src/js/19b-print.js` from the same account functions the screens use.
 
-Excel export uses SheetJS (`xlsx.full.min.js`, Apache-2.0, see `xlsx.LICENSE.txt`). QR codes use qrcode-generator by Kazuhiko Arase (`qrcode.js`, MIT, see `qrcode.LICENSE.txt`). Fonts: Inter (Rasmus Andersson) and Noto Sans Gujarati (Google), both under the SIL Open Font License 1.1 (see `fonts.LICENSE.txt`).
+Excel export uses SheetJS (`xlsx.full.min.js`, Apache-2.0, see `xlsx.LICENSE.txt`). QR codes use qrcode-generator by Kazuhiko Arase (`qrcode.js`, MIT, see `qrcode.LICENSE.txt`). Fonts: Inter (Rasmus Andersson) and Noto Sans Gujarati (Google), both under the SIL Open Font License 1.1 (see `fonts.LICENSE.txt`). મુનિમજી's photo reader uses Tesseract.js and its language data (`ocr/`, Apache-2.0, see `ocr/LICENSE-tesseract-core.txt` and `ocr/LICENSE-tesseract.js.md`); its files are loaded only when a photo is first read.

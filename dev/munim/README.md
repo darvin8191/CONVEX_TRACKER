@@ -1,0 +1,81 @@
+# મુનિમજી in CONVEX_TRACKER
+
+The owner's helper: he says or types a line, a card shows what was understood, and it is written only when he presses **Save**. He was built
+and tested in a separate TEST copy on app 1.3.0 and joined to the live app (1.5.4) on 22 December 2026, as version 1.6.0.
+
+He is one block of styles and one block of script beside the app's own code, plus 17 small changes in it (`app_edits.json`; two of them in
+sw.js). His script is a `<script>` of its own between the app's code and its boot code: if it ever fails (an old browser, a fault), the app
+opens and works without him. It is rules only: no AI, no subscription. He sends nothing by himself (his mic button uses the browser's own
+listening, in Chrome usually Google's), unless the owner turns on one of two optional things (a free AI key of his own, a night message
+through an Apps Script of his own).
+
+What the owner has decided (keep to it): every entry is saved only when he presses **Save** himself, never by voice · no "which part of the
+work" on entries · not one rupee for AI or any service · a supervisor sees no figure that he does not see otherwise (he gets only the
+one-line helper: it fills the app's own form, he presses Save) · no entry, balance, report or sync changes because of the helper.
+
+| File | What it is |
+|---|---|
+| `VERSION` | the version people see in the app; raise it with every release |
+| `munim.js`, `munim.css` | the helper (readable source) |
+| `app_edits.json` | the small changes in the app's own code: `find` → `put`; `back` = what the way back needs too |
+| `merge.py`, `clash.py` | join him into a copy of the built app; stop, writing nothing, if anything does not fit |
+| `get_ocr.py` | makes the photo reader's seven files (17 MB) from npm and checks them; in the repo they are at the root, `ocr/` |
+| `tests/` | the proof that nothing of the app changes, against a pretended Sheet on 127.0.0.1 |
+| `gas/` | optional: an Apps Script of his own for a message at night. Not set up |
+
+## Build
+`python3 dev/build.py` builds the app and joins him as the last step (`merge.py`). It ends with "proof: every change taken back gives the live
+app again, byte for byte". `--plain` leaves him out; `--back` builds the way back (below).
+
+If a change of the app moves one of the 17 places, `merge.py` stops and says which: correct `find` / `put` in `app_edits.json`. Never "fix"
+it by changing a calculation of the app. If the app gets a new rule for saving something (its forms: `saveTx`, `saveBillIn`, `setAtt` …),
+the helper must follow it: `MU.review` and `MU.toRec` in `munim.js`, and `tests/fit_test.py`.
+
+## Tests (all must pass before a release)
+```
+pip install playwright pillow       # Chrome at /usr/bin/google-chrome is used if it is there, else: playwright install chromium
+python3 dev/build.py --plain && cp -r dev/dist LIVE;  python3 dev/build.py --back && cp -r dev/dist BACK;  python3 dev/build.py && cp -r dev/dist NEW
+python3 dev/munim/tests/upgrade_test.py LIVE NEW BACK   # 43 checks, about 5 minutes; CAPITAL=1 in front: books without an opening balance
+python3 dev/munim/tests/files_test.py NEW               # 11 checks: PDF, print, Excel, backup and restore (needs pdfinfo, pdftoppm)
+python3 dev/munim/tests/sw_test.py LIVE NEW             # 13 checks: UPDATE button, an entry that waits, no net, photo reader
+python3 dev/munim/tests/fit_test.py NEW                 # 64 checks: he writes what the app's own forms write, and keeps to its rules
+```
+The first fills the app with 3,800 TEST entries (sent, not yet sent, refused, deleted), reads every screen, sheet, A4 paper and figure of it
+(2,955 of them), puts the new version on top and reads all again: they must be the same to the last character. It also goes back to the old
+version and reads once more, and it breaks the helper on purpose in four ways: the app must open, take entries and sync without him.
+
+## What was adapted for the live app (he was written for 1.3.0)
+- **A supplier's bill** (1.5.0) is one entry that lists its loads: "બધા N નું ભેગું બિલ" writes exactly that (it used to cut the amount into
+  the loads); loads that are in a bill are not offered again and do not "lack their money".
+- **Loans** carry no site, a transfer needs none; **interest** (`int`) names its lender, or he asks (1.5.0).
+- **Attendance**: one way a day, by names or by heads (1.4); "as last time" looks back 31 days; a line taken out earlier does not bring its old
+  overtime back (1.5.4). A day that has not come, or one long gone, is said on the card (1.4).
+- **The owner's own pocket below zero is his capital** ("મૂડીમાંથી ₹…", 1.5.2): no red minus, no "money will run out"; a supervisor's still is a mistake.
+- **Openings**: his welcome brings the logo and "by Darvin", so the intro of 1.5.4 plays only when his welcome is switched off (or was there
+  already today, if set to once a day); over a shortcut (`?do=`) or an invite link he does not come at all.
+- **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
+
+## His notes: not in the Sheet yet
+Tenders, BOQ, RA figures, letters, dates, reminders and camera counts are records of type `mud`. The app never sends them to a Sheet script
+that does not know them, so until Code.gs is changed they live on that one phone only (they are in its JSON backup). To keep them in the
+Sheet too, **when the owner agrees**, the script has to:
+1. accept a record with `t:'mud'` from the **owner** only: `{ id, t, k, s?, d, v, u, by, bu?, x? }`, stored as it is, newest `u` wins, like any other;
+   ids look like `mud…`, `mudmu`, `mudsmh`, `mudcam_<site>_<date>`, `clo_<site>_<date>`;
+2. **never** give a `mud` record to a member, neither in the usual answer nor in the full one;
+3. let one be up to 45,000 characters (the largest today, a part of a BOQ, is about 18,000);
+4. leave them out of the readable tabs (Transactions, Attendance, …) and of every total;
+5. in every answer of `sync` to the owner add `mud: 1`. That is the switch. If an older script is put back, the notes simply stay on the phone
+   again, even one that breaks on them (one try fails, then the entries go on without them; the notes are tried again after six hours).
+
+`tests/upgrade_test.py` plays such a script (`mode 'mud'` in `stub.py`), an old one, and one that breaks on unknown types.
+
+## The way back
+`python3 dev/build.py --back`, then put `dev/dist` where the site is: the app as it was, with a cache name of its own and seven small lines, so that it
+leaves his notes alone (the plain build would send them to the Sheet after "read the whole Sheet again"). It opens on the same data; his
+notes stay in the store unseen and are there again when he comes back.
+
+Good to know: camera pictures stay on the phone (IndexedDB `munim-cam`) and never go to the Sheet or into the backup · all his other data on the
+phone is in `S.meta` (mua muai muc mucl mui mux mub mj3 mutalk fest mudok mudt) and localStorage (munim mu-* mj* fest3 clo-typ) · none of his
+top-level names is one of the app's (merge.py checks it) · festival dates run to 2031 (`FE_MOVE` in munim.js; Dhanteras 2029 is left out, not
+confirmed) · the photo reader's files are kept on the phone in a cache of their own (`munimji-ocr-1`): raise that name in merge.py, app_edits.json
+and here if the files ever change.

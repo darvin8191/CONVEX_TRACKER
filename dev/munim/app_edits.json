@@ -1,0 +1,96 @@
+[
+ {
+  "name": "the bar: his round button on every screen; if he should ever fail, the app goes on without him",
+  "find": "  vc.innerHTML = html;",
+  "put": "  let bar = '';\n  try {\n    bar = munimBar();\n  } catch (e) {\n    console.error('munim', e);\n  }\n  vc.innerHTML = bar + html;"
+ },
+ {
+  "name": "A4 view: a paragraph of a letter, and pictures",
+  "find": "    case 'note':\n      return '<div class=\"pnote\">' + esc(b.text) + '</div>';",
+  "put": "    case 'note':\n      return '<div class=\"pnote\">' + esc(b.text) + '</div>';\n    case 'para':\n      return '<div class=\"ppara\">' + esc(b.text) + '</div>';\n    case 'img':\n      return '<div class=\"pimg' + (b.n === 1 ? ' one' : '') + '\">' + (b.items || []).map((x) => '<figure><img src=\"' + esc(x.src) + '\" style=\"aspect-ratio:' + (Number(x.w) || 4) + '/' + (Number(x.h) || 3) + ';--r:' + ((Number(x.w) || 4) / (Number(x.h) || 3)).toFixed(4) + '\" alt=\"\"><figcaption>' + esc(x.cap || '') + '</figcaption></figure>').join('') + '</div>';"
+ },
+ {
+  "name": "A4 view: the styles of the two",
+  "find": ".pbody .pnote{font-size:8pt;line-height:1.45;color:#5A5D64}",
+  "put": ".pbody .pnote{font-size:8pt;line-height:1.45;color:#5A5D64}\n.pbody .ppara{font-size:10pt;line-height:1.6;white-space:pre-wrap;color:#0F1115}\n.pbody .pimg{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin:2mm 0;break-inside:avoid}\n.pbody .pimg.one{grid-template-columns:1fr}\n.pbody .pimg figure{margin:0}\n.pbody .pimg img{display:block;width:min(100%,calc(80mm*var(--r,9)));height:auto;margin:0 auto;border:.2mm solid #B9BEC6}\n.pbody .pimg figcaption{font-size:8pt;line-height:1.35;color:#3A3D44;margin-top:1mm;text-align:center}"
+ },
+ {
+  "name": "A4 view: a paper in another firm's name has no Convex Build mark",
+  "find": "'\"><div class=\"pgz\"><div class=\"plogo\">' +\n    logoSvg(i > 0) +",
+  "put": "'\"><div class=\"pgz\"><div class=\"plogo\">' +\n    (doc.plain ? '' : logoSvg(i > 0)) +"
+ },
+ {
+  "name": "A4 view: and its own foot line",
+  "find": "    esc(BRAND_ADDR) +",
+  "put": "    esc(doc.plain ? doc.foot || '' : BRAND_ADDR) +"
+ },
+ {
+  "name": "sync: the helper's own papers wait on the phone until the Sheet's script keeps them",
+  "find": "      if (!r) this.dirty.delete(id);\n",
+  "put": "      if (!r || (r.t === 'mud' && !(S.meta.mudok && typeof mudMay === 'function' && mudMay()))) this.dirty.delete(id);\n",
+  "back": "      if (!r || r.t === 'mud') this.dirty.delete(id);\n"
+ },
+ {
+  "name": "sync: and they never travel with entries: they go in a round of their own, after them, so that nothing about them can hold an entry back",
+  "find": "    const batch = out.slice(0, max);\n",
+  "put": "    const ent = out.filter((r) => r.t !== 'mud');\n    this.mudR = !ent.length && !!out.length;\n    const batch = (ent.length ? ent : out).slice(0, max);\n"
+ },
+ {
+  "name": "sync: does the script keep them? it says so with every answer; one that is refused is no matter of the app's entries",
+  "find": "        S.meta.bv = j.v || '1.0'; // version of the Sheet's script\n",
+  "put": "        S.meta.bv = j.v || '1.0'; // version of the Sheet's script\n        try {\n          mudGate(j);\n        } catch (e) {}\n"
+ },
+ {
+  "name": "sync: after a complete re-read too they are not sent to a script that does not keep them",
+  "find": "      if (have) for (const [id, r] of S.rec) if (!(have.get(id) >= r.u)) this.dirty.add(id); // the Sheet lacks it: send it again\n",
+  "put": "      if (have) for (const [id, r] of S.rec) if (!(have.get(id) >= r.u) && (r.t !== 'mud' || S.meta.mudok)) this.dirty.add(id); // the Sheet lacks it: send it again\n",
+  "back": "      if (have) for (const [id, r] of S.rec) if (!(have.get(id) >= r.u) && r.t !== 'mud') this.dirty.add(id); // the Sheet lacks it: send it again\n"
+ },
+ {
+  "name": "a site that only the helper's papers name can still be deleted",
+  "find": "    if (r.x || r.id === id || r.t === 'pbal') continue;",
+  "put": "    if (r.x || r.id === id || r.t === 'pbal' || r.t === 'mud') continue;",
+  "back": "    if (r.x || r.id === id || r.t === 'pbal' || r.t === 'mud') continue;"
+ },
+ {
+  "name": "settings: the helper's papers are not in the list of deleted entries",
+  "find": "  for (const r of S.rec.values()) if (r.x && r.t !== 'att') dels.push(r);",
+  "put": "  for (const r of S.rec.values()) if (r.x && r.t !== 'att' && r.t !== 'mud') dels.push(r);",
+  "back": "  for (const r of S.rec.values()) if (r.x && r.t !== 'att' && r.t !== 'mud') dels.push(r);"
+ },
+ {
+  "name": "settings: and are not counted among the entries",
+  "find": " + ') · records ' + S.rec.size + (",
+  "put": " + ') · records ' + [...S.rec.values()].filter((r) => r.t !== 'mud').length + (",
+  "back": " + ') · records ' + [...S.rec.values()].filter((r) => r.t !== 'mud').length + ("
+ },
+ {
+  "name": "A4 view: the file of a paper in another firm's name does not begin with ConvexBuild_",
+  "find": "  return 'ConvexBuild_' + base + '_' + todayISO() + '.pdf';",
+  "put": "  return (Prt.doc && Prt.doc.plain ? '' : 'ConvexBuild_') + base + '_' + todayISO() + '.pdf';"
+ },
+ {
+  "name": "backup: the helper's papers in a JSON backup can be put back too (the check of a backup's lines came with 1.4)",
+  "find": "const TYPE_OK = new Set(['site', 'lab', 'party', 'payer', 'set', 'gang', 'att'].concat(Object.keys(TYPES)));",
+  "put": "const TYPE_OK = new Set(['site', 'lab', 'party', 'payer', 'set', 'gang', 'att', 'mud'].concat(Object.keys(TYPES)));",
+  "back": "const TYPE_OK = new Set(['site', 'lab', 'party', 'payer', 'set', 'gang', 'att', 'mud'].concat(Object.keys(TYPES)));"
+ },
+ {
+  "name": "one opening, never two: the logo intro (1.5.4) plays only when the helper's own welcome, which brings the logo and the name himself, will not",
+  "find": "    if (!app || /[?&]do=/.test(location.search) || /^#j=/.test(location.hash)) return gone();\n",
+  "put": "    if (!app || /[?&]do=/.test(location.search) || /^#j=/.test(location.hash)) return gone();\n    // મુનિમજી's welcome brings the logo and \"by Darvin\" with him: one opening, never two. This one plays when his is\n    // switched off (મુનિમજીની ગોઠવણ) or has been there already today\n    var mj = {},\n      t0 = new Date();\n    try {\n      mj = JSON.parse(localStorage.getItem('mj3') || 'null') || {};\n    } catch (e) {}\n    var wel = (mj.set && mj.set.wel) || 'all',\n      day = t0.getFullYear() + '-' + ('0' + (t0.getMonth() + 1)).slice(-2) + '-' + ('0' + t0.getDate()).slice(-2);\n    if (!(wel === 'off' || (wel === 'day' && mj.day === day))) return gone();\n"
+ },
+ {
+  "in": "sw.js",
+  "name": "sync with the app closed (1.4): the helper's papers are not sent from here; the page sends them itself once the Sheet's script keeps them",
+  "find": "      const todo = recs.filter((r) => r && r.id && r.t && !r.rj && sent.get(r.id) !== r.u && !skip.has(r.id));\n",
+  "put": "      const todo = recs.filter((r) => r && r.id && r.t && r.t !== 'mud' && !r.rj && sent.get(r.id) !== r.u && !skip.has(r.id));\n",
+  "back": "      const todo = recs.filter((r) => r && r.id && r.t && r.t !== 'mud' && !r.rj && sent.get(r.id) !== r.u && !skip.has(r.id));\n"
+ },
+ {
+  "in": "sw.js",
+  "name": "an update does not throw away the photo reader's files (4 MB): they are the same in the next version",
+  "find": "keys.filter((k) => k !== VERSION).map(",
+  "put": "keys.filter((k) => k !== VERSION && k !== 'munimji-ocr-1').map("
+ }
+]

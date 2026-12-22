@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Builds the installable app into dist/ from src/ (no dependencies).
 
-    python3 build.py
+    python3 build.py            the app with મુનિમજી (munim/) joined to it: what is live
+    python3 build.py --plain    the app alone, without him
+    python3 build.py --back     the way back: the app alone, told to leave his notes on the phone alone (munim/README.md)
 
-dist/ is exactly what GitHub Pages serves: index.html (everything inlined), sw.js, manifest.json, icons, xlsx.
+dist/ is exactly what GitHub Pages serves: index.html (everything inlined), sw.js, manifest.json, icons, xlsx, ocr/.
 dist/apps-script/Code.gs is the backend to paste into the Google Sheet's Apps Script editor.
 """
 import glob
@@ -13,11 +15,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src')
 DIST = os.path.join(ROOT, 'dist')
+MUNIM = os.path.join(ROOT, 'munim')
 
 
 def read(*p):
@@ -124,7 +128,32 @@ def check_syntax(js, what):
         raise SystemExit('syntax error in ' + what + ':\n' + (res.stderr or res.stdout).replace(path, what)[:2000])
 
 
+def join_munim(back):
+    """મુનિમજી is joined to the built page as the last step of every build: munim/merge.py puts him and his few small changes
+    into a copy of dist/, checks that every change taken back gives the app again byte for byte, and gives page and worker
+    a new name. The version people see is in munim/VERSION (raise it with every release)."""
+    # the photo reader's files (17 MB) are kept once: at the root of the repo (ocr/), or in munim/files/ocr beside the sources
+    src = next((d for d in (os.path.join(MUNIM, 'files', 'ocr'), os.path.join(os.path.dirname(ROOT), 'ocr')) if os.path.isdir(d)), None)
+    if not src:
+        raise SystemExit('the photo reader\'s files are not here: run  python3 munim/get_ocr.py')
+    with tempfile.TemporaryDirectory() as t:
+        files = os.path.join(t, 'files')
+        shutil.copytree(src, os.path.join(files, 'ocr'))
+        sums = re.findall(r"'([\w.-]+\.js)': '([0-9a-f]{64})'", read(MUNIM, 'get_ocr.py'))
+        assert len(sums) == 7
+        for name, want in sums:
+            with open(os.path.join(files, 'ocr', name), 'rb') as f:
+                if hashlib.sha256(f.read()).hexdigest() != want:
+                    raise SystemExit('ocr/' + name + ' is not the file it should be: run  python3 munim/get_ocr.py')
+        new, old = os.path.join(t, 'new'), os.path.join(t, 'back')
+        subprocess.check_call([sys.executable, os.path.join(MUNIM, 'merge.py'), '--app', DIST, '--out', new, '--back', old, '--ver', read(MUNIM, 'VERSION').strip(), '--files', files])
+        shutil.rmtree(DIST)
+        shutil.copytree(old if back else new, DIST)
+
+
 def main():
+    plain, back = '--plain' in sys.argv[1:], '--back' in sys.argv[1:]
+    shutil.rmtree(os.path.join(DIST, 'ocr'), ignore_errors=True)
     css = read(SRC, 'style.css') + EXTRA_CSS + (read(SRC, 'intro', 'intro.css') if INTRO_CREDIT else '')
     body = intro_markup() + read(SRC, 'body.html').replace('<!--LOGOS-->', logo_symbols())
     js = '\n'.join(read(f) for f in sorted(glob.glob(os.path.join(SRC, 'js', '*.js'))))
@@ -155,7 +184,10 @@ def main():
     write(html.replace('__BUILD__', version), DIST, 'index.html')
     write('', DIST, '.nojekyll')
     write(read(ROOT, 'apps-script', 'part1.js') + read(ROOT, 'apps-script', 'part2.js'), DIST, 'apps-script', 'Code.gs')
-    print('built', version, '- index.html', len(html.encode('utf-8')), 'bytes')
+    print('built', version, '- index.html', len(html.encode('utf-8')), 'bytes', '(the app alone)')
+    if not plain:
+        sys.stdout.flush()
+        join_munim(back)
 
 
 if __name__ == '__main__':

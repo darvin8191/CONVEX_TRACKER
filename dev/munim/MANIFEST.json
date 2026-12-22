@@ -1,0 +1,20 @@
+{
+ "README.md": "a6b052218132c097485c30dfa1103a81bad16080254e6445bee567258e7c5663",
+ "VERSION": "cb1d9a30bc4ab8a397f39b7d786bb82aca0b816077eefc35d7c822017d75f6a5",
+ "app_edits.json": "73f40c6176747a87d8166f7b73ac7b71c59fa9d4c46efc7b5d319e732e9ae4da",
+ "clash.py": "1afa7f4366738d3aba8161ba02c7a4d7867a3fb00f0c5fcb5b1cd3a8dadd5728",
+ "gas/Munimji.gs": "0b0c0fee0775ce3244fcd0496198b5e68c85fd86e41156a43615fb92cf6fc814",
+ "gas/README_gu.md": "8d5fefb12150f1eb27eca27477bfc98bc8dd5bb0a1d04b118079217dc8ec23dc",
+ "get_ocr.py": "ef8eda73b62ceaed65244b845bb58bc7b98afc12114d5947d09030a1f13a5716",
+ "merge.py": "cea8dcca183442b6612b17edd5062eeb6eaf2b267ac09b1c9260d53e447bc4c6",
+ "munim.css": "f625b9d996a820e12b0bab91294d794ac7ec84e4ba1ede4c79acc14e072de528",
+ "munim.js": "8f12c552dd5e4181ec4a625f018f2a3754d6fdb418f89327781738b510d66aa5",
+ "tests/dump.js": "33c21c8ed729e2dc440ee7dab338249328592e6e5a1954da9cce7153f70ea7a6",
+ "tests/files_test.py": "527cc0f7e08f0a30f6ce4e2002d21c6b5c91bdd26155371b3e695b4ff6fe1dce",
+ "tests/fit_test.py": "598511e5df54da3d15a6efe6237eb5a53ab99692ca29ca710a953d0b707d6b60",
+ "tests/nowelcome.js": "95a19c6852df51266649340912616fc498ac3dbde9d8ce4f27a290c435374986",
+ "tests/seed.json": "89fb27f6ad77de3b040141228b5c7fbe52e528925f39964afa965aa31ad648c2",
+ "tests/stub.py": "abd2c3cc02de9190da59219ab81c4c2ec9b50748fad8337121f7864c56736552",
+ "tests/sw_test.py": "6933c74e4dd7a6a46b96fe71a7a9cebf103a56c12c405ccaac43c0827ec1fe9e",
+ "tests/upgrade_test.py": "74badcd946d7d0f6af6d9121282fc852acd04f7ca0456fa6003104a3ea97bb04"
+}
