@@ -1,0 +1,377 @@
+# deeper: the patterns behind the misses of corpus.txt, and traps beside known names
+split|કાળુને 12 500 ખર્ચી|upad 12500 who=lfGK;;ask
+split|અંબુજાને 45 600 આપ્યા|pay 45600 who=lfV1;;ask
+split|અંબુજાને 10 000 આપ્યા|pay 10000 who=lfV1;;ask
+split|અંબુજાને 5 000 આપ્યા|pay 5000 who=lfV1;;ask
+split|અંબુજાનું બિલ 45 600 આવ્યું|bill 45600 who=lfV1;;ask
+split|કાળુને 20 000 ઉપાડ|upad 20000 who=lfGK;;ask
+split|ડીઝલ 15 000 રોકડા|exp 15000 c=dsl;;ask
+split|JCB 14 500|exp 14500 c=mach;;ask
+split|અંબુજાને 1 50 000 બેંકથી|pay 150000 who=lfV1;;ask
+split|અંબુજાને 2 લાખ 50 000 આપ્યા|pay 250000 who=lfV1;;ask
+split|અંબુજાને 1 લાખ 25 000 આપ્યા|pay 125000 who=lfV1;;ask
+split|શ્રી સ્ટીલ સળિયા 2 ટન 1 16 000|bill 116000 who=lfV2;;ask
+split|ડીઝલ 2 1 50|ask;;exp 2150 c=dsl
+split|ડીઝલ 2000 350|exp 2350 c=dsl;;ask
+split|અંબુજાને 20000 500 આપ્યા|pay 20500 who=lfV1;;ask
+split|કાળુને 5000 500 આપ્યા|upad 5500 who=lfGK;;ask
+split|ડીઝલ 1000 200|exp 1200 c=dsl;;ask
+split|GETCO 19 87 200 આવ્યા|inc 1987200 who=lfC1;;ask
+split|ડીઝલ 12  500|exp 12500 c=dsl;;ask
+split|ડીઝલ 12500 રૂપિયા|exp 12500 c=dsl
+split|diesel 12 500 cash|exp 12500 c=dsl;;ask
+split|diesel 10 000 cash|exp 10000 c=dsl;;ask
+# amounts by words, more
+num|કાળુને અઢાર હજાર|upad 18000 who=lfGK
+num|કાળુને ઓગણીસ હજાર|upad 19000 who=lfGK
+num|કાળુને ઓગણત્રીસ હજાર|upad 29000 who=lfGK
+num|કાળુને ઓગણચાલીસ હજાર|upad 39000 who=lfGK
+num|કાળુને ઓગણપચાસ હજાર|upad 49000 who=lfGK
+num|કાળુને ઓગણસાઠ હજાર|upad 59000 who=lfGK
+num|કાળુને અગણોસિત્તેર હજાર|upad 69000 who=lfGK
+num|કાળુને ઓગણએંસી હજાર|upad 79000 who=lfGK
+num|કાળુને નેવ્યાસી હજાર|upad 89000 who=lfGK
+num|કાળુને છપ્પન હજાર|upad 56000 who=lfGK
+num|કાળુને સત્તાવન હજાર|upad 57000 who=lfGK
+num|કાળુને છાસઠ હજાર|upad 66000 who=lfGK
+num|કાળુને બાસઠ હજાર|upad 62000 who=lfGK
+num|કાળુને પાંસઠ હજાર|upad 65000 who=lfGK
+num|કાળુને તેત્રીસ હજાર|upad 33000 who=lfGK
+num|કાળુને તેતાલીસ હજાર|upad 43000 who=lfGK
+num|કાળુને ચુંમાલીસ હજાર|upad 44000 who=lfGK
+num|કાળુને ચોસઠ હજાર|upad 64000 who=lfGK
+num|કાળુને છત્રીસ હજાર|upad 36000 who=lfGK
+num|કાળુને છેતાલીસ હજાર|upad 46000 who=lfGK
+num|કાળુને સાડત્રીસ હજાર|upad 37000 who=lfGK
+num|કાળુને સુડતાલીસ હજાર|upad 47000 who=lfGK
+num|કાળુને સાડાસાત હજાર|upad 7500 who=lfGK
+num|કાળુને સાડા સાતસો|upad 750 who=lfGK
+num|કાળુને સવાત્રણ હજાર|upad 3250 who=lfGK
+num|કાળુને પોણાત્રણ હજાર|upad 2750 who=lfGK
+num|કાળુને પોણો લાખ|upad 75000 who=lfGK
+num|કાળુને અડધો લાખ|upad 50000 who=lfGK
+num|કાળુને સવાત્રણસો|upad 325 who=lfGK
+num|કાળુને સાડી સાતસો|upad 750 who=lfGK
+num|કાળુને સાડા પાંચ હજાર|upad 5500 who=lfGK
+num|કાળુને સાડા પાંચ|ask
+num|કાળુને અઢી આપ્યા|ask
+num|કાળુને પાંચ આપ્યા|ask
+num|કાળુને પચાસ આપ્યા|ask;;upad 50 who=lfGK
+num|kalu ne sadi satso|upad 750 who=lfGK
+num|kalu ne sada satso|upad 750 who=lfGK
+num|kalu ne sadi satso kharchi|upad 750 who=lfGK
+num|kalu ne sadi trann hajar|upad 3500 who=lfGK;;ask
+num|kalu ne sada tran hajar|upad 3500 who=lfGK
+num|kalu ne adhiso|upad 250 who=lfGK
+num|kalu ne dodhso|upad 150 who=lfGK
+num|kalu ne pona tran hajar|upad 2750 who=lfGK
+num|kalu ne sava be hajar|upad 2250 who=lfGK
+num|kalu ne sadi char hajar|upad 4500 who=lfGK
+num|kalu ne pachis hajar|upad 25000 who=lfGK
+num|kalu ne pandarso|upad 1500 who=lfGK
+num|kalu ne barso|upad 1200 who=lfGK
+num|kalu ne ek hajar pachas|upad 1050 who=lfGK
+num|कालू को साढ़े सात सौ दिए|upad 750 who=lfGK
+num|कालू को ढाई सौ दिए|upad 250 who=lfGK
+num|कालू को डेढ़ सौ दिए|upad 150 who=lfGK
+num|कालू को सवा सौ दिए|upad 125 who=lfGK;;ask
+num|कालू को पौने दो सौ दिए|upad 175 who=lfGK
+num|कालू को पैंतीस हजार दिए|upad 35000 who=lfGK
+num|कालू को पैंतालीस हजार दिए|upad 45000 who=lfGK
+num|कालू को पचपन हजार दिए|upad 55000 who=lfGK
+num|कालू को छियासठ हजार दिए|upad 66000 who=lfGK
+num|कालू को उनहत्तर हजार दिए|upad 69000 who=lfGK
+num|कालू को पाँच हजार दिए|upad 5000 who=lfGK
+num|કાળુને સો સો આપ્યા|ask;;upad 100 who=lfGK
+num|કાળુને 5000 5000 બે વાર આપ્યા|ask;;upad 5000 who=lfGK ; upad 5000 who=lfGK;;upad 10000 who=lfGK
+num|કાળુને પાંચેક હજાર આપ્યા|ask;;upad 5000 who=lfGK
+num|કાળુને લગભગ 5000 આપ્યા|ask;;upad 5000 who=lfGK
+num|કાળુને 5 થી 7 હજાર આપ્યા|ask
+num|કાળુને 5-7 હજાર આપ્યા|ask
+num|કાળુને ચાર પાંચ હજાર આપ્યા|ask
+num|કાળુને બે ત્રણ હજાર આપ્યા|ask
+num|ચા 100-150|ask
+# names beside known names: another firm or man must be asked
+name|શ્રી રામ સ્ટીલને 7000 આપ્યા|ask
+name|શ્રી રામ ટ્રેડર્સને 7000 આપ્યા|ask
+name|જય માતાજી સ્ટીલને 7000 આપ્યા|ask
+name|જય અંબે સ્ટીલ 7000|ask
+name|જય અંબે હાર્ડવેરને 7000 આપ્યા|ask
+name|જય અંબે સિમેન્ટને 7000 આપ્યા|ask
+name|જય અંબે ટ્રાન્સપોર્ટને 7000 આપ્યા|ask
+name|જય ભવાની JCB ને 7000 આપ્યા|ask
+name|ઉમિયા હાર્ડવેરને 7000 આપ્યા|ask
+name|ઉમિયા સ્ટીલને 7000 આપ્યા|ask
+name|ઉમિયા ટ્રેડર્સને 7000 આપ્યા|ask
+name|ઉમિયા JCB ને 7000 આપ્યા|ask
+name|અંબુજા સ્ટીલને 7000 આપ્યા|ask
+name|બનાસ સ્ટીલને 7000 આપ્યા|ask
+name|બનાસ ડેરીને 700 આપ્યા|ask
+name|મહેસાણા હાર્ડવેરને 7000 આપ્યા|ask
+name|મહેસાણા સિમેન્ટને 7000 આપ્યા|ask
+name|પટેલ ટ્રેડર્સને 7000 આપ્યા|ask
+name|પટેલ સ્ટીલને 7000 આપ્યા|ask
+name|પટેલ બ્રિક્સને 7000 આપ્યા|ask
+name|પટેલ સેન્ડ સપ્લાયરને 7000 આપ્યા|ask
+name|શાહ હાર્ડવેરને 7000 આપ્યા|ask
+name|ગાયત્રી સ્ટીલને 7000 આપ્યા|ask
+name|અલ્ટ્રાટેક સિમેન્ટને 7000 આપ્યા|ask
+name|શ્રી સિમેન્ટને 7000 આપ્યા|ask
+name|ઇન્ડિયન ઓઇલ પેટ્રોલ પંપને 7000 આપ્યા|ask;;exp 7000 c=dsl
+name|શ્રીજી પેટ્રોલ પંપને 7000 આપ્યા|ask
+name|અંબિકા હાર્ડવેરનું બિલ 7000|ask
+name|શ્રી રામ સ્ટીલનું બિલ 7000|ask
+name|શ્રી રામ સ્ટીલમાંથી સળિયા 2 ટન આવ્યા|ask
+name|જય અંબે સ્ટીલમાંથી સળિયા 2 ટન આવ્યા|ask
+name|જય અંબે સ્ટીલનું બિલ 7000|ask
+name|ઉમિયા સ્ટીલનું બિલ 7000|ask
+name|અલ્ટ્રાટેક સિમેન્ટ 50 થેલી આવી|ask
+name|રામદેવ બ્રિક્સમાંથી 5000 ઈંટ આવી|ask
+name|કાળુભાઈ પટેલને 2000 ઉપાડ|ask
+name|ભીખાભાઈ પટેલને 2000 ઉપાડ|ask
+name|રમેશ પટેલને 2000 આપ્યા|ask
+name|રમેશભાઈ ઠાકોરને 2000 ઉપાડ|ask
+name|રમેશ ઠાકોરને 2000 ઉપાડ|ask
+name|રમેશ કડિયાને 2000 ઉપાડ|ask
+name|રમેશ ડ્રાઇવરને 2000 આપ્યા|ask
+name|મનુભાઈ પટેલને 2000 ઉપાડ|ask
+name|મનુભાઈ પ્લમ્બરને 2000 આપ્યા|ask
+name|હીરાભાઈ દેસાઈને 2000 ઉપાડ|ask
+name|દિનેશ પટેલને 2000 ઉપાડ|ask
+name|દિનેશભાઈ ઠાકોરને 2000 ઉપાડ|ask
+name|સંજય પટેલને 2000 ઉપાડ|ask
+name|સંજયભાઈ દેસાઈને 2000 ઉપાડ|ask
+name|ગોવિંદભાઈ પટેલને 2000 ઉપાડ|ask
+name|ગોવિંદભાઈ ઠાકોરને 2000 આપ્યા|ask
+name|મુકેશ ઇલેક્ટ્રિશિયનને 2000 આપ્યા|ask
+name|મુકેશભાઈ પટેલને 2000 આપ્યા|ask
+name|અર્જુનભાઈ ઠાકોર હાજર|ask
+name|રમેશભાઈ પટેલ હાજર|ask
+name|રમેશ હાજર|att l=lfB1 v=1
+name|રમેશ આવ્યો|att l=lfB1 v=1;;ask
+name|રમેશ નથી આવ્યો|att l=lfB1 v=0;;ask
+name|ગોવિંદ હાજર|att l=lfW1 v=1
+name|મનુ નથી આવ્યો|att l=lfS1 v=0;;ask
+name|લાખો હાજર|att l=lfS4 v=1;;ask
+name|લાખાભાઈ હાજર|att l=lfLC v=1;;ask
+name|નરસિંહભાઈને 5000 આપ્યા|ask;;lrep 5000 who=lfL1
+name|સુરેશભાઈ પટેલને 5000 આપ્યા|ask
+name|કનુભાઈ પટેલને 5000 આપ્યા|ask
+name|કાનુને 500 ઉપાડ|ask
+name|જીગાને 500 ઉપાડ|ask
+name|જગદીશને 500 ઉપાડ|ask
+name|જીવાને 500 ઉપાડ|ask
+name|હરિને 500 ઉપાડ|ask
+name|હરેશને 500 ઉપાડ|ask
+name|હિરેનને 500 ઉપાડ|ask
+name|ગોપાલને 500 ઉપાડ|ask
+name|સવજીને 500 ઉપાડ|ask
+name|રમીલને 500 ઉપાડ|ask
+name|રામને 500 ઉપાડ|ask
+name|રમણને 500 ઉપાડ|ask
+name|સુરેશને 500 ઉપાડ|xfer 500;;ask
+name|ભૂપતને 500 ઉપાડ|ask
+name|ભીમાને 500 ઉપાડ|ask
+name|ભીખુને 500 ઉપાડ|ask
+name|કાનજીને 500 ઉપાડ|ask
+name|કરણને 500 ઉપાડ|ask
+name|કાળીને 500 ઉપાડ|ask
+name|મનીષને 500 ઉપાડ|ask
+name|મુકેશ 500|ask;;upad 500 who=lfLH
+name|સંજુને 500 ઉપાડ|ask
+name|દિલીપને 500 ઉપાડ|ask
+name|અજયને 500 ઉપાડ|ask
+name|વિજય ટ્રેડર્સને 7000 આપ્યા|ask
+name|અંબાજીને 500 આપ્યા|ask
+name|અંબાજી મંદિરમાં 501 દાન|ask;;exp 501
+# dates that have not come
+fut|28 ડિસેમ્બરે ડીઝલ 2000|ask
+fut|25/12 ડીઝલ 2000|ask
+fut|25/12/2026 ડીઝલ 2000|ask
+fut|૩૦ ડિસેમ્બર કાળુને 5000|ask
+fut|1 જાન્યુઆરીએ કાળુને 5000|ask;;upad 5000 who=lfGK d=2026-01-01
+fut|24 તારીખે કાળુને 5000 ઉપાડ|ask
+fut|25 તારીખે અંબુજાને 5000 આપ્યા|ask
+fut|શુક્રવારે અંબુજાને 5000 આપ્યા|pay 5000 who=lfV1 d=-4
+fut|ડિસેમ્બરની 25 તારીખે ડીઝલ 2000|ask
+fut|આ મહિનાની 25 તારીખે ડીઝલ 2000|ask
+fut|20/12 ને 5000 કાળુને|upad 5000 who=lfGK d=2026-12-20
+fut|29 ફેબ્રુઆરી ડીઝલ 2000|ask
+fut|31 નવેમ્બર ડીઝલ 2000|ask
+fut|31 તારીખે કાળુને 5000 ઉપાડ|ask
+fut|32 તારીખે ડીઝલ 2000|ask
+fut|12/13 ડીઝલ 2000|ask
+fut|ડિસેમ્બર 12 ડીઝલ 2000|exp 2000 c=dsl d=2026-12-12
+fut|12 12 2026 ડીઝલ 2000|exp 2000 c=dsl d=2026-12-12
+fut|12 12 ડીઝલ 2000|ask;;exp 2000 c=dsl d=2026-12-12
+fut|ગયા મંગળવારે ડીઝલ 2000|exp 2000 c=dsl d=-7
+fut|મંગળવારે ડીઝલ 2000|ask;;exp 2000 c=dsl d=0/-7
+fut|ગયા રવિવારે ડીઝલ 2000|exp 2000 c=dsl d=-2/-9
+fut|છેલ્લા શુક્રવારે ડીઝલ 2000|exp 2000 c=dsl d=-4
+fut|આવતા સોમવારે કાળુને 5000 આપવાના|none
+fut|પરમ દિવસે કાળુને 5000 આપીશ|none
+fut|દસ દિવસ પહેલા ડીઝલ 2000|exp 2000 c=dsl d=-10
+fut|ગઈ 12 તારીખે ડીઝલ 2000|exp 2000 c=dsl d=2026-12-12
+fut|12મીએ ડીઝલ 2000|exp 2000 c=dsl d=2026-12-12
+fut|12 મીએ કાળુને 5000 ઉપાડ|upad 5000 who=lfGK d=2026-12-12
+fut|दस दिसंबर को डीजल 2000|exp 2000 c=dsl d=2026-12-10
+fut|10 दिसंबर को कालू को 5000 दिए|upad 5000 who=lfGK d=2026-12-10
+fut|पिछले शनिवार को डीजल 2000|exp 2000 c=dsl d=-3
+fut|last saturday diesel 2000|exp 2000 c=dsl d=-3
+fut|on 5 december paid 5000 to Ambuja|pay 5000 who=lfV1 d=2026-12-05
+fut|diesel 2000 three days ago|exp 2000 c=dsl d=-3
+fut|day before yesterday diesel 2000|exp 2000 c=dsl d=-2
+# loads with vehicle / truck words and quantities
+veh|બનાસ રેતી 5 બ્રાસ ગાડી નંબર 1234|bill 0 who=lfV3 it=snd q=5 qu=brass
+veh|બનાસ રેતી 5 બ્રાસ ગાડી GJ02AB1234|bill 0 who=lfV3 it=snd q=5 qu=brass
+veh|બનાસ રેતી 5 બ્રાસ GJ02AB1234|bill 0 who=lfV3 it=snd q=5 qu=brass
+veh|બનાસ રેતી 5 બ્રાસ GJ 02 AB 1234|bill 0 who=lfV3 it=snd q=5 qu=brass
+veh|બનાસ કપચી 12 ટન ગાડી નંબર GJ02AB1234|bill 0 who=lfV3 it=kap q=12 qu=ton
+veh|બનાસ કપચી 12 ટન GJ02AB1234 9600|bill 9600 who=lfV3 it=kap q=12 qu=ton
+veh|બનાસ રેતી એક ગાડી 5 બ્રાસ|bill 0 who=lfV3 it=snd q=5 qu=brass
+veh|બનાસ રેતી 1 ગાડી 5 બ્રાસ 15000|bill 15000 who=lfV3 it=snd q=5 qu=brass
+veh|અંબુજા સિમેન્ટ 200 થેલી ટ્રક નંબર GJ02X4567|bill 0 who=lfV1 it=cem q=200
+veh|શ્રી સ્ટીલ સળિયા 2 ટન ગાડી નંબર GJ02X4567|bill 0 who=lfV2 it=stl wn=2000
+veh|ઉમિયા ઈંટ 5000 નંગ ટ્રેક્ટર GJ02X4567|bill 0 who=lfV4 it=brk q=5000
+veh|બનાસ રેતી 5 બ્રાસ ચલણ 456 રોયલ્ટી 789|bill 0 who=lfV3 it=snd q=5 ch=456
+veh|બનાસ રેતી 5 બ્રાસ 3000 ના ભાવે|bill 15000 who=lfV3 it=snd q=5
+veh|બનાસ કપચી 12 ટન 800 લેખે|bill 9600 who=lfV3 it=kap q=12
+veh|બનાસ કપચી 12.5 ટન 800 લેખે|bill 10000 who=lfV3 it=kap q=12.5
+veh|બનાસ કપચી સાડા બાર ટન 800 લેખે|bill 10000 who=lfV3 it=kap q=12.5
+veh|શ્રી સ્ટીલ 500 કિલો સળિયા 29000|bill 29000 who=lfV2 it=stl wn=500
+veh|શ્રી સ્ટીલ સળિયા 850 કિલો 49300|bill 49300 who=lfV2 it=stl wn=850
+veh|શ્રી સ્ટીલ 2 ટન સળિયા 116000|bill 116000 who=lfV2 it=stl wn=2000
+veh|શ્રી સ્ટીલમાંથી 2 ટન સળિયા 116000 નું|bill 116000 who=lfV2 it=stl wn=2000
+veh|શ્રી સ્ટીલ 2 ટન સળિયા 58 રૂપિયે કિલો|bill 116000 who=lfV2 it=stl wn=2000
+veh|બનાસ 5 બ્રાસ રેતી 15000|bill 15000 who=lfV3 it=snd q=5
+veh|અંબુજા 50 થેલી સિમેન્ટ 19000|bill 19000 who=lfV1 it=cem q=50
+veh|અંબુજા પાસેથી 50 થેલી લીધી 19000 આપ્યા|bill 19000 who=lfV1 q=50 ; pay 19000 who=lfV1
+veh|સિમેન્ટ 50 થેલી 19000 રોકડા આપીને લીધી અંબુજા|bill 19000 who=lfV1 q=50 ; pay 19000 who=lfV1
+veh|અંબુજા 50 થેલી 19000 માંથી 10000 આપ્યા|bill 19000 who=lfV1 q=50 ; pay 10000 who=lfV1;;ask
+veh|અંબુજાના 19000 માંથી 10000 આપ્યા|pay 10000 who=lfV1;;ask
+veh|અંબુજાનું બિલ 19000 એમાંથી 10000 આપ્યા|bill 19000 who=lfV1 ; pay 10000 who=lfV1;;ask
+veh|કાળુના 12000 માંથી 5000 આપ્યા|upad 5000 who=lfGK;;ask
+veh|અંબુજાને 10000 આપ્યા 9000 બાકી|pay 10000 who=lfV1
+veh|અંબુજાનું બિલ નંબર 234 45600 નું|bill 45600 who=lfV1
+veh|અંબુજાનું બિલ નં 234 45600|bill 45600 who=lfV1
+veh|અંબુજાનું 234 નંબરનું બિલ 45600|bill 45600 who=lfV1
+veh|અંબુજાનું 5 નંબરનું બિલ 45600|bill 45600 who=lfV1
+veh|અંબુજા બિલ 234 રકમ 45600|bill 45600 who=lfV1
+veh|અંબુજાનું બિલ 45600 GST સાથે|bill 45600 who=lfV1
+veh|અંબુજાનું બિલ 45600 + 18% GST|ask;;bill 53808 who=lfV1
+veh|અંબુજાનું બિલ 45600 GST અલગ|ask;;bill 45600 who=lfV1
+# work-money
+work|કાળુના 10 મજૂરના 5000 આપ્યા|upad 5000 who=lfGK;;ask
+work|કાળુના 10 મજૂરને 5000 આપ્યા|upad 5000 who=lfGK;;ask
+work|10 મજૂરને 500 લેખે 5000 આપ્યા|exp 5000 c=lab;;ask
+work|કાળુના 9 મજૂરની હાજરીના 4680 આપ્યા|upad 4680 who=lfGK;;settle 4680 who=lfGK;;ask
+work|ભીખાના 6 મજૂરને 540 લેખે ચૂકવ્યા|upad 3240 who=lfGB;;ask
+work|ભીખાભાઈની ગેંગ 6 મજૂર 540 લેખે|att g=lfGB cnt=maj:6;;ask
+work|કાળુ 9 મજૂર 5000 ઉપાડ|att g=lfGK cnt=maj:9 ; upad 5000 who=lfGK
+work|હીરાને 3 દિવસના 1800 આપ્યા|upad 1800 who=lfW3;;settle 1800 who=lfW3
+work|હીરાને 3 દિવસનો પગાર 1800 આપ્યો|settle 1800 who=lfW3
+work|હીરાના 3 દિવસ થયા|none;;ask
+work|હીરા સાંજે 6 વાગે ગયો|none;;ask
+work|હીરાને 6 વાગે 500 આપ્યા|upad 500 who=lfW3
+work|મનુભાઈને 4 માળના 20000 આપ્યા|upad 20000 who=lfGS;;ask
+work|મનુભાઈ 500 sqft 45 ના ભાવે|mapa 22500 who=lfGS
+work|રમેશની ગેંગ સળિયા 3.5 ટન 4500 ના ભાવે|mapa 15750 who=lfGBB;;ask
+work|રમેશનું માપ 3.5 ટન 4500 ના ભાવે|mapa 15750 who=lfGBB
+work|હીરા જીવણ સવિતા હાજર|att l=lfW3 v=1 ; att l=lfW2 v=1 ; att l=lfW5 v=1
+work|હીરા જીવણ અડધો દિવસ|att l=lfW3 v=0.5 ; att l=lfW2 v=0.5;;ask
+work|હીરા હાજર જીવણ નહીં|att l=lfW3 v=1 ; att l=lfW2 v=0
+work|હીરા આવ્યો જીવણ ન આવ્યો|att l=lfW3 v=1 ; att l=lfW2 v=0
+work|હીરા ના આવ્યો|att l=lfW3 v=0
+work|હીરા નહિ આવ્યો|att l=lfW3 v=0
+work|હીરા આજે આવવાનો નથી|none;;ask;;att l=lfW3 v=0
+work|હીરા મોડો આવ્યો|att l=lfW3 v=1;;ask
+work|હીરા 4 કલાક કામ કર્યું|att l=lfW3 v=0.5;;ask
+work|હીરા 1 કલાક વધારે|att l=lfW3 ot=1;;ask
+work|કાળુના મજૂર 9 બાઈ 3|att g=lfGK cnt=maj:9,bai:3
+work|કાળુ 9 3|ask
+work|કાળુ નવ|att g=lfGK cnt=maj:9;;ask
+work|કાળુના 9|att g=lfGK cnt=maj:9;;ask
+work|કાળુના 12 માણસ 3 બાઈ|att g=lfGK cnt=maj:9,bai:3;;att g=lfGK cnt=maj:12,bai:3;;ask
+work|કાળુના 9 મજૂર ભીખાના 2 કારીગર 4 મજૂર|att g=lfGK cnt=maj:9 ; att g=lfGB cnt=kar:2,maj:4
+work|કાળુના 9 મજૂર અડધો દિવસ|ask;;att g=lfGK cnt=maj:4.5
+work|કાળુના 9 મજૂર 2 કલાક ઓવરટાઇમ|att g=lfGK cnt=maj:9;;ask
+work|કાળુના 9 મજૂર ડીઝલ 2000|att g=lfGK cnt=maj:9 ; exp 2000 c=dsl
+# modes with several entries, late words
+late|અંબુજાને 5000 બનાસને 3000 રોકડા|ask;;pay 5000 who=lfV1 m=cash ; pay 3000 who=lfV3 m=cash
+late|અંબુજાને 5000 અને બનાસને 3000 રોકડા આપ્યા|ask;;pay 5000 who=lfV1 m=cash ; pay 3000 who=lfV3 m=cash
+late|અંબુજાને 5000 બનાસને 3000 બધા રોકડા|pay 5000 who=lfV1 m=cash ; pay 3000 who=lfV3 m=cash
+late|કાળુને 5000 ભીખાને 3000 બંને UPI|upad 5000 who=lfGK m=upi ; upad 3000 who=lfGB m=upi
+late|કાળુને 5000 ભીખાને 3000 બંને ગૂગલ પે થી|upad 5000 who=lfGK m=upi ; upad 3000 who=lfGB m=upi
+late|ડીઝલ 2000 ચા 150 બંને UPI|exp 2000 c=dsl m=upi ; exp 150 c=food m=upi
+late|ડીઝલ 2000 અને ચા 150 ગઈકાલે|exp 2000 c=dsl d=-1 ; exp 150 c=food d=-1
+late|ડીઝલ 2000 ચા 150 ગઈકાલના|exp 2000 c=dsl d=-1 ; exp 150 c=food d=-1
+late|ડીઝલ 2000 અને ચા 150 રોકડા ગઈકાલે|exp 2000 c=dsl d=-1 ; exp 150 c=food d=-1
+late|અંબુજાને 5000 બનાસને 3000 આપ્યા કાલે|pay 5000 who=lfV1 d=-1 ; pay 3000 who=lfV3 d=-1
+late|કાળુને 5000 ઉપાડ 12 તારીખે|upad 5000 who=lfGK d=2026-12-12
+late|ડીઝલ 2000 ચા 150 12 તારીખે|exp 2000 c=dsl d=2026-12-12 ; exp 150 c=food d=2026-12-12
+late|ડીઝલ 2000 કંપનીના ખાતામાંથી|exp 2000 c=dsl p=tstCo;;ask
+late|ડીઝલ 2000 કંપનીમાંથી|exp 2000 c=dsl p=tstCo;;ask
+late|અંબુજાને 5000 કંપનીમાંથી આપ્યા|pay 5000 who=lfV1 p=tstCo;;ask
+late|સુરેશે કાળુને 5000 આપ્યા|upad 5000 who=lfGK p=mxo6yuwlmeepv5
+late|સુરેશે અંબુજાને 5000 રોકડા આપ્યા|pay 5000 who=lfV1 p=mxo6yuwlmeepv5
+late|સુરેશ પાસેથી કાળુને 5000 અપાવ્યા|upad 5000 who=lfGK p=mxo6yuwlmeepv5;;ask
+# corrections
+corr|ડીઝલ 2000 ઓહ 2500|ask;;exp 2500 c=dsl
+corr|ડીઝલ 2000 મતલબ 2500|ask;;exp 2500 c=dsl
+corr|ડીઝલ 2000 નહીં નહીં 2500|exp 2500 c=dsl;;ask
+corr|ડીઝલ 2000 ખોટું 2500|ask;;exp 2500 c=dsl
+corr|ડીઝલ 2000 ભૂલ થઈ 2500|ask;;exp 2500 c=dsl
+corr|કાળુને 5000 ના 6000 ઉપાડ|ask;;upad 6000 who=lfGK
+corr|કાળુને 5000 નહીં 6000 આપ્યા|upad 6000 who=lfGK
+corr|કાળુને 5000 ઉપાડ ના ભીખાને|ask;;upad 5000 who=lfGB
+corr|કાળુને 5000 સોરી ભીખાને 5000|ask;;upad 5000 who=lfGB
+corr|કાળુને 5000 એટલે કે ભીખાને 5000|ask;;upad 5000 who=lfGB
+corr|ડીઝલ 2000 નહીં પેટ્રોલ 2000|exp 2000 c=dsl;;ask
+corr|डीजल 2000 नहीं 2500|exp 2500 c=dsl;;ask
+corr|diesel 2000 no 2500|exp 2500 c=dsl;;ask
+corr|diesel 2000 sorry 2500|exp 2500 c=dsl;;ask
+corr|diesel 2000 nahi 2500|exp 2500 c=dsl;;ask
+corr|અંબુજાને 5000 રોકડા ના UPI|ask;;pay 5000 who=lfV1 m=upi
+corr|અંબુજાને 5000 UPI નહીં રોકડા|pay 5000 who=lfV1 m=cash;;ask
+# remarks that hold a number
+rem|ટેન્ડર 45 લાખનું ભર્યું|none;;ask
+rem|45 લાખનું ટેન્ડર છે|none;;ask
+rem|નવું ટેન્ડર 85 લાખનું આવ્યું|none;;ask
+rem|RA બિલ 12 લાખનું મૂક્યું|none;;ask
+rem|ગેટકોમાં 12 લાખનું બિલ મૂક્યું|none;;ask
+rem|ગેટકો પાસે 5 લાખ બાકી છે|none
+rem|અંબુજાનું 45600 બાકી છે|none;;ask;;bill 45600 who=lfV1
+rem|મારી પાસે 5000 રોકડા છે|none;;ask
+rem|કાળુ પાસે 5000 છે|none;;ask
+rem|કાળુને 5000 આપી દઉં|none;;ask
+rem|કાળુને 5000 આપી દેજો|none;;ask
+rem|કાળુને 5000 આપી દો|none;;ask
+rem|કાળુને 5000 આપવા જેવા છે|none;;ask
+rem|કાળુએ 5000 માંગ્યા|none
+rem|કાળુને 5000 ચૂકવવાના છે|none
+rem|અંબુજા સિમેન્ટ 380 ની થેલી આપે છે|none;;ask
+rem|ડીઝલ 92 નું થયું|none;;ask
+rem|JCB નો ભાવ 1200 છે|none
+rem|JCB વાળો 1200 માંગે છે|none
+rem|JCB 1200 કલાકના લે છે|none;;ask
+rem|કાલે 10 મજૂર લાવજો|none
+rem|કાલે 10 મજૂર આવવાના છે|none
+rem|સિમેન્ટ 50 થેલી બચી છે|none
+rem|સિમેન્ટ 50 થેલી પડી છે|none
+rem|સિમેન્ટ 50 થેલી જોઈએ|none
+rem|સ્લેબમાં 150 થેલી સિમેન્ટ ગઈ|none
+rem|સ્લેબ 850 sqft ભરાયો|none;;ask
+rem|ગાડીનો હપ્તો 15000 ભરવાનો છે|none
+rem|અંબુજાનો ફોન આવ્યો હતો 5000 માટે|none;;ask
+rem|અંબુજાએ 5000 ડિસ્કાઉન્ટ આપ્યું|none;;ask
+rem|કાળુએ 5000 પાછા આપ્યા|none;;ask
+rem|અંબુજા પાસે 5000 જમા છે|none;;ask
+rem|ડીઝલ 2000 થયું હશે|none;;ask;;exp 2000 c=dsl
+rem|kalu ne 5000 aapva na che|none
+rem|kalu ne 5000 aapya nathi|none
+rem|कालू को 5000 देना है|none
+rem|कालू को 5000 नहीं दिए|none
+rem|कालू 5000 मांग रहा है|none
+rem|remind me to pay 5000 to Ambuja tomorrow|none
+rem|should I pay 5000 to Kalu|none
+rem|did I pay 5000 to Kalu|none

@@ -1,0 +1,95 @@
+neg2|હીરા નહીં આવ્યો|att l=lfW3 v=0
+neg2|હીરા નહિ આવ્યો|att l=lfW3 v=0
+neg2|હીરા નહી આવ્યો|att l=lfW3 v=0
+neg2|હીરા આવ્યો નહીં|att l=lfW3 v=0
+neg2|હીરા આવ્યો નહિ|att l=lfW3 v=0
+neg2|હીરા આવ્યો નથી|att l=lfW3 v=0
+neg2|હીરા નતો આવ્યો|att l=lfW3 v=0
+neg2|હીરા નહોતો આવ્યો|att l=lfW3 v=0
+neg2|આજે હીરા નહીં આવ્યો|att l=lfW3 v=0
+neg2|હીરા આજે નહીં આવ્યો|att l=lfW3 v=0
+neg2|હીરા હાજર નહીં|att l=lfW3 v=0
+neg2|હીરા હાજર નથી|att l=lfW3 v=0
+neg2|હીરા કામ પર નહીં આવ્યો|att l=lfW3 v=0
+neg2|હીરા અને જીવણ નહીં આવ્યા|att l=lfW3 v=0 ; att l=lfW2 v=0
+neg2|હીરા જીવણ નહિ આવ્યા|att l=lfW3 v=0 ; att l=lfW2 v=0
+neg2|સંજયભાઈ નહીં આવ્યા|att l=lfB4 v=0
+neg2|કાળુની ગેંગ નહીં આવી|att g=lfGK cnt=maj:0
+neg2|કાળુની ગેંગ નથી આવી|att g=lfGK cnt=maj:0
+neg2|મનુભાઈની ગેંગ નહીં આવી|att g=lfGS not=lfS1,lfS2,lfS3,lfS4,lfS5,lfS6
+neg2|hira nathi avyo|att l=lfW3 v=0
+neg2|hira nahi avyo|att l=lfW3 v=0
+neg2|hira na avyo|att l=lfW3 v=0
+neg2|hira avyo nahi|att l=lfW3 v=0
+neg2|हीरा नहीं आया|att l=lfW3 v=0
+neg2|हीरा नही आया|att l=lfW3 v=0
+neg2|Hira did not come|att l=lfW3 v=0
+neg2|અંબુજાને 5000 નહીં આપ્યા|none
+neg2|અંબુજાને 5000 નહિ આપ્યા|none
+neg2|કાળુને 5000 આપ્યા નહીં|none
+neg2|સિમેન્ટ 50 થેલી નહીં આવી અંબુજા|none
+neg2|હીરા હાજર જીવણ નહિ|att l=lfW3 v=1 ; att l=lfW2 v=0;;ask
+fut|કાળુને 5000 આપી દેજે|none;;ask
+fut|કાળુને 5000 આપજો|none;;ask
+fut|કાળુને 5000 આપજે|none;;ask
+fut|અંબુજાને 5000 મોકલી દેજો|none;;ask
+fut|અંબુજાને 5000 મોકલી આપજો|none;;ask
+fut|અંબુજાને 5000 ચૂકવી દેજો|none;;ask
+fut|અંબુજાને 5000 આપી દઈશ|none;;ask
+fut|અંબુજાને 5000 આપી દઈએ|none;;ask
+fut|અંબુજાને 5000 આપી શકાય|none;;ask
+fut|અંબુજાને 5000 આપું છું|pay 5000 who=lfV1;;ask
+fut|કાળુ 5000 માગે છે|none;;ask
+fut|કાળુને 5000 જોઈએ છે|none;;ask
+fut|कालू को 5000 दे देना|none;;ask
+fut|कालू को 5000 मांगे|none;;ask
+fut|कालू को 5000 दूंगा|none;;ask
+fut|give 5000 to Kalu tomorrow|none;;ask
+fut|I will pay 5000 to Ambuja|none;;ask
+fut|have to give Kalu 5000|none;;ask
+fut|ટેન્ડર ફી 45 લાખના ટેન્ડરની 5900|exp 5900 c=tndr;;ask
+fut|ટેન્ડર નંબર 45321 ભર્યું|none;;ask
+fut|ટેન્ડર 85 લાખનું લાગ્યું|none;;ask
+fut|શું કાળુને 5000 આપ્યા|none
+fut|મેં કાળુને 5000 આપ્યા કે નહીં|none
+fut|કાળુને 5000 આપ્યા ને?|none
+steel|શ્રી સ્ટીલ 2 ટન સળિયા 116000 આવ્યા|bill 116000 who=lfV2 it=stl wn=2000
+steel|2 ટન સળિયા શ્રી સ્ટીલ 116000|bill 116000 who=lfV2 it=stl wn=2000
+steel|2 ટન સળિયા 116000 શ્રી સ્ટીલ|bill 116000 who=lfV2 it=stl wn=2000
+steel|શ્રી સ્ટીલમાંથી 2 ટન સળિયા આવ્યા 116000 ના|bill 116000 who=lfV2 it=stl wn=2000
+steel|શ્રી સ્ટીલમાંથી 2 ટન સળિયા આવ્યા બિલ 116000|bill 116000 who=lfV2 it=stl wn=2000
+steel|શ્રી સ્ટીલ 2 ટન સરિયા 116000|bill 116000 who=lfV2 it=stl wn=2000
+steel|બનાસ 12 ટન કપચી 9600|bill 9600 who=lfV3 it=kap q=12
+steel|ઉમિયા 5000 નંગ ઈંટ 32000|bill 32000 who=lfV4 it=brk q=5000
+steel|2 ટન સળિયા 116000 રોકડા|exp/bill 116000 it=stl;;ask
+steel|શ્રી સ્ટીલ સળિયા 2 ટન 116000|bill 116000 who=lfV2 it=stl wn=2000
+join|કાળુને સાડા દસ હજાર|upad 10500 who=lfGK
+join|કાળુને સત્યાવીસ હજાર|upad 27000 who=lfGK;;ask
+join|કાળુને પચ્ચીસ હજાર|upad 25000 who=lfGK
+join|કાળુને ડબલ હજાર|ask
+join|કાળુને ઘણા હજાર|ask
+join|કાળુને 4 3 હજાર|ask
+join|કાળુને અમુક હજાર|ask
+join|કાળુને હજારેક રૂપિયા|upad 1000 who=lfGK;;ask
+join|કાળુને બેક હજાર|ask;;upad 2000 who=lfGK
+join|કાળુને દસેક હજાર|ask;;upad 10000 who=lfGK
+sur|રાજુભાઈ ઠાકોરને 500 આપ્યા|ask
+sur|હીરાભાઈ પટેલને 500 આપ્યા|ask
+sur|દિનેશ પટેલ હાજર|ask
+sur|હીરાભાઈ પટેલ હાજર|ask
+sur|કિશન ઠાકોર ગેરહાજર|ask
+sur|ભીખાભાઈ ઠાકોરને 5000 ઉપાડ|ask
+sur|ભીખાભાઈ દેસાઈને 5000 ઉપાડ|ask
+sur|કાળુભાઈ ઠાકોરને 5000 ઉપાડ|ask
+sur|કાળુભાઈ દેસાઈને 5000 ઉપાડ|ask
+sur|મનુભાઈ દેસાઈને 5000 ઉપાડ|ask
+sur|સંજય પટેલને 5000 આપ્યા|ask
+sur|સવિતાબેન પટેલને 500 આપ્યા|ask
+sur|કનુભાઈ પટેલને 5000 ઉછીના આપ્યા|ask
+sur|સુરેશ પટેલને 5000 આપ્યા|ask
+sur|સુરેશ પટેલ 5000|ask
+half|કાળુના 9 મજૂર હાફ ડે|ask;;att g=lfGK cnt=maj:4.5
+half|કાળુની ગેંગ અડધો દિવસ|ask
+half|ભીખાના 6 મજૂર અડધા દિવસ|ask;;att g=lfGB cnt=maj:3
+half|ભીખાના 6 મજૂર બપોર સુધી|ask;;att g=lfGB cnt=maj:3
+half|ગોવિંદની ગેંગ અડધો દિવસ|att g=lfGC;;ask

@@ -1,0 +1,134 @@
+# a fuller book (w2.js): two men or firms alike, names that are common words, a second site
+same|વિજયને 500 ઉપાડ|ask;;upad 500 who=xVijay
+same|વિજય ઠાકોરને 500 ઉપાડ|upad 500 who=xVijayT
+same|વિજયભાઈને 5000 આપ્યા|ask
+same|વિજય ટ્રેડર્સને 5000 આપ્યા|pay 5000 who=pVT
+same|વિજયની ગેંગ બધા હાજર|att g=gA all
+same|વિજય હાજર|ask;;att l=xVijay v=1
+same|દિનેશને 500 ઉપાડ|ask
+same|દિનેશ ઠાકોરને 500 ઉપાડ|upad 500 who=xDineshT
+same|દિનેશ સોલંકીને 500 ઉપાડ|upad 500 who=kDinesh
+same|દિનેશ હાજર|ask
+same|હીરાને 500 ઉપાડ|ask
+same|હીરા પ્રજાપતિને 500 ઉપાડ|upad 500 who=xHiraP
+same|હીરાભાઈ પ્રજાપતિને 500 આપ્યા|upad 500 who=xHiraP
+same|પ્રજાપતિને 500 ઉપાડ|upad 500 who=xHiraP;;ask
+same|ઠાકોરને 500 ઉપાડ|ask
+same|શ્રી રામ સ્ટીલને 50000 આપ્યા|pay 50000 who=pRam
+same|શ્રી સ્ટીલને 50000 આપ્યા|pay 50000 who=lfV2;;ask
+same|શ્રીરામ સ્ટીલમાંથી સળિયા 2 ટન આવ્યા|bill 0 who=pRam it=stl wn=2000
+same|રામ સ્ટીલને 50000 આપ્યા|pay 50000 who=pRam
+same|સ્ટીલવાળાને 50000 આપ્યા|ask
+same|શ્રી સ્ટીલ મહેસાણાને 50000 આપ્યા|pay 50000 who=lfV2
+same|અંબિકા સિમેન્ટને 5000 આપ્યા|pay 5000 who=pAmb
+same|અંબિકાને 5000 આપ્યા|pay 5000 who=pAmb
+same|અંબુજાને 5000 આપ્યા|pay 5000 who=lfV1
+same|અંબુજા સિમેન્ટને 5000 આપ્યા|pay 5000 who=lfV1
+same|અંબિકામાંથી સિમેન્ટ 50 થેલી આવી|bill 0 who=pAmb it=cem q=50
+same|અંબિકા સિમેન્ટ 50 થેલી 19000|bill 19000 who=pAmb it=cem q=50
+same|અંબા સિમેન્ટને 5000 આપ્યા|ask
+same|ઉમિયાને 5000 આપ્યા|ask
+same|ઉમિયા ટ્રેડર્સને 5000 આપ્યા|pay 5000 who=pUT
+same|ઉમિયા બ્રિક્સને 5000 આપ્યા|pay 5000 who=lfV4
+same|ઉમિયામાંથી 5000 નંગ ઈંટ આવી|bill 0 who=lfV4 it=brk q=5000;;ask
+same|જય માતાજી હાર્ડવેરને 5000 આપ્યા|pay 5000 who=pMata
+same|જય માતાજીને 5000 આપ્યા|pay 5000 who=pMata
+same|જય અંબેને 5000 આપ્યા|pay 5000 who=lfV7
+same|હાર્ડવેરવાળાને 5000 આપ્યા|ask
+same|પટેલ હાર્ડવેરને 5000 આપ્યા|pay 5000 who=lfV6
+same|ભગવતી સેન્ડને 5000 આપ્યા|pay 5000 who=pBh
+same|રેતીવાળાને 5000 આપ્યા|ask
+same|ભગવતીમાંથી રેતી 5 બ્રાસ આવી|bill 0 who=pBh it=snd q=5
+same|રાજુને 500 ઉપાડ|upad 500 who=xRaju
+same|રાજાને 500 ઉપાડ|upad 500 who=xRaja
+same|રાજુભાઈને 500 ઉપાડ|upad 500 who=xRaju
+same|જગાને 500 ઉપાડ|upad 500 who=lfS2
+same|જગદીશને 500 ઉપાડ|upad 500 who=xJagdish
+same|રણછોડને 5000 ઉપાડ|upad 5000 who=gK2
+same|ભરાઈમાં 6 મજૂર|ask;;att g=lfGB cnt=maj:6
+same|રઘુને 500 ઉપાડ|upad 500 who=kRaghu
+same|ખોરજમાં ડીઝલ 2000|exp 2000 c=dsl s=w2site
+same|ખોરજ સાઇટ પર ડીઝલ 2000|exp 2000 c=dsl s=w2site
+same|સાંખરીમાં ડીઝલ 2000|exp 2000 c=dsl s=mxo6yu9v9rqpbo
+same|ખોરજમાં ડીઝલ 2000 અને સાંખરીમાં ચા 150|exp 2000 c=dsl s=w2site ; exp 150 c=food s=mxo6yu9v9rqpbo
+same|ખોરજમાં ડીઝલ 2000 અને ચા 150|exp 2000 c=dsl s=w2site ; exp 150 c=food s=w2site
+same|ડીઝલ 2000 ખોરજ|exp 2000 c=dsl s=w2site
+same|ખોરજ માટે સિમેન્ટ 50 થેલી અંબુજા|bill 0 who=lfV1 q=50 s=w2site
+same|khoraj ma diesel 2000|exp 2000 c=dsl s=w2site
+same|કોરજમાં ડીઝલ 2000|exp 2000 c=dsl s=w2site;;ask
+word|સોમાને 500 ઉપાડ|upad 500 who=xSoma
+word|સોમાભાઈને 500 આપ્યા|upad 500 who=xSoma
+word|સોમવારે સોમાને 500 ઉપાડ|upad 500 who=xSoma d=-1
+word|મંગળને 500 ઉપાડ|upad 500 who=xMangal
+word|મંગળવારે 500 ઉપાડ વિજયને|ask;;upad 500 who=xVijay d=0/-7
+word|કેશુને 500 ઉપાડ|upad 500 who=xKeshu
+word|કેશુભાઈને 500 આપ્યા|upad 500 who=xKeshu
+word|કેશુભાઈને 500 UPI આપ્યા|upad 500 who=xKeshu m=upi
+word|નવીનને 500 ઉપાડ|upad 500 who=xNavin
+word|નવીનભાઈને નવસો આપ્યા|upad 900 who=xNavin
+word|દાસને 500 ઉપાડ|upad 500 who=xDas
+word|દાસભાઈને 500 આપ્યા|upad 500 who=xDas
+word|રતિને 500 ઉપાડ|upad 500 who=xRati
+word|રતિલાલને 500 ઉપાડ|upad 500 who=xRati;;ask
+word|રતીભાઈને 500 આપ્યા|upad 500 who=xRati
+word|માલાને 500 ઉપાડ|upad 500 who=xMala
+word|માલાભાઈને 500 આપ્યા|upad 500 who=xMala
+word|ભરતને 500 ઉપાડ|upad 500 who=xBharat
+word|ભરતભાઈને 500 આપ્યા|upad 500 who=xBharat
+word|ભરત હાજર|att l=xBharat v=1
+word|બાબુને 500 ઉપાડ|upad 500 who=xBabu
+word|બાબુ 500|ask;;upad 500 who=xBabu
+word|પોપટને 500 ઉપાડ|upad 500 who=xPopat
+word|લાલાને 500 ઉપાડ|upad 500 who=xLala
+word|લાલ કલર 500|exp 500;;ask
+word|હરિને 500 ઉપાડ|upad 500 who=xHari
+word|હરિભાઈને 500 આપ્યા|upad 500 who=xHari
+word|ધનાને 500 ઉપાડ|upad 500 who=xDhana
+word|મગનને 500 ઉપાડ|upad 500 who=xMagan
+word|ચેતનને 500 ઉપાડ|upad 500 who=xChetan
+word|લાખાને 500 ઉપાડ|ask
+word|લાખાભાઈને લાખ રૂપિયા આપ્યા|ask;;upad 100000 who=lfLC
+word|ખોડિયારને ભાડાના 5000 આપ્યા|pay 5000 who=pKh;;ask
+word|ખોડિયાર ટ્રાન્સપોર્ટને 5000 આપ્યા|pay 5000 who=pKh
+word|તિરુપતિ પાઇપને 5000 આપ્યા|pay 5000 who=pTr
+word|તિરુપતિમાંથી પાઇપ 10 નંગ 5000|bill/exp 5000 who=pTr
+word|ગણેશ ઇલેક્ટ્રિકને 5000 આપ્યા|pay 5000 who=pGan
+word|ગણેશમાંથી વાયર 3 બંડલ 4500|bill 4500 who=pGan
+word|ગણેશ મંદિરમાં 501 દાન|ask;;exp 501
+word|રાજુ રાજા હાજર બાબુ ગેરહાજર|att l=xRaju v=1 ; att l=xRaja v=1 ; att l=xBabu v=0
+word|સોમા મંગળ અડધો દિવસ|ask;;att l=xSoma v=0.5 ; att l=xMangal v=0.5
+word|नवीन को 500 दिए|upad 500 who=xNavin
+word|सोमा को 500 दिए|upad 500 who=xSoma
+word|मंगल को 500 दिए|upad 500 who=xMangal
+word|दास को 500 दिए|upad 500 who=xDas
+word|राजू को 500 दिए|upad 500 who=xRaju
+word|भरत को 500 दिए|upad 500 who=xBharat
+word|लाला को 500 दिए|upad 500 who=xLala
+word|विजय ठाकोर को 500 दिए|upad 500 who=xVijayT
+word|raju ne 500 upad|upad 500 who=xRaju
+word|bharat ne 500 upad|upad 500 who=xBharat
+word|navin ne 500 upad|upad 500 who=xNavin
+word|gave 500 to Das|upad 500 who=xDas
+word|gave 500 to Hari|upad 500 who=xHari
+word|paid Raju 500|upad 500 who=xRaju
+# surname / firm traps in the fuller book
+near|શ્રી શ્યામ સ્ટીલને 5000 આપ્યા|ask
+near|જય ભોલે હાર્ડવેરને 5000 આપ્યા|ask
+near|વિજય સ્ટીલને 5000 આપ્યા|ask
+near|વિજય પટેલને 500 ઉપાડ|ask
+near|વિજય પ્રજાપતિને 500 ઉપાડ|ask
+near|રાજુ ઠાકોરને 500 ઉપાડ|ask
+near|રાજુ પ્રજાપતિને 500 ઉપાડ|ask
+near|રાજુભાઈ પટેલને 500 ઉપાડ|ask
+near|બાબુભાઈ પટેલને 500 આપ્યા|ask
+near|બાબુભાઈ ટ્રેક્ટરવાળાને 500 આપ્યા|ask
+near|હરિ ઓમ સ્ટીલને 5000 આપ્યા|ask
+near|ભરત ઠાકોર હાજર|ask
+near|ચેતન ઠાકોરને 500 આપ્યા|ask
+near|અંબિકા હાર્ડવેરને 5000 આપ્યા|ask
+near|ભગવતી સ્ટીલને 5000 આપ્યા|ask
+near|ગણેશ સ્ટીલને 5000 આપ્યા|ask
+near|ગણેશ હાર્ડવેરને 5000 આપ્યા|ask
+near|ખોડિયાર સ્ટીલને 5000 આપ્યા|ask
+near|ખોડિયાર હોટલમાં જમવાના 900|exp 900 c=food
+near|અંબિકા હોટલ જમવાના 900|exp 900 c=food;;ask

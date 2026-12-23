@@ -5,9 +5,11 @@ and tested in a separate TEST copy on app 1.3.0 and joined to the live app (1.5.
 
 He is one block of styles and one block of script beside the app's own code, plus 17 small changes in it (`app_edits.json`; two of them in
 sw.js). His script is a `<script>` of its own between the app's code and its boot code: if it ever fails (an old browser, a fault), the app
-opens and works without him. It is rules only: no AI, no subscription. He sends nothing by himself (his mic button uses the browser's own
-listening, in Chrome usually Google's), unless the owner turns on one of two optional things (a free AI key of his own, a night message
-through an Apps Script of his own).
+opens and works without him. It is rules only: no AI, no subscription. He sends nothing by himself. Beside the
+WhatsApp, share and Google Calendar buttons, which send when he taps them, three things go out, each told on its screen: what is spoken into his mic goes to the browser's speech service (in Chrome Google's), and an answer read by a voice
+that is not of the phone goes there as text; with a free AI key of the owner's own (off at first) the photo, or the sentence with the names of
+labourers, gangs and parties but not of lenders, goes to Google on his tap; with an Apps Script of his own (off at first) the plan for the
+morning goes to his Google account and, if he joins Telegram, through Telegram too.
 
 What the owner has decided (keep to it): every entry is saved only when he presses **Save** himself, never by voice · no "which part of the
 work" on entries · not one rupee for AI or any service · a supervisor sees no figure that he does not see otherwise (he gets only the
@@ -19,9 +21,9 @@ one-line helper: it fills the app's own form, he presses Save) · no entry, bala
 | `munim.js`, `munim.css` | the helper (readable source) |
 | `app_edits.json` | the small changes in the app's own code: `find` → `put`; `back` = what the way back needs too |
 | `merge.py`, `clash.py` | join him into a copy of the built app; stop, writing nothing, if anything does not fit |
-| `get_ocr.py` | makes the photo reader's seven files (17 MB) from npm and checks them; in the repo they are at the root, `ocr/` |
+| `get_ocr.py` | makes the photo reader's seven files (17 MB) and their licence texts from npm and checks them; in the repo they are at the root, `ocr/` |
 | `tests/` | the proof that nothing of the app changes, against a pretended Sheet on 127.0.0.1 |
-| `gas/` | optional: an Apps Script of his own for a message at night. Not set up |
+| `gas/` | optional: an Apps Script of his own for a message every morning, Telegram and mail. Not set up. `dev/test/gas-munimji.test.js` runs it on a model |
 
 ## Build
 `python3 dev/build.py` builds the app and joins him as the last step (`merge.py`). It ends with "proof: every change taken back gives the live
@@ -43,6 +45,9 @@ python3 dev/munim/tests/fit_test.py NEW                 # 64 checks: he writes w
 The first fills the app with 3,800 TEST entries (sent, not yet sent, refused, deleted), reads every screen, sheet, A4 paper and figure of it
 (2,955 of them), puts the new version on top and reads all again: they must be the same to the last character. It also goes back to the old
 version and reads once more, and it breaks the helper on purpose in four ways: the app must open, take entries and sync without him.
+
+`tests/t161_opt.py NEW` (46 checks) looks at what leaves the phone: the AI's names, the lines at the mic, the messages of the script, a phone that
+becomes a supervisor's (it keeps none of the owner's helper secrets).
 
 ## What was adapted for the live app (he was written for 1.3.0)
 - **A supplier's bill** (1.5.0) is one entry that lists its loads: "બધા N નું ભેગું બિલ" writes exactly that (it used to cut the amount into
