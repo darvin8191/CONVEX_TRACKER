@@ -128,7 +128,7 @@ def replay(upto=None):
                 site_lk = s['lk']
             elif k == 'ui-ot-rule':
                 masters[s['g']]['otw'] = {'x': s['x']}
-            if k.startswith('ui-ot'):
+            if k.startswith('ui-ot') or k == 'ot-auto':
                 for kk, v in s.get('set', {}).items():
                     recs[rid(kk)].update(json.loads(json.dumps(v)))
     mut = os.environ.get('MUT', '')  # self-test of this checker: a deliberate slip must show up as mismatches
@@ -603,7 +603,7 @@ cmp('form', 'GBB basis corrected "from the start"', [{'f': '2000-01-01', 'b': 'm
 cmp('form', 'GS basis changed from 01 Jan 2026', [{'f': '2000-01-01', 'b': 'mapa'}, {'f': '2026-01-01', 'b': 'att'}], ui.get('basis:lfGS'))
 cmp('form', 'site lock date saved', '2026-11-30', ui.get('siteLock'))
 for s in E['steps']:
-    if not s['kind'].startswith('ui-ot'):
+    if not s['kind'].startswith('ui-ot') and s['kind'] != 'ot-auto':
         continue
     u = ui.get(s['kind'] + ':' + s.get('g', s.get('key', '')) + ':' + s['act'], {})
     if s['kind'] == 'ui-ot-rule':
@@ -612,6 +612,8 @@ for s in E['steps']:
         cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': the chip counts them', True, ('⚠ %d સિંગલ' % s['n']) in u.get('chip', ''), u)
         cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': the form says how many and how many hours', True, ('%d OT (%s કલાક) ફરી ગણાશે' % (s['n'], jsnum(s['hours']))) in u.get('prev', ''), u)
         cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': none left after Save', False, '⚠' in u.get('after', '⚠'), u)
+    if s['kind'] == 'ot-auto' and s['g'] == 'lfGB':
+        cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': counted by the rule already, nothing left for the owner to do', [True, False], ['ડબલ' in u.get('chip', ''), '⚠' in u.get('chip', '⚠')], u)
     if s['kind'] == 'ui-ot-range':
         cmp('form', 'OT counted again from ' + s['frm'] + ': the form says how many', True, ('%d OT (' % len(s['set'])) in u.get('prev', ''), u)
     if s['kind'] == 'ui-ot':
@@ -634,7 +636,7 @@ for p in A.get('probes', []):
     cmp('probe', p['act'] + ' ' + p['phase'] + ' supervisor card text', ('ફરક ' + fmt(want, True)) if want else '✔', ('ફરક ' + it['t2'].split('ફરક ')[1].split(' ')[0]) if 'ફરક' in it.get('t2', '') else ('✔' if '✔' in it.get('t2', '') else it.get('t2')))
 cmp('run', 'no page errors on any phone', [], A['errors'][:10])
 cmp('run', 'no entry refused by the Sheet', [], A['rejects'][:5])
-cmp('run', 'Sheet script version', '1.6.0', A.get('backendVersion'))
+cmp('run', 'Sheet script version', E.get('script', '1.6.0'), A.get('backendVersion'))
 # =============== 5. what is not by month ===============
 FA = A.get('finalAll')
 if FA:

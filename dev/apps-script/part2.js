@@ -518,6 +518,16 @@ function basisOn_(g, d) {
   });
   return b;
 }
+var OT_L = dict_({ '1.5': 'દોઢી', 2: 'ડબલ' });
+/** Overtime as the app tells it: the hours worked, the name of the way ('' = single), the hajri it makes. */
+function otOf_(oh, om, h) {
+  oh = Number(oh) || 0;
+  if (!(oh > 0)) return { h: 0, l: '', hj: 0 };
+  var n = otNote_(om, oh);
+  if (n && n.w.f) return { h: n.h, l: n.w.f === 1 ? 'આખી હાજરી' : 'અડધી હાજરી', hj: n.w.f };
+  if (n && n.w.x !== 1) return { h: n.h, l: OT_L[n.w.x] || '×' + n.w.x, hj: oh / h };
+  return { h: oh, l: '', hj: oh / h };
+}
 /** One attendance record: hajri (with OT hours turned into hajri), what it earns, and the head counts as text. */
 function attCalc_(r, M) {
   var h = hpd_(M),
@@ -533,25 +543,26 @@ function attCalc_(r, M) {
       });
     keys.forEach(function (k) {
       var n = Number(r.c[k]) || 0,
-        o = Number(r.oh && r.oh[k]) || 0,
+        o = otOf_(r.oh && r.oh[k], r.om && r.om[k], h),
         rate = 0;
       ((g && g.sk) || []).forEach(function (x) {
         if (x && x.k === k) rate = rateOn_(x.rates, r.d || '');
       });
-      out.tot += n + o / h;
-      out.earn += (n + o / h) * rate;
-      otAll += o;
-      if (n || o) parts.push(skName_(g, k) + ' ' + n + (o ? ' + OT ' + o + ' ક.' : ''));
+      out.tot += n + o.hj;
+      out.earn += (n + o.hj) * rate;
+      otAll += o.h;
+      if (n || o.h) parts.push(skName_(g, k) + ' ' + n + (o.h ? ' + OT ' + o.h + ' ક.' + (o.l ? ' ' + o.l : '') : ''));
     });
     out.cnt = parts.join(' · ');
     out.ot = otAll || '';
   } else {
     var v = Number(r.v) || 0,
-      oh = Number(r.oh) || 0,
+      o1 = otOf_(r.oh, r.om, h),
       lab = r.l ? M[r.l] : null;
     out.base = v;
-    out.ot = oh || '';
-    out.tot = v + oh / h;
+    out.ot = o1.h || ''; // the hours worked; how they were counted stands beside them
+    if (o1.l) out.cnt = 'OT ' + o1.h + ' ક. ' + o1.l + ' = ' + Math.round(o1.hj * 1000) / 1000 + ' હાજરી';
+    out.tot = v + o1.hj;
     out.earn = out.tot * (lab ? rateOn_(lab.rates, r.d || '') : 0);
   }
   out.tot = Math.round(out.tot * 1e6) / 1e6; // as exact as the app keeps it (7.5 hours a hajri gives 1.133333): a month's column adds up to the app's total

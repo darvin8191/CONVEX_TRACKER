@@ -406,6 +406,12 @@ const ACT = { ids: {}, probes: [], ui: {}, checkpoints: {}, errors: [], rejects:
       u.after = await chip();
       ACT.ui[s.kind + ':' + s.g + ':' + s.act] = u;
     },
+    // script 1.6.3: what the supervisor wrote came counted by the gang's rule; the owner only looks
+    'ot-auto': async (s) => {
+      if (s.g !== 'lfGB') return;
+      await otPage(s.g);
+      ACT.ui[s.kind + ':' + s.g + ':' + s.act] = { chip: await a.evaluate(() => LF.txt(document.querySelector('.acts [data-act="ot-way"]'))) };
+    },
     'ui-ot-range': async (s) => {
       await otPage(s.g);
       await a.click('.acts [data-act="ot-way"]');

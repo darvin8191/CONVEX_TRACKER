@@ -142,7 +142,7 @@
 - **આખી app માટે:** Settings → "OT ગણવાની રીત". પોતાની રીત રાખેલી ગેંગ એમાં નહીં આવે.
 - **પહેલાં ભરેલી OT એની જાતે ક્યારેય બદલાતી નથી** — દરેક entry સાથે એની રીત સચવાય છે. ફરી ગણવી હોય તો એ જ form માં "પહેલાં ભરેલી OT": આ મહિનાથી / છેલ્લા હિસાબ પછીથી / શરૂઆતથી / તારીખથી. કેટલી entry, હાજરી અને મજૂરી કેટલી બદલાશે એ પહેલાં દેખાય, પછી Save; UNDO થાય.
 - **ક્યાં દેખાય:** હાજરીની લાઇન, મહિનાનું પત્રક, મજૂરનું પાનું, રિપોર્ટ → મજૂરી ("OT કેવી રીતે ગણાઈ"), A4 પાનાં અને Excel (OT કલાક, રીત, OT ની હાજરી).
-- **Supervisor** ફક્ત કલાક લખે; રીત માલિક નક્કી કરે. એની OT સિંગલ આવે, અને નિયમ જુદો હોય તો ગેંગના પાના પર **⚠ N સિંગલ** દેખાય: એ દબાવી એક Save થી બધી નિયમ પ્રમાણે ગણાય. એના phone માં અને Sheet ના Attendance tab માં ગણાયેલા કલાક દેખાય (4 કલાક ડબલ = 8).
+- **Supervisor** ફક્ત કલાક લખે; રીત માલિક નક્કી કરે. Sheet script 1.6.3 થી એની OT સીધી તમારા નિયમ પ્રમાણે ગણાય. જૂની script હોય તો સિંગલ આવે, અને નિયમ જુદો હોય તો ગેંગના પાના પર **⚠ N સિંગલ** દેખાય: એ દબાવી એક Save થી બધી નિયમ પ્રમાણે ગણાય. એના phone માં અને Sheet ના Attendance tab માં ભરેલા કલાક અને રીત દેખાય ("OT 4 ક. ડબલ = 1 હાજરી"); જૂની script સાથે ગણાયેલા કલાક (8).
 - "1 હાજરી = કેટલા કલાક" બદલો તો રીત એ જ રહે, હાજરી નવા કલાક પ્રમાણે ગણાય.
 - માપ પ્રમાણે ચૂકવાતા દિવસે OT ની રીત ફક્ત સરખામણીનો આંકડો બદલે; ચૂકવવાની રકમ નહીં.
 
@@ -276,7 +276,7 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 ## Update
 
 - **App:** નવી files repo માં upload કરો. App ખોલતાં "નવું version આવ્યું છે → UPDATE" દેખાશે (upload પછી GitHub ને થોડી મિનિટ લાગે; ત્યાં સુધી જૂનું version ચાલે). Settings ના નીચે version અને build દેખાય છે.
-- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.4.0 Sheet script 1.2.2 સાથે પણ ચાલે છે, પણ 1.4.0 નો script નાખો: એમાં 15 Dec 2026 ની તપાસના Sheet તરફના સુધારા છે. App 1.6.0 script 1.5.0 સાથે પણ ચાલે છે; script 1.6.0 થી મુનિમજીની નોંધ પણ Sheet માં સચવાય છે. App 1.6.3 ને નવી script જોઈતી નથી.)
+- Cloud screen માં "Sheet script v…" દેખાય છે; app ને જોઈતા version કરતાં જૂનો હોય તો ત્યાં ⚠ આવે — ત્યારે Code.gs update કરો. (App 1.4.0 Sheet script 1.2.2 સાથે પણ ચાલે છે, પણ 1.4.0 નો script નાખો: એમાં 15 Dec 2026 ની તપાસના Sheet તરફના સુધારા છે. App 1.6.0 script 1.5.0 સાથે પણ ચાલે છે; script 1.6.0 થી મુનિમજીની નોંધ પણ Sheet માં સચવાય છે. Script 1.6.3 થી supervisor ની OT પણ માલિકના નિયમ પ્રમાણે (સિંગલ / દોઢી / ડબલ) ગણાય છે, અને Attendance tab માં કામ કરેલા કલાક સાથે રીત લખાય છે; app 1.6.3 થી 1.6.5 script 1.6.0 સાથે પણ ચાલે છે.)
 - **Backend (Code.gs):** Apps Script માં નવો code paste → Save → **Deploy → Manage deployments → ✏ Edit → Version: New version → Deploy**. *"New deployment" ક્યારેય નહીં* — URL બદલાઈ જશે અને બધા devices માં ફરી નાખવો પડશે.
 
 ## Backup અને મુશ્કેલી વખતે
@@ -345,6 +345,7 @@ node dev/test/e2e-141.js       # v1.4.1: one kind of hajri a gang-day, a site's 
 node dev/test/v150.test.js     # v1.5.0 backend: a "ઉછીના" user sees only his own loans; a trip in a supplier's bill is locked for its supervisor
 node dev/test/e2e-150.js       # v1.5.0: supplier's bill matched to its trips, "બિલ / ચૂકવણી", loans in no site, interest, a manager's own loans
 node dev/test/v160.test.js     # v1.6.0 backend: મુનિમજી's papers in their own hidden tab: the owner's alone, newest wins, never in a total or a member's answer
+node dev/test/v163.test.js     # v1.6.3 backend: how overtime counts: a supervisor's hours by the owner's rule, the way an entry keeps, the Attendance tab (OLD_GS=<Code.gs of 1.6.0>: also there and back)
 node dev/test/e2e-160.js       # v1.6.0: they go by themselves once the script keeps them, reach the other device; not one screen or figure changes; a broken or older script never holds an entry
                                # v1.5.2: "મારી મૂડી" (own cash / bank, ગયા − આવ્યા) on screen and on paper; "મૂડીમાંથી ₹…" in "પૈસા ક્યાં છે"
 OLD=<the files of 1.6.1> node dev/test/e2e-163-ot.js   # v1.6.3: how OT counts: every way, the rules of a gang and of the app, recount and UNDO, 205 random entries worked out

@@ -21,7 +21,7 @@ run('setup()');
 const OWNER = /sh_[0-9a-f]{40}/.exec(env.logs.join('\n'))[0];
 const hello = () => call({ k: OWNER, op: 'hello' });
 let EPOCH = hello().epoch;
-ok('the script says 1.6.0', hello().v === '1.6.0', hello().v);
+ok('the script says 1.6', /^1\.6\.\d+$/.test(hello().v), hello().v);
 
 /** One device of the owner: its place in the logs and what it holds (the newest `u` of each record wins, as in the app). */
 class Device {

@@ -4,7 +4,7 @@
 Writes entries.json (every entry, who makes it, when, and how: plain save or the real form) and notebook.md (the site's
 account worked out by notebook.py, independently of the app). Final payments are worked out by the notebook so that,
 at the end, every labour account, supplier, loan, deposit and retention is exactly zero."""
-import json, os, sys, random, datetime as dt
+import json, os, re, sys, random, datetime as dt
 from fractions import Fraction as Fr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +12,8 @@ sys.path.insert(0, HERE)
 from notebook import Book, P, fmt, num, rnd_half_up, fy_of, TYPES_SIGN, CASH  # noqa: E402
 
 TODAY = '2026-12-13'
+SCRIPT = re.search(r"var VERSION = '([\d.]+)'", open(os.path.join(HERE, '..', '..', 'apps-script', 'part1.js'), encoding='utf-8').read()).group(1)
+AUTO = tuple(int(x) for x in SCRIPT.split('.')) >= (1, 6, 3)  # the script counts a supervisor's overtime by the owner's rule the moment it comes
 rng = random.Random(20261213)
 SITE, PS, D = '@SITE', '@PS', 'darvin'
 
@@ -284,7 +286,7 @@ delete(k_lc, '2025-09-30', who='sup')
 
 # ---------- 1b. how overtime counts (v1.6.3) ----------
 # The supervisor's phone writes hours only. The owner says how they count: a rule for a gang (what came from the supervisor is
-# counted by it with one Save at the end of the month), a recount from a date, and single days by hand. `set` = what must be
+# counted by it by the script itself, before 1.6.3 with one Save at the end of the month), a recount from a date, and single days by hand. `set` = what must be
 # stored then: oh = the hours that count (so every sum below is right without knowing more), om = how they were made.
 def ot_kept(h, x=None, f=None):
     h = Fr(str(h))
@@ -317,10 +319,14 @@ for ym in ('2025-08', '2025-09', '2025-10', '2025-11'):
     was = {k: json.loads(json.dumps(FINAL[k])) for k in FINAL if FINAL[k]['t'] == 'att'}
     st = ot_all('lfGB', ym + '-01', ym + '-31', 2)
     assert st, ym
-    step(ym + '-28', 'own', 'ui-ot-odd', g='lfGB', n=len(st), hours=sum(sum(was[k]['oh'].values()) for k in st), set=st)
+    step(ym + '-28', 'own', 'ot-auto' if AUTO else 'ui-ot-odd', g='lfGB', n=len(st), hours=sum(sum(was[k]['oh'].values()) for k in st), set=st)
 _rg = ot_all('lfGBB', '2025-09-10', '2025-09-30', 1.5)
 assert len(_rg) > 3
 step('2025-09-30', 'own', 'ui-ot-range', g='lfGBB', x=1.5, frm='2025-09-10', set=_rg)  # (the gang is stopped in October)
+if AUTO:  # its last weeks: the rule is there now, so what the supervisor writes comes counted by it
+    _oc = ot_all('lfGBB', '2025-10-01', '2025-12-31', 1.5)
+    assert len(_oc) > 3
+    step('2025-10-31', 'own', 'ot-auto', g='lfGBB', n=len(_oc), hours=0, set=_oc)
 _free = [k for k in sorted(FINAL) if FINAL[k]['t'] == 'att' and FINAL[k].get('v') == 1 and not FINAL[k].get('oh') and not FINAL[k].get('x')]
 for pre, h, x, f in [('lfS1_2025-06-', 3, 2.5, None), ('lfS2_2025-07-', 5, None, 1), ('lfS3_2025-08-', 2, None, 0.5), ('lfW1_2025-', 4, 2, None), ('lfLH_2025-09-', 4, 1.5, None)]:
     k = next(z for z in _free if z.startswith(pre))
@@ -866,6 +872,7 @@ for m in INIT:
 out['masters'] = INIT
 out['events'] = [{'act': e['act'], 'who': e['who'], 'key': e['key'], 'via': e['via'], 'late': e['late'], 'rec': e['rec']} for e in evs]
 out['steps'] = STEPS_X
+out['script'] = SCRIPT
 out['final'] = {k: v for k, v in FINAL.items()}
 out['finalMasters'] = [m for m in final_records() if m['t'] in ('set', 'gang', 'lab', 'party')]
 out['gsFinal'] = GS_FINAL

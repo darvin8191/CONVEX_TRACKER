@@ -22,7 +22,7 @@
  *            confirm an advance as received and note a cash count. Entries the owner verified, and days the owner closed
  *            for a site, are no longer his to change.
  */
-var VERSION = '1.6.0';
+var VERSION = '1.6.3';
 var TZ = 'Asia/Kolkata';
 var LOGS = { m: '_m', tx: '_tx', att: '_att', mud: '_mud' };
 /** A lookup table with no inherited keys, so that TABLE['constructor'] / TABLE['__proto__'] are simply undefined. */
@@ -528,6 +528,49 @@ function countMap_(o, max) {
   }
   return out;
 }
+/* ---------- how overtime counts (from app 1.6.3) ----------
+ * `oh` = the hours that COUNT (÷ hours per hajri = hajri), as it always was. `om` = how they were made of the hours worked:
+ * {h: 4, x: 2, o: 8} (4 hours, double) or {h: 5, f: 1, o: 8} (one whole hajri whatever the hours); `o` is the `oh` it belongs to,
+ * else it is not believed. A gang counted by heads has both by skill. The rule for new overtime is the owner's: `otw` of the gang,
+ * `otl` (labourers in no gang) and `otw` of the settings. */
+function otWay_(w) {
+  var f = Number(w && w.f),
+    x = Number(w && w.x);
+  if (f === 0.5 || f === 1) return { f: f };
+  return { x: x > 0 && x <= 10 ? Math.round(x * 100) / 100 : 1 };
+}
+/** The note `m` of `oh` hours: {h, w}; null when there is none that fits. */
+function otNote_(m, oh) {
+  if (!m || typeof m !== 'object' || !(oh > 0) || Math.abs((Number(m.o) || 0) - oh) >= 0.0006) return null;
+  var h = num_(m.h, 9999);
+  return h > 0 ? { h: h, w: otWay_(m) } : null;
+}
+function otRule_(M, g, heads) {
+  var st = M.settings || {},
+    w = otWay_((g ? g.otw : st.otl) || st.otw);
+  return w.f && heads ? { x: 1 } : w; // heads have no "one hajri whatever the hours"
+}
+/** Hours worked, counted the way `w` → [oh, om]; single has no note, but where the rule is another way (`sure`) it says so. */
+function otKept_(h, w, M, sure) {
+  if (!w.f && w.x === 1) return [h, sure ? { h: h, x: 1, o: h } : null];
+  var o = Math.round((w.f ? w.f * hpd_(M) : h * w.x) * 1000) / 1000;
+  return [o, w.f ? { h: h, f: w.f, o: o } : { h: h, x: w.x, o: o }];
+}
+/**
+ * Overtime from a member's phone → [oh, om]. The way it counts is not his to say: an entry that holds overtime keeps its own way,
+ * new overtime takes the owner's rule, whatever his phone knows of it (an older app sends the hours alone). Overtime he did not touch
+ * stays as it is stored, with its note.
+ */
+function otMember_(oh, om, oldOh, oldOm, rule, M, max) {
+  var said = otNote_(om, Number(oh)),
+    was = Number(oldOh) || 0,
+    kept = otNote_(oldOm, was),
+    sure = !!rule.f || rule.x !== 1;
+  if (was > 0 && Number(oh) === was) return kept ? [was, oldOm] : otKept_(was, { x: 1 }, M, sure);
+  var h = said ? num_(said.h, max) : num_(oh, max);
+  if (!(h > 0)) return [0, null];
+  return otKept_(h, kept ? kept.w : was > 0 ? { x: 1 } : rule, M, sure);
+}
 /** Skills of a gang that works by head count: [{k, l, rates:[{f, r}]}]; the rates only when `withRates`. */
 function skills_(a, withRates) {
   var out = [];
@@ -726,15 +769,29 @@ function checkMember_(me, r, M, today, prev, since) {
       if (!cm) return { err: 'value' };
       rec.g = r.g;
       rec.c = cm;
-      var om = countMap_(r.oh, 9999);
-      if (om && Object.keys(om).length) rec.oh = om;
+      var hm = countMap_(r.oh, 9999) || {},
+        was = oldA && !oldA.x && oldA.oh && typeof oldA.oh === 'object' ? oldA.oh : {},
+        note = r.om && typeof r.om === 'object' ? r.om : {},
+        oldN = (oldA && !oldA.x && oldA.om) || {},
+        ohs = {},
+        oms = {};
+      Object.keys(hm).forEach(function (k) {
+        var z = otMember_(hm[k], note[k], was[k], oldN[k], otRule_(M, gang, true), M, 9999);
+        if (z[0] > 0) ohs[k] = z[0];
+        if (z[0] > 0 && z[1]) oms[k] = z[1];
+      });
+      if (Object.keys(ohs).length) rec.oh = ohs;
+      if (Object.keys(oms).length) rec.om = oms;
     } else {
       var v = Number(r.v);
       if (!isFinite(v) || v < 0 || v > 99) return { err: 'value' };
       rec.l = r.l;
       rec.v = v;
-      var oh = num_(r.oh, 24);
-      if (oh) rec.oh = oh;
+      var lg = lab.g && M[lab.g] && M[lab.g].t === 'gang' && !M[lab.g].x ? M[lab.g] : null,
+        old1 = oldA && !oldA.x ? oldA : {},
+        z1 = otMember_(r.oh, r.om, old1.oh, old1.om, otRule_(M, lg, false), M, 24);
+      if (z1[0] > 0) rec.oh = z1[0];
+      if (z1[0] > 0 && z1[1]) rec.om = z1[1];
     }
     if (r.x) rec.x = true;
     return (oldA && lockedOn_(M, oldA.s, oldA.d)) || lockedOn_(M, r.s, r.d) ? { rec: rec, lockErr: 'locked' } : { rec: rec };
@@ -846,7 +903,7 @@ function viewFor_(me, r, minD) {
       return crew && (inSites_(me, r.s) || !r.s) ? pick_(r, rates ? ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'rates', 'u', 'x'] : ['id', 't', 'n', 'k', 's', 'g', 'ph', 'act', 'u', 'x']) : null;
     case 'gang':
       if (!crew || !inSites_(me, r.s)) return null;
-      var gv = pick_(r, ['id', 't', 'n', 'wk', 's', 'md', 'pm', 'pt', 'bsl', 'act', 'u', 'x']);
+      var gv = pick_(r, ['id', 't', 'n', 'wk', 's', 'md', 'pm', 'pt', 'bsl', 'otw', 'act', 'u', 'x']);
       gv.sk = skills_(r.sk, rates); // without rates the bhav of each skill reads 0
       return gv;
     case 'party':
@@ -860,12 +917,12 @@ function viewFor_(me, r, minD) {
     case 'payer':
       return money && r.id === me.payer ? pick_(r, ['id', 't', 'n', 'u', 'x']) : null;
     case 'set':
-      var sv = pick_(r, ['id', 't', 'cats', 'wk', 'hpd', 'u']);
+      var sv = pick_(r, ['id', 't', 'cats', 'wk', 'hpd', 'otw', 'otl', 'u']); // (how overtime counts: no money)
       if (rates && r.div !== undefined) sv.div = r.div; // the advance limit is used by whoever gives advances
       return sv;
     case 'att':
       // whoever sees what labour earns gets all of it (a gang's બાકી goes back to its first day); others the last ~2 months
-      return crew && inSites_(me, r.s) && typeof r.d === 'string' && (rates || r.d >= minD) ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'u', 'x']) : null;
+      return crew && inSites_(me, r.s) && typeof r.d === 'string' && (rates || r.d >= minD) ? pick_(r, ['id', 't', 's', 'd', 'l', 'g', 'v', 'c', 'oh', 'om', 'u', 'x']) : null;
     default:
       if (!TX_T[r.t] || typeof r.d !== 'string') return null;
       var mine = String(r.id).indexOf(me.uid + '-t') === 0;
