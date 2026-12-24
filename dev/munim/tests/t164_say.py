@@ -196,7 +196,7 @@ def main(p):
     # what is not a list stays as it was; words that are not understood take nobody else's mark
     waits('હીરા 2, રમીલા 3', 'ઉપાડ\nહીરા 2\nરમીલા 1', 'હીરા 1')
     R = rd('હીરા હાજર, રમીલા વહેલી ગઈ, જીવણ અડધો')
-    chk('she left early: not half a day by the next man', [d['who'] for d in R['d']] == [HIRA, 'lfW2'] and R['miss'] == 1, R)
+    chk('she left early: not half a day by the next man, and how much is asked', [(d['who'], d['ready']) for d in R['d']] == [(HIRA, True), ('lfW4', False), ('lfW2', True)] and 'કેટલી હાજરી' in R['d'][1]['ask'][0][1], R)
     # fewer men than the gang has names: whose overtime is asked, not guessed
     chk('three of five men with overtime', not any(d['ready'] for d in rd('ગોવિંદ 3 માણસ હાજર 2 કલાક OT')['d']), rd('ગોવિંદ 3 માણસ હાજર 2 કલાક OT'))
     # a man in no list

@@ -110,7 +110,8 @@ bad = 0
 with sync_playwright() as p:
     b, pg = judge.page(p)
     # set, how to judge it, at least this many right at once, at most this many wrong (figures told back to back without a word between them)
-    for name, O, f, ok, most in (('bills', sayings.bills(), bill, .9, 0), ('bills, other words', sayings.bills2(), bill, .9, 0), ('everyday', sayings.day(), day, 1, 0),
+    # everyday: since 1.6.5 three of them are asked ("કાળુ 12 મજૂર 3 કારીગર": that crew has no price for a mason)
+    for name, O, f, ok, most in (('bills', sayings.bills(), bill, .9, 0), ('bills, other words', sayings.bills2(), bill, .9, 0), ('everyday', sayings.day(), day, .998, 0),
                                  ('two to four at once', sayings.many(), each, .97, 4), ('two to four at once, others', sayings.many(55, 2500), each, .97, 4),
                                  ('a man in no list', sayings.strangers(9, 1500), new1, .98, 0), ('several men at once', sayings.crew(77, 2500), men, 1, 0), ('lists of men', sayings.rolls(), men, .995, 2)):
         R = []

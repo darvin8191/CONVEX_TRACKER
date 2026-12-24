@@ -132,7 +132,7 @@ def main(p):
     tap('કાળુના 10 થી 15 મજૂર આવ્યા', 'lx', '10', rec=[[{'maj': 10}, 0]])
     asks('10 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', 'lday', 'એક card માં એક જ દિવસ આવે. કઈ તારીખ?', t='att', who='lfGK', rec=[[{'maj': 9}, 0]])
     tap('10 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', 'lday', '12 Dec', d='2026-12-12')
-    asks('10 થી 15 તારીખ કાળુ 9 મજૂર', 'lday', 'કઈ તારીખ?', t='att')
+    cards('10 થી 15 તારીખ કાળુ 9 મજૂર', *[dict(t='att', d='2026-12-%d' % n, rec=[[{'maj': 9}, 0]]) for n in range(10, 16)])  # since 1.6.5 every day of it has its card
     R = rd('10 થી 15 તારીખનો ખર્ચ')
     chk('a question of a range stays one', not R['d'] and R['ans'] == ['ખર્ચ: 10 Dec થી 15 Dec'], R)
     R = cards('2025-26 નું ભાડું 5000', dict(t='exp', a=5000, c='bhad'))

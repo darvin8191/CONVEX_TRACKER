@@ -101,7 +101,11 @@ def main(p):
     cards('ગોવિંદ હાજર', dict(t='att', who=GOVIND, rec=[[1, 0]]))
     cards('ગોવિંદ ની ગેંગ હાજર', dict(t='att', who='lfGC'))
     # 2. a question, a wish, an order, hearsay
-    waits('કાળુ ને 5000 આપું કે 3000', 'ચા નો ખર્ચ 5000 થી વધારે છે', 'ગોવિંદ પાક્કું આવ્યો છે ને', 'કાળુ ને કહેજે 10 મજૂર લાવે', 'જીવણ આવ્યો કે નહીં', 'હીરા ને 1000 આપું કે ના આપું', 'kalu ne 5000 aapva joie', 'ડીઝલ 2000 નું થશે', 'હીરા આવ્યો હશે', says='આ થઈ ગયું છે? નોંધું?')
+    # since 1.6.5 these are told as things still to come, with no card
+    for x in ('કાળુ ને કહેજે 10 મજૂર લાવે', 'kalu ne 5000 aapva joie'):
+        R = rd(x)
+        chk(x + ' → still to come', not R['d'] and any('હજુ થયું નથી' in n for n in R['notes']), R)
+    waits('કાળુ ને 5000 આપું કે 3000', 'ચા નો ખર્ચ 5000 થી વધારે છે', 'ગોવિંદ પાક્કું આવ્યો છે ને', 'જીવણ આવ્યો કે નહીં', 'હીરા ને 1000 આપું કે ના આપું', 'ડીઝલ 2000 નું થશે', 'હીરા આવ્યો હશે', says='આ થઈ ગયું છે? નોંધું?')
     waits('ડીઝલ આશરે 2000', says='“આશરે” કહ્યું: ₹2,000 જ નોંધું?')
     tap('હીરા આવ્યો હશે', 'lx', 'હા', ready=True, who=HIRA)
     # 3. who gave back to whom
@@ -200,7 +204,8 @@ def main(p):
     waits('શ્રી સ્ટીલ નો ચેક બાઉન્સ થયો 85000', 'cheque bounce ambuja 40000', 'અંબુજા નું પેમેન્ટ ફેલ થયું 20000', says='આ પૈસા ગયા નથી')
     waits('મહેશ ને 5000 આપ્યા', 'મહેશ ને 700 ચેક', says='“મહેશ” એટલે કોણ?')
     cards('મહેસાણા RMC ને 5000 આપ્યા', dict(t='pay', a=5000, who='lfV5'))
-    waits('કાળુ 6 મજૂર આખો દિવસ 2 મજૂર અડધો દિવસ', says='અડધા દિવસ: કુલ હાજરી?')
+    waits(says='અડધા દિવસ: કુલ હાજરી?')
+    cards('કાળુ 6 મજૂર આખો દિવસ 2 મજૂર અડધો દિવસ', dict(t='att', who=KALU, rec=[[{'maj': 7}, 0]]))  # since 1.6.5: six whole days and two halves are seven
     waits('માટી પરીક્ષણ રિપોર્ટ 8000 ચેકથી', says='ટેસ્ટ / રિપોર્ટનો ખર્ચ')
     # left by round 4
     cards('GETCO 850000 આવ્યા રોયલ્ટી 5000 ભરી', dict(t='inc', a=850000), dict(t='exp', a=5000, ask='cat'))

@@ -113,7 +113,7 @@ const SITE_COLS = [
 const MASTER = new Set(['site', 'lab', 'party', 'payer', 'set']);
 const MEMBER_TL = { exp: 'ખર્ચ', bill: 'માલ આવ્યો', upad: 'ઉપાડ', settle: 'મજૂર હિસાબ ચૂકવ્યો', mapa: 'માપ બિલ', pay: 'પાર્ટીને ચૂકવ્યા', inc: 'આવક', cnt: 'રોકડ ગણી' };
 /** Units of a measurement bill. */
-const MAPA_U = ['sqft', 'sqm', 'rmt', 'cum', 'cft', 'MT', 'kg', 'નંગ', 'કામ']; // MT / kg: bar bending is paid by weight
+const MAPA_U = ['sqft', 'sqm', 'rft', 'rmt', 'cum', 'cft', 'MT', 'kg', 'નંગ', 'કામ']; // MT / kg: bar bending is paid by weight
 const UNITS = ['નંગ', 'થેલી', 'બંડલ', 'ટ્રીપ', 'brass', 'ton', 'kg', 'm³', 'cft', 'ltr', 'ટેન્કર', 'કલાક', 'sqft', 'rmt'];
 /*
  * Material items. u1/u2 = usual units for quantity-1 and quantity-2; roy = needs a royalty pass (Gujarat: mineral

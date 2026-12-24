@@ -53,6 +53,7 @@ becomes a supervisor's (it keeps none of the owner's helper secrets).
 entries, two to four of them at once, several men's attendance, lists of men as they are sent in a chat, a man in no list; in Gujarati, in English
 letters, in English and in Hindi). A card that can be saved with one tap must be right; a question is allowed. Run it after every change of the
 reader. `tests/t164_say.py NEW` holds what 1.6.4 put right, in the real box too.
+`tests/t165_deep.py NEW` holds what 1.6.5 put right: sentences and whole messages nobody had tested, each with the entries it must give.
 
 Every other `tests/t161_*.py NEW` to `tests/t163_*.py NEW` guards one part: reading a line (`ln*`, `co*`, `corpus`), answers (`ans*`), the office
 tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`), overtime (`ot`), his screens (`ui`, `use`, `att`).
@@ -81,6 +82,22 @@ tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`
 - **A man in no list** (1.6.4): his money, his day and his overtime are held back with a question and "+ નવો મજૂર", and never put on the man told
   beside him (`newName`, `newMan`, `attNew`).
 - **A client's bill with no verb** (1.6.4): "GETCO RA-4 બિલ 850000" asks whether the money came or the bill was only handed in (`lnBillQ`).
+- **What stands on no card** (1.6.5): `lnLost` goes over every line about men after the cards are made: a figure, a man or crew of the list, a day, OT or a
+  word nobody understood, that no card holds, is asked ("… આ card માં લીધું નથી. Card બરાબર છે?"). `NOLOSS` lists the words that change nothing.
+- **Rules before the reader** (1.6.5): `lnFirst` runs `lnFirst0` on the message as it was written and, when a rule fires only then, on the message with its
+  number words turned into figures (`inFigures`). `lnFirst0` first takes the message apart as a whole: `lnList` (the numbers of a list), `lnHeads` (heads of a
+  report, whose pocket it was, a total on top), `lnSettle` (a settlement told with its reckoning: only what was paid now is an entry, and the figures must
+  prove each other), `lnTimes` (so many × so much = the whole; "હિસાબ ચૂકવ્યો" over several men), `lnRows` (rows of a register, marks as pictures),
+  `lnDays` (several days told at once, never for money and never for a day to come). Then the smaller rules, one comment with its sentence to each.
+  A rule only writes a sentence another way, in words the reader knew already; what it has to say to the owner goes to `LN.say`, a question to `lnDoubt`.
+- **From - to** (1.6.5): "2-3 કલાક OT", "3 થી 4 કલાક", "પાંચ સાત થેલી" are asked, never taken as the larger figure; "JCB 9 થી 1 ચાલ્યું" is the clock (four hours, a
+  pause taken off), but only when no unit follows the second figure; "2-3 દિવસથી નથી આવ્યો" writes today alone and says so.
+- **Done, and still to come** (1.6.5): "હીરાને 500 આપ્યા, બાકીના કાલે આપીશ" is an entry and a plan (`done1` in the joining of statements).
+- **An order is no entry** (1.6.5): `rateOrder` ("હીરાનો રોજ 700 કરી દો") opens the app's own form with the new wage in it; `figOrder` ("ઉપાડ 1000 નહીં 700 હતો")
+  shows the entry that stands.
+- **Everyday words in English letters** (1.6.5): some 300 words in the last tables of `tgInit`, taken only as they stand (`TGX`): never offered for a word that
+  merely sounds like one of them.
+- **A sentence that stops the reader** (1.6.5): `parseSafe` answers with a note; before, the cards of the message before stayed on the screen.
 - **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
 
 ## His notes in the Sheet (script 1.6.0, since 23 December 2026, with the owner's yes)
