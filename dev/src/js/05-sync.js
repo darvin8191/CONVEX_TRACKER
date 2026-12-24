@@ -295,7 +295,7 @@ const Sync = {
           // take its version as it is, so both sides hold the same thing — unless it was changed here again meanwhile
           const r = f && S.rec.get(f.id);
           if (r && f.t && r.u === tried.get(f.id)) {
-            S.rec.set(f.id, f);
+            S.rec.set(f.id, otKeepNote(f, r));
             idbQueue.push(f);
             changed = true;
           }
@@ -314,7 +314,7 @@ const Sync = {
           if ((x.why === 'changed' || x.why === 'verified' || x.why === 'locked' || x.why === 'billed') && x.cur && x.cur.id === x.id && x.cur.t) {
             // somebody changed this entry and this phone had not seen it, or the owner checked / closed it meanwhile:
             // the stored version is shown, ours is not sent over it
-            S.rec.set(x.id, x.cur);
+            S.rec.set(x.id, otKeepNote(x.cur, r));
             idbQueue.push(x.cur);
             if (x.why === 'changed') conflicts++;
             else closedN++;
@@ -369,7 +369,7 @@ const Sync = {
           const loc = S.rec.get(r.id);
           const echo = loc && accNow.has(r.id) && loc.u === tried.get(r.id); // exactly what we just sent, unchanged since
           if (!loc || loc.u < r.u || (echo && (loc.u === r.u || loc.u > j.now + 300000))) {
-            S.rec.set(r.id, r);
+            S.rec.set(r.id, otKeepNote(r, loc));
             idbQueue.push(r);
             changed = true;
           }

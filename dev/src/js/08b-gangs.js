@@ -395,7 +395,7 @@ function labRow(l, d, withUpad) {
   const site = curSite();
   const a = attOn(l.id, d);
   const v = a ? a.v : null;
-  const oh = a && a.oh ? a.oh : 0;
+  const o = otOf(a);
   const mem = isMember(),
     cAtt = can('att');
   const rate = rateOn(l, d);
@@ -420,7 +420,7 @@ function labRow(l, d, withUpad) {
     ctl =
       '<div class="seg seg5">' +
       HAJRI_V.map(([x, tx]) => '<button class="' + (v === x ? (x === 0 ? 'a' : x === 0.5 ? 'h' : x === 1 ? 'p' : 'o') : v == null && x === 0 ? 'a0' : '') + '" data-act="att" data-l="' + l.id + '" data-v="' + x + '">' + tx + '</button>').join('') +
-      '<button class="ot' + (oh ? ' on' : '') + '" data-act="atth" data-l="' + l.id + '">' + (oh ? '+' + num(oh) + ' ક.' : 'OT ક.') + '</button></div>';
+      '<button class="ot' + (o ? ' on' : '') + '" data-act="atth" data-l="' + l.id + '">' + (o ? otBtn(o) : 'OT ક.') + '</button></div>';
   return (
     '<div class="lab"><button class="nm" data-act="lab-detail" data-l="' +
     l.id +
@@ -428,7 +428,7 @@ function labRow(l, d, withUpad) {
     esc(l.n) +
     '</b><span class="num">' +
     (seeRates() ? (rate ? '₹' + NF.format(rate) + (l.k === 'G' ? '/head' : '/દિવસ') : mem ? '' : '<b class="exp">⚠ bhav બાકી</b>') : l.k === 'G' ? 'ગેંગ (head-count)' : 'મજૂર') +
-    (a && oh ? ' · હાજરી ' + num(attHajri(a)) : '') +
+    (o ? ' · હાજરી ' + num(attHajri(a)) + ' (OT ' + otTxt(o) + ')' : '') +
     (a && site && a.s !== site.id ? ' · બીજી site' : '') +
     (a && a.rj ? ' · <b class="exp">⚠ cloud માં ગઈ નથી: ' + esc(REJ_WHY[a.rj] || a.rj) + '</b>' : '') +
     '</span></button>' +
@@ -449,7 +449,9 @@ function memberRows(g, d) {
         (g.pm === 'member' && can('upad') && ms.length ? '<button class="chip" data-act="kharchi" data-scope="' + g.id + '">₹ બધાને ખર્ચી</button>' : '') +
         '<button class="chip" data-act="lab-new" data-g="' +
         g.id +
-        '">+ મજૂર આ ગેંગમાં</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>'
+        '">+ મજૂર આ ગેંગમાં</button>' +
+        otChip(g.id) +
+        '<button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>'
       : '') +
     (ms.length
       ? '<div class="list">' + ms.map((l) => labRow(l, d, g.pm === 'member')).join('') + '</div>'
@@ -460,20 +462,20 @@ function memberRows(g, d) {
 }
 function countRows(g, d) {
   const a = gangAttOn(g.id, d);
-  const c = (a && a.c) || {},
-    oh = (a && a.oh) || {};
+  const c = (a && a.c) || {};
   const cAtt = can('att');
   const rates = seeRates();
   const rows = gangSkills(g)
     .map((sk) => {
       const n = c[sk.k];
+      const o = otOf(a, sk.k);
       const rate = skillRateOn(g, sk.k, d);
       return (
         '<div class="lab"><div class="nm"><b>' +
         esc(sk.l) +
         '</b><span class="num">' +
         (rates ? (rate ? '₹' + NF.format(rate) + '/દિવસ' : isMember() ? '' : '<b class="exp">⚠ bhav બાકી</b>') : '') +
-        (oh[sk.k] ? ' · OT ' + num(oh[sk.k]) + ' કલાક' : '') +
+        (o ? ' · OT ' + otTxt(o) + (otKnown() ? ' હાજરી' : '') : '') +
         '</span></div>' +
         (cAtt
           ? '<div class="step"><button data-act="gcnt" data-g="' +
@@ -493,13 +495,13 @@ function countRows(g, d) {
             '" data-k="' +
             sk.k +
             '" data-dv="1" aria-label="વધારો">+</button><button class="ot' +
-            (oh[sk.k] ? ' on' : '') +
+            (o ? ' on' : '') +
             '" data-act="got" data-g="' +
             g.id +
             '" data-k="' +
             sk.k +
             '">' +
-            (oh[sk.k] ? '+' + num(oh[sk.k]) + ' ક.' : 'OT ક.') +
+            (o ? otBtn(o) : 'OT ક.') +
             '</button></div>'
           : '<div class="pill" style="background:var(--soft)">' + num(n || 0) + '</div>') +
         '</div>'
@@ -508,7 +510,7 @@ function countRows(g, d) {
     .join('');
   const t = gangToday(g, d);
   return (
-    (cAtt ? '<div class="chipwrap acts"><button class="chip" data-act="allpresent" data-scope="' + g.id + '">↺ ગઈ વખત જેટલા</button><button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
+    (cAtt ? '<div class="chipwrap acts"><button class="chip" data-act="allpresent" data-scope="' + g.id + '">↺ ગઈ વખત જેટલા</button>' + otChip(g.id) + '<button class="chip" data-act="grid">▦ મહિનાનું grid</button></div>' : '') +
     '<div class="list">' +
     rows +
     '</div><div class="note">કુલ ' +
@@ -528,7 +530,7 @@ function looseRows(site, loose, d) {
         (cAtt ? '<button class="chip" data-act="allpresent" data-scope="' + LOOSE + '">✓ બધા P</button>' : '') +
         (cAtt && loose.length ? '<button class="chip" data-act="aslast" data-scope="' + LOOSE + '">↺ ગઈ વખત જેવી</button>' : '') +
         (can('upad') && loose.length ? '<button class="chip" data-act="kharchi" data-scope="' + LOOSE + '">₹ બધાને ખર્ચી</button>' : '') +
-        (cAtt ? '<button class="chip" data-act="lab-new">+ મજૂર</button>' : '') +
+        (cAtt ? '<button class="chip" data-act="lab-new">+ મજૂર</button>' + otChip(LOOSE) : '') +
         '</div>'
       : '') +
     '<div class="list">' +
@@ -536,60 +538,14 @@ function looseRows(site, loose, d) {
     '</div>'
   );
 }
-/** OT hours of one labourer on the open day (added to his hajri as hours ÷ hours per hajri). */
-function sheetOt(labId) {
-  const l = S.rec.get(labId);
-  const a = attOn(labId, UI.date);
-  openSheet(
-    l.n + ' — OT કલાક',
-    '<div class="fld"><label>' +
-      fmtD(UI.date, { day: true }) +
-      ' — વધારાના કલાક (' +
-      hpd() +
-      ' કલાક = 1 હાજરી)</label><input class="inp amt num" id="ot-h" inputmode="decimal" value="' +
-      (a && a.oh ? a.oh : '') +
-      '" placeholder="0" autofocus></div><div class="chips">' +
-      [1, 2, 3, 4, 6, 8].map((x) => '<button class="chip" data-oth="' + x + '">' + x + '</button>').join('') +
-      '</div><div class="note">' +
-      (a ? 'હાજરી ' + num(a.v) + ' રહેશે, ઉપર OT ઉમેરાશે.' : 'હાજરી ભરેલી નથી — P (1) + OT નોંધાશે.') +
-      ' 0 લખો તો OT નીકળી જશે.</div>',
-    '<button class="btn pri grow" data-act="atth-save" data-l="' + labId + '">Save</button>',
-    {
-      onMount(ov) {
-        ov.addEventListener('click', (e) => {
-          const b = e.target.closest('[data-oth]');
-          if (b) $('#ot-h', ov).value = b.dataset.oth;
-        });
-      },
-    },
-  );
-}
-/** Head count or OT hours of one skill of a gang on the open day. */
-function sheetGangNum(gid, k, ot) {
-  const g = gangOf(gid);
-  const sk = gangSkills(g).find((x) => x.k === k) || { l: k };
-  const a = gangAttOn(gid, UI.date);
-  const cur = a ? (ot ? (a.oh || {})[k] : (a.c || {})[k]) : '';
-  openSheet(
-    g.n + ' — ' + sk.l + (ot ? ' OT' : ''),
-    '<div class="fld"><label>' +
-      fmtD(UI.date, { day: true }) +
-      (ot ? ' — બધાના મળીને OT કલાક (' + hpd() + ' કલાક = 1 હાજરી)' : ' — કેટલા આવ્યા (6.5 ચાલે)') +
-      '</label><input class="inp amt num" id="gn-v" inputmode="decimal" value="' +
-      (cur == null ? '' : cur) +
-      '" placeholder="0" autofocus></div>',
-    '<button class="btn pri grow" data-act="gcnt-save" data-g="' + gid + '" data-k="' + esc(k) + '" data-ot="' + (ot ? 1 : '') + '">Save</button>',
-  );
-}
-function stepGang(gid, k, dv, setTo, ot) {
+/** Changes the heads of one skill (by `dv`, or to `setTo`), or sets its OT hours (`ot`: setTo hours, counted `way`). */
+function stepGang(gid, k, dv, setTo, ot, way) {
   const a = gangAttOn(gid, UI.date);
   const c = Object.assign({}, (a && a.c) || {});
-  const oh = Object.assign({}, (a && a.oh) || {});
-  const box = ot ? oh : c;
-  const v = setTo !== undefined ? setTo : Math.max(0, (Number(box[k]) || 0) + dv);
-  if (ot && !(v > 0)) delete box[k];
-  else box[k] = Math.round(v * 1000) / 1000;
-  setGangAtt(gid, c, oh);
+  const o = { oh: Object.assign({}, (a && a.oh) || {}), om: Object.assign({}, (a && a.om) || {}) };
+  if (ot) otPut(o, { [k]: Math.round(setTo * 1000) / 1000 }, way, otSure(way, gangOf(gid)));
+  else c[k] = Math.round((setTo !== undefined ? setTo : Math.max(0, (Number(c[k]) || 0) + dv)) * 1000) / 1000;
+  setGangAtt(gid, c, o.oh, o.om);
 }
 
 /* ---------- gang form ---------- */

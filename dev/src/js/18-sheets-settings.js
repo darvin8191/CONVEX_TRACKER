@@ -65,6 +65,9 @@ function sheetSettings() {
     '<div class="fld"><label>1 હાજરી = કેટલા કલાક (OT કલાક ÷ આ = હાજરી)</label><input class="inp num" id="st-hpd" inputmode="decimal" value="' +
     esc(hpd()) +
     '"><div class="small mut">બદલશો તો જૂની OT પણ નવા કલાક પ્રમાણે ગણાશે.</div></div>' +
+    '<div class="fld"><label>OT ગણવાની રીત (સિંગલ, દોઢી, ડબલ…)</label><button class="btn wide" data-act="ot-way" data-scope="" data-otlab>OT: ' +
+    otWayL(st.otw) +
+    ' ›</button><div class="small mut">નવી OT ભરતાં આ રીત આવશે. કોઈ ગેંગની જુદી રીત હોય તો હાજરીમાં એ ગેંગના પાના પર "OT" દબાવો.</div></div>' +
     '<div class="fld"><label>ઉપાડ limit divisor (બાકી ÷ આ = limit; 2.5 = 40%)</label><input class="inp num" id="st-div" inputmode="decimal" value="' +
     esc(st.div || 2.5) +
     '"></div>' +
@@ -103,8 +106,10 @@ function saveSettings() {
   if (dv > 0) st.div = dv;
   const h = evalAmt($('#st-hpd', ov).value);
   if (!(h > 0 && h <= 24)) return void toast('1 હાજરી = 1 થી 24 કલાક લખો');
+  const was = hpd();
   st.hpd = h;
   putLocal(st, { silent: true });
+  if (hpd() !== was) otRehours();
   closeSheet();
   render();
   toast('Settings save');

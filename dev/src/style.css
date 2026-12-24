@@ -198,6 +198,9 @@ b,strong{font-weight:var(--wS)}
 .seg5 .ot,.step .ot{flex:0 0 auto;min-width:64px;width:auto;font-size:13px;font-weight:var(--wS);border:var(--bw) dashed var(--lin);color:var(--lin);background:var(--card);border-radius:9px;min-height:50px;padding:0 8px}
 .seg5 .ot.on,.step .ot.on{background:var(--lin-bg);border-style:solid}
 .step .ot{height:50px;margin-left:6px}
+.seg5 .ot small,.step .ot small{display:block;font-size:11px;line-height:1.2;font-weight:var(--wS)}
+.otw small{opacity:.8;margin-left:2px}
+#ot-calc{margin-top:10px}
 /* date bar: ‹ date › as one ruled box */
 .datebar{display:flex;align-items:stretch;background:var(--card);border:var(--bw) solid var(--line2);border-radius:var(--radius);overflow:hidden}
 .datebar .d{flex:1;min-width:0;text-align:center;font-weight:var(--wS);font-size:16.5px;line-height:1.3;min-height:46px;padding:4px 8px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}

@@ -570,17 +570,22 @@ document.addEventListener('click', async (e) => {
     case 'atth':
       sheetOt(el.dataset.l);
       break;
-    case 'atth-save': {
-      const h = evalAmt($('#ot-h', ov).value || '0');
-      if (!(h >= 0 && h <= 24)) {
-        toast('OT કલાક 0 થી 24 વચ્ચે લખો');
-        break;
-      }
-      closeSheet();
-      const a = attOn(el.dataset.l, UI.date);
-      setAtt(el.dataset.l, a ? a.v : 1, h);
+    case 'atth-save':
+      saveOt(el.dataset.l);
       break;
-    }
+    case 'ot-way':
+      sheetOtWay(el.dataset.scope);
+      break;
+    case 'ot-way-save':
+      saveOtWay(el.dataset.scope);
+      break;
+    case 'ot-day': // from a labourer's list of OT: that day's page
+      closeAllSheets();
+      UI.date = el.dataset.d;
+      UI.grid = false;
+      if (UI.view !== 'hajri') go('hajri');
+      else render();
+      break;
     case 'gcnt':
       stepGang(el.dataset.g, el.dataset.k, Number(el.dataset.dv));
       break;
@@ -590,16 +595,9 @@ document.addEventListener('click', async (e) => {
     case 'got':
       sheetGangNum(el.dataset.g, el.dataset.k, true);
       break;
-    case 'gcnt-save': {
-      const v = evalAmt($('#gn-v', ov).value || '0');
-      if (!(v >= 0 && v <= (el.dataset.ot ? 9999 : 999))) {
-        toast(el.dataset.ot ? 'OT કલાક 0 થી 9999 વચ્ચે લખો' : 'સંખ્યા 0 થી 999 વચ્ચે લખો');
-        break;
-      }
-      closeSheet();
-      stepGang(el.dataset.g, el.dataset.k, 0, v, !!el.dataset.ot);
+    case 'gcnt-save':
+      saveGangNum(el.dataset.g, el.dataset.k, !!el.dataset.ot);
       break;
-    }
     case 'gupad':
       sheetTx({ t: 'upad', g: el.dataset.g, s: UI.site });
       break;

@@ -136,16 +136,6 @@
   "put": "/** A box of the material form that is filled and cannot be read as a number: the line that says which one ('' = none). */\nfunction ctMatBad(D) {\n  const bad = (x) => String(x == null ? '' : x).trim() !== '' && !(evalAmt(x) >= 0);\n  const it = matItem(D.it);\n  if (it && it.steel) {\n    for (const d of DIAS) {\n      const x = (D.br || {})[d];\n      if (bad(x) || evalAmt(x) % 1) return d + ' mm ના સળિયાનો આંકડો ખોટો છે — આખી સંખ્યા લખો, comma કે point વગર (દા.ત. 120)';\n    }\n  } else if (bad(D.q2)) return 'બીજો જથ્થો ખોટો છે — ફક્ત આંકડા લખો' + commaHint(D.q2); // (steel has no box for it)\n  for (const [k, l] of [\n    ['wg', 'ભરેલું (gross)'],\n    ['wt', 'ખાલી (tare)'],\n    ['wn', 'ચોખ્ખું (net)'],\n  ])\n    if (bad(D[k])) return 'કાંટા પાવતી: ' + l + ' વજન ખોટું છે — ફક્ત આંકડા લખો' + commaHint(D[k]);\n  return '';\n}\n/** Applies the material details of D to record r (a receipt), cleaned; returns an error text or ''. */\nfunction applyMat(D, r) {\n  const unread = ctMatBad(D);\n  if (unread) return unread;\n"
  },
  {
-  "name": "OT sheet: 0 or nothing for a man whose hajri is not filled writes nothing (it marked him present)",
-  "find": "      const a = attOn(el.dataset.l, UI.date);\n      setAtt(el.dataset.l, a ? a.v : 1, h);\n",
-  "put": "      const a = attOn(el.dataset.l, UI.date);\n      if (!a && !h) {\n        toast('કંઈ નોંધાયું નથી: OT 0 છે અને હાજરી ભરેલી નથી');\n        break;\n      }\n      setAtt(el.dataset.l, a ? a.v : 1, h);\n"
- },
- {
-  "name": "OT sheet: and its note says so",
-  "find": "      (a ? 'હાજરી ' + num(a.v) + ' રહેશે, ઉપર OT ઉમેરાશે.' : 'હાજરી ભરેલી નથી — P (1) + OT નોંધાશે.') +\n      ' 0 લખો તો OT નીકળી જશે.</div>',\n",
-  "put": "      (a ? 'હાજરી ' + num(a.v) + ' રહેશે, ઉપર OT ઉમેરાશે. 0 લખો તો OT નીકળી જશે.' : 'હાજરી ભરેલી નથી — કલાક લખો તો P (1) + OT નોંધાશે. 0 કે ખાલી રાખો તો કંઈ નહીં નોંધાય.') +\n      '</div>',\n"
- },
- {
   "name": "advance above the limit: the second tap answers for this amount and this man or gang only",
   "find": "  if (D.t === 'upad' && !D.confirm && (!mem || can('upad'))) {\n",
   "put": "  const upKey = a + '|' + (D.g || D.l);\n  if (D.t === 'upad' && D.confirm !== upKey && (!mem || can('upad'))) {\n"

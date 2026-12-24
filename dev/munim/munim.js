@@ -192,6 +192,23 @@ const MU = (() => {
   put('int', 'back', 'પાછા|પાછો|પાછી|પાછું|પરત|return|pacha');
   put('int', 'credit', 'ઉધાર|ઉધારી|બિલ|બીલ|bill|udhar');
   put('int', 'hajar', 'હાજર|હાજરી|hajar|hajri|present');
+  /* how overtime counts (the app's 08c-ot.js): × of the hours, or half / one hajri whatever the hours */
+  const OTMARK = { 1: 'S', 1.5: 'H', 2: 'D', 2.5: 'A', 3: 'T', 'f0.5': 'F', f1: 'W', rule: 'Q' }; // the letter of its mark: ⟦D:ડબલ ગણવો⟧
+  const OTWORD = /(?:ઓવર\s*ટા(?:ઈ|ઇ)મ|over\s*time|(?<![a-z\d])o\s?\.?\s?t(?![a-z\d])\.?|(?<![\u0A80-\u0AFF])ઓ\s?\.?\s?ટી(?=(?:ના|નો|ની|નું|માં|ને)?(?![\u0A80-\u0AFF]))\.?)(?:નો|ની|ના|નું|ને)?/;
+  const OT1 = '(?:સિંગલ|સીંગલ|ડબલ|દોઢ[ોીાું]|single|double)';
+  const OTHOW = new RegExp('(?:કેવી|કઈ|કઇ|કયી|શી|kevi|kai)\\s*(?:રીતે?|r(?:i|ee)te?)|ગણવાની\\s+રીત|કેમન[ોીાું]|(?<![\\u0A80-\\u0AFF])કેમ(?=\\s+(?:ગણ|કર|થ))|(?:શું|શો|કયો)\\s+નિયમ|નિયમ\\s+(?:શું|શો|કયો)|(?<![a-z])how(?![a-z])|' + OT1 + '(?:\\s[^,;\\n]*?)?\\s(?:કે|કઈ|અથવા|ke|or)\\s+' + OT1);
+  const OTPART = new RegExp('[^,;\\n।?]*' + OTWORD.source + '[^;\\n।?]*', 'g');
+  const OTNUM = '(?:\\d+(?:\\.\\d+)?|અડધો|અડધા|એક|દોઢ|બે|અઢી|ત્રણ|સાડા\\s+(?:ત્રણ|ચાર|પાંચ|છ|સાત)|ચાર|પાંચ|છ|સાત|આઠ|નવ|દસ)';
+  const OTFILL = '(?:' + OTNUM + '|કલાક(?:નો|ની|ના|નું)?|hours?|kalak|કર્ય[ોાીું]+|કરેલ[ોાીું]*|થય[ોાીું]+|છે|હત[ોાીું]+|એ|તે|એને|એનો|બધાને|બધાનો|નો|ની|ના|નું|માં|પણ|તો|હવેથી|હવે|ગણવ[ોાીું]+)(?![\\u0A80-\\u0AFFa-z])';
+  const OTWAYS = [
+    ['1.5', 'દોઢ[ોીાું]+(?!\\s+(?:કલાક|હાજરી|દિવસ|રોજ))|(?:દોઢ|1\\.5)\\s*ગણ[ોીાું]+|one\\s+and\\s+(?:a\\s+)?half|dodh[aiou]'],
+    ['2.5', '(?:અઢી|2\\.5)\\s*ગણ[ોીાું]+'],
+    ['3', 'ટ્રિપલ|ટ્રીપલ|triple|(?:ત્રણ|3)\\s*ગણ[ોીાું]+|ત્રેવડ[ોીાું]+'],
+    ['2', 'ડબલ|ડબ્બલ|double|dabal|dabbal|બમણ[ોીાું]+|બેવડ[ોીાું]+|(?:બે|2)\\s*ગણ[ોીાું]+'],
+    ['1', 'સિંગલ|સીંગલ|સિન્ગલ|single|એકવડ[ોીાું]+|(?:એક|1)\\s*ગણ[ોીાું]+'],
+    ['f0.5', '(?:અડધી|અડધો|0\\.5)\\s+(?:હાજરી|રોજ|દિવસ)'],
+    ['f1', '(?:આખી|આખો|એક|1|પૂરી|ફુલ)\\s+(?:હાજરી|રોજ|દિવસ)'],
+  ];
   put('int', 'absent', 'નહોતી|નહોતા|નહોતો|નહોતું|ન્હોતી|ન્હોતા|ન્હોતો|ન્હોતું|નોતી|નોતા|નોતો|નોતું|નહતી|નહતા|નહતો|નહતું|નતી|નતા|નતો|નતું|ગેરહાજર|રજા|ન|નથી|absent');
   put('int', 'all', 'બધા|બધાં|બધાય|બધી|આખી|all|badha');
   put('int', 'half', 'અડધો|અડધી|અડધા|અડધું|half|adadho');
@@ -587,7 +604,7 @@ const MU = (() => {
     [/હાથ\s*ઉછીન/g, ' ઉછીન'],
     [/જમા\s*કર(?:ાવ્યા|ાવી|્યા|ી|ાવ્યું|્યું)/g, ' જમાકર્યા '],
     [/ગેર\s*હાજર/g, ' ગેરહાજર '],
-    [/ઓવર\s*ટા[ઇઈ]મ|over\s*time|\bo\.?t\.?\b/g, ' overtime '],
+    [/ઓવર\s*ટા[ઇઈ]મ|over\s*time|\bo\.?\s?t\.?\b|(?<![\u0A80-\u0AFF])ઓ\s?ટી(?=(?:ના|નો|ની|નું|માં|ને)?(?![\u0A80-\u0AFF]))/g, ' overtime '],
     [/([\u0A80-\u0AFF]{2,})\s+(ભાઈ|ભાઇ|બેન|બહેન)(?=(?:ને|ના|નો|ની|નું|થી|એ)?(?![\u0A80-\u0AFF]))/g, '$1$2'],
     [/(?:આર\s*એ\s*)?(?:બિલ|બીલ)\s*(?:નંબર|નં\.?)?\s*(\d{1,2})(?=\s*(?:નું|ના|ની|નો)(?![\u0A80-\u0AFF]))/g, ' ra-$1 '],
     [/આર\s*એ\s*(?:બિલ|બીલ)?\s*(?:નંબર|નં\.?)?\s*-?\s*(\d{1,2})(?!\d)/g, ' ra-$1 '],
@@ -685,6 +702,26 @@ const MU = (() => {
       })
       .replace(/([^\s.,;:\n।?]+)\s+ના\s+(હતો|હતી|હતું)(?=\s|[.,;:\n।?]|$)/g, '$1 નહોતો');
   }
+  /**
+   * How overtime counts, when it is said: "4 કલાક ડબલ ઓવરટાઇમ", "OT 3 કલાક, ડબલ ગણવો", "ઓટી દોઢો". The words become one mark in
+   * their place (OTMARK), so that nothing else reads them. Only a word that speaks of the overtime is taken: in "હીરા ડબલ હાજરી અને 2 કલાક OT" the double is
+   * his day, and in "દોઢ કલાક OT" it is the hours.
+   */
+  function otSaid(m) {
+    const at = OTWORD.exec(m);
+    if (!at) return m;
+    const how = OTHOW.exec(m);
+    if (how) return m.replace(how[0], ' ⟦Q:' + how[0].trim() + '⟧ ');
+    const a = m.slice(0, at.index),
+      z = m.slice(at.index + at[0].length);
+    for (const [k, re] of OTWAYS) {
+      const pre = new RegExp('(?<![\\u0A80-\\u0AFFa-z\\d.])(?:' + re + ')(?:\\s+(?:રેટ|ભાવ)(?:થી|ે|ના|નો|ની)?)?\\s+((?:' + OTNUM + '\\s*કલાક(?:નો|ની|ના|નું)?\\s+)?)$').exec(a); // "ડબલ OT", "ડબલ 4 કલાક OT"
+      if (pre) return a.slice(0, pre.index) + ' ⟦' + OTMARK[k] + ':' + pre[0].slice(0, pre[0].length - pre[1].length).trim() + '⟧ ' + pre[1] + at[0] + z;
+      const post = new RegExp('^((?:' + OTFILL + '|\\s|,)*?)(?:' + re + ')(?:\\s+(?:રેટ|ભાવ|લેખે|હાજરી)(?:થી|ે|ના|નો|ની)?)?(?:\\s+(?:જ\\s+)?ગણ[\\u0A80-\\u0AFF]*(?:\\s+(?:છે|હતો|હતી|દેજો|દે|લો|લેજો))?)?(?=\\s|$)').exec(z);
+      if (post && !(k[0] === 'f' && !/ગણ/.test(post[0]))) return a + at[0] + post[1].replace(/,/g, ' ') + ' ⟦' + OTMARK[k] + ':' + post[0].slice(post[1].length).trim() + '⟧ ' + z.slice(post[0].length);
+    }
+    return m;
+  }
   /** The text tidied for reading: spelling of digits, "રૂ.", "નં.", "કે.પી.". Commas and full stops stay: they are looked at later. */
   function plain(s) {
     s = clean(s)
@@ -748,6 +785,7 @@ const MU = (() => {
       // "કાલની જેમ જ હાજરી", "ગઈકાલ જેટલી હાજરી": today, as many as then
       .replace(/(?<![\u0A80-\u0AFF])(?:ગઈ\s*|ગઇ\s*)?કાલ(?:ના\s+|ની\s+)?\s*(?:જેમ|જેવી|જેવું|જેટલી|જેટલા|મુજબ(?:ની)?|પ્રમાણે(?:ની)?)(?:\s+જ)?\s*(?:બધા(?:ની|ંની)?|બધી)?(?=\s*(?:હાજર|આજે|ગેંગ|આવ્યા|આવી))(?=[^.,\n]*(?:હાજર|ગેંગ|આવ))/g, 'બધાની')
       .replace(/(?<![\u0A80-\u0AFF])(દોઢ|1\.5)\s+(?:દિવસ|રોજ|દાડો|દહાડો)(?=\s*(?:$|[.,\n]|(?:હાજર|આવ્ય|ભર|થય|કામ\s+કર|લખ|ગણ)))/g, '$1 હાજરી')
+      .replace(OTPART, otSaid)
       // "ડબલ હાજરી", "બે હાજરી": two days' worth in one
       .replace(/(?<![\u0A80-\u0AFF])(?:ડબલ|બે)\s+(?=હાજરી|રોજ(?![\u0A80-\u0AFF]))/g, '2 ')
       // the phone's "હાજર" for "હજાર": "4 લાખ 12 હાજર નું", "પાંચ હાજર આપ્યા"
@@ -2690,6 +2728,12 @@ const MU = (() => {
     let el = [];
     if (/ઉપાડ|આપ્યા|આપ્યો|દીધા|ચૂકવ|રૂપિયા|₹|ખર્ચી/.test(s)) W.forEach((t, i) => i && /^હાજર/.test(t.w) && numWord(W[i - 1].w) && (t.w = t.w.replace('હાજર', 'હજાર')));
     for (let i = 0; i < W.length; ) {
+      const otk = W[i].w[0] === '⟦' && Object.keys(OTMARK).find((x) => OTMARK[x] === W[i].w[1]);
+      if (otk) {
+        el.push({ w: '', val: W[i].w.slice(3, -1), tags: otk === 'rule' ? [{ k: 'q', v: 'otrule' }, { k: 'q', v: 'q' }] : [{ k: 'int', v: 'ot:' + otk }], st: [] });
+        i++;
+        continue;
+      }
       if (W[i].w[0] === '⟦') {
         el.push({ w: '', ph: W[i].w[1], val: W[i].w.slice(3, -1), tags: [], st: [] });
         i++;
@@ -3113,6 +3157,8 @@ const MU = (() => {
   const SHOPW = /^(?:સેન્ડ|સ્ટીલ|મેટલ|બ્રિક|sand|steel|metal|brick|aggregate)/; // goods as shops write them in their names; the site says રેતી, સળિયા
   /** The unknown word is a person or a firm by its look ("સુનિલભાઈની", "… ટ્રેડર્સ"). */
   const named = (t) => (HONR.test(t.w) && !NOTNAME.test(t.w)) || t.st.some((x) => FIRM.test(x.r) || TRADE.test(x.r));
+  /** A word as it is shown again. */
+  const sayW = (t) => (t.w === 'overtime' ? 'ઓવરટાઇમ' : t.w || t.val);
   /** The text cut at its commas and full stops; a piece that ended with "?" remembers it. */
   function cut(s) {
     const o = [];
@@ -3627,7 +3673,7 @@ const MU = (() => {
     }
     if (ints.has('all') && any1.length === 1 && !kinds.length && works.concat(whoIs(c.t, idx, P).map((h) => (gangOf(h.e.id) || {}).wk)).some((k) => k && gangsAll().some((g) => g.wk === k && g.md !== 'count'))) ppl.splice(0, ppl.length); // "7 માણસ હતા, બધા આવ્યા હતા"
     if (ints.has('ot') && (amt || ints.has('paid') || ints.has('upad'))) {
-      ints.delete('ot'); // "ઓવરટાઇમના 500 આપ્યા": wages
+      for (const x of [...ints]) if (x === 'ot' || /^ot:/.test(x)) ints.delete(x); // "ઓવરટાઇમના 500 આપ્યા": wages
       if (!cats.length) cats.push('lab');
     }
     if (ints.has('ot')) return overtime(c, ctx, whoIs(c.t, idx, P), ints, works, ppl, (qtyN.find((x) => x.unit === 'કલાક') || {}).num || 0, date);
@@ -4500,9 +4546,15 @@ const MU = (() => {
     for (const x of hits.filter((z) => (z.e.kind === 'g' || z.e.kind === 'l') && z.sc >= 0.78).sort((a, b) => b.sc - a.sc)) if (!seen.some((y) => y.at.some((i) => x.at.includes(i)))) seen.push(x);
     const who = seen.map((x) => (twins(hits, x).length > 1 || afterName(c.t, x, ctx.P) >= 0 ? x : x.e.kind + '|' + x.e.id));
     if (!who.length) for (const g of gangsIn(sid)) if (works.includes(g.wk)) who.push('g|' + g.id);
+    const said = [...ints].find((x) => /^ot:/.test(x)), // "ડબલ", "સિંગલ" ...: see otSaid
+      way = said ? otWay(said[3] === 'f' ? { f: Number(said.slice(4)) } : { x: Number(said.slice(3)) }) : null;
     const card = (v) => {
       const D = fresh({ t: 'att', d: date || todayISO() });
       D.att = { ppl: [], all: true, absent: false, half: ints.has('half'), not: [], keep: !ints.has('hajar') && !ints.has('half'), over: h };
+      if (way) D.att.otw = way;
+      // "હીરા દોઢ હાજરી અને 2 કલાક OT": his day's worth is told too
+      const day1 = ppl.length === 1 && ppl[0].ppl === '?' && [0.5, 1.5, 2].includes(ppl[0].num) ? ppl[0].num : 0;
+      if (day1 && typeof v === 'string' && (v[0] === 'l' || (day1 !== 2 && (gangOf(v.slice(2)) || {}).md !== 'count'))) Object.assign(D.att, { v: day1, keep: false });
       if (v && v.e) {
         const tw = twins(hits, v),
           i = afterName(c.t, v, ctx.P),
@@ -4511,13 +4563,23 @@ const MU = (() => {
         return finish(D);
       }
       if (v) setWho(D, v);
-      else D.ask.push({ k: 'who', q: 'કોનો ઓવરટાઇમ?', o: everyone(true, [], true) });
-      if (v) spreadOt(D, ppl.map((x) => ({ k: x.ppl, n: x.num })));
+      else if (!(way && !h)) D.ask.push({ k: 'who', q: 'કોનો ઓવરટાઇમ?', o: everyone(true, [], true) });
+      // "10 મજૂર 3 કારીગર, 2 કલાક OT" of a day that is not filled: the heads of the day too; "4 મજૂરને 2 કલાક OT": only whose hours they are
+      if (typeof v === 'string' && v[0] === 'g' && ppl.length && !day1 && (gangOf(v.slice(2)) || {}).md === 'count' && !ppl.some((x) => /(?:ને|ના|નો|ની|નું|એ)$/.test((c.t[c.t.indexOf(x) + 1] || {}).w || '')) && !gangAttOn(v.slice(2), D.d)) Object.assign(D.att, { ppl: ppl.map((x) => ({ k: x.ppl, n: x.num })), keep: false });
+      if (v && way && !h) otAgain(D);
+      else if (v) spreadOt(D, ppl.map((x) => ({ k: x.ppl, n: x.num })));
       return finish(D);
     };
     if (!who.length) out.push(card(''));
     for (const v of who) out.push(card(v));
     return out;
+  }
+  /** "હીરાનો OT ડબલ ગણવો", with no hours: the overtime that day holds already, counted the way he says. */
+  function otAgain(D) {
+    const ids = D.l ? [D.l] : (gangOf(D.g) || {}).md === 'count' ? [D.g] : gangMembers(D.g).map((l) => l.id);
+    const ot = {};
+    for (const id of ids) for (const o of otsOf(S.rec.get(id + '_' + D.d))) ot[o.k === undefined ? id : o.k] = o.h;
+    if (Object.keys(ot).length) Object.assign(D.att, { ot, keep: true });
   }
   /** The hours that were said, given to each man (or to each head of a counted gang). */
   function spreadOt(D, ppl) {
@@ -5147,7 +5209,7 @@ const MU = (() => {
         if (k === 'm') n.said.m = 1;
         if (k === 'a') n.small = true;
       }
-      if (n.t === 'att' && o.att && n.was.att === z.att && n.g === o.g && n.l === o.l) for (const k of ['men', 'cnt', 'ot']) if (o.att[k]) n.att[k] = Object.assign({}, o.att[k]);
+      if (n.t === 'att' && o.att && n.was.att === z.att && n.g === o.g && n.l === o.l) for (const k of ['men', 'cnt', 'ot', 'otw']) if (o.att[k]) n.att[k] = Object.assign({}, o.att[k]);
       review(n);
     }
     return now;
@@ -5155,14 +5217,14 @@ const MU = (() => {
   /** The rows of an attendance card: each skill of a counted gang, or each man of a gang. */
   function attRows(D) {
     const rs = D.g || D.l ? attRecs(D) : [];
-    if (D.l) return [{ id: D.l, l: nameOf(D.l), v: rs[0] ? rs[0].v : 1, ot: Number((rs[0] || {}).oh) || 0 }];
+    if (D.l) return [{ id: D.l, l: nameOf(D.l), v: rs[0] ? rs[0].v : 1, ot: (otOf(rs[0]) || {}).h || 0 }];
     if (!D.g) return [];
     const g = gangOf(D.g);
     if (g.md === 'count') {
       const r = rs[0] || { c: {}, oh: {} };
-      return gangSkills(g).map((x) => ({ k: x.k, l: x.l, n: Number((r.c || {})[x.k]) || 0, ot: Number((r.oh || {})[x.k]) || 0 }));
+      return gangSkills(g).map((x) => ({ k: x.k, l: x.l, n: Number((r.c || {})[x.k]) || 0, ot: (otOf(r, x.k) || {}).h || 0 }));
     }
-    return rs.map((r) => ({ id: r.l, l: nameOf(r.l), v: r.v, ot: Number(r.oh) || 0 }));
+    return rs.map((r) => ({ id: r.l, l: nameOf(r.l), v: r.v, ot: (otOf(r) || {}).h || 0 }));
   }
   /** One man's day, one skill's heads, or overtime, set by hand. */
   function setAttHand(D, k, id, v) {
@@ -6415,6 +6477,13 @@ const MU = (() => {
     }
     return 0;
   }
+  /** How the overtime of a card counts (single, double ...: the app's 08c-ot.js): as it was said or tapped on the card, else as that
+   *  day's overtime counts already, else by the rule that was set for the gang. `ex` = the record of the book, `k` = the skill. */
+  function otWayOf(D, ex, k) {
+    if (D.att && D.att.otw && isOwner()) return D.att.otw; // the way is the owner's to say, not a supervisor's
+    const o = ex && !ex.x ? otOf(ex, k) : null;
+    return o ? o.w : otDefault(gangOf(D.g || (S.rec.get((ex && ex.l) || D.l) || {}).g));
+  }
   /** Attendance: heads of a counted gang, or P / ½ / A of named labourers. Returns the records of the day; a mark that stays as it is comes back as the very record of the book. */
   function attRecs(D) {
     const A = D.att,
@@ -6427,10 +6496,16 @@ const MU = (() => {
     const mk = (kind, id, body, ot) => {
       const ex = had(id);
       const r = Object.assign({}, ex || { id: id + '_' + D.d, t: 'att', [kind]: id }, { s: D.s, d: D.d, x: false }, body);
+      if (ex && ex.x) {
+        delete r.oh; // taken out earlier: its old overtime does not come back with it (the app's rule since 1.5.4)
+        delete r.om;
+      }
       if (ot !== undefined) {
-        if (typeof ot === 'object' ? Object.keys(ot).length : ot > 0) r.oh = ot;
-        else delete r.oh;
-      } else if (ex && ex.x) delete r.oh; // taken out earlier: its old overtime does not come back with it (the app's rule since 1.5.4)
+        const g = gangOf(D.g || (S.rec.get(id) || {}).g);
+        const put1 = (v, w) => otPut(r, v, w, !!D.att.otw && otSure(w, g));
+        if (typeof ot === 'object') for (const k of Object.keys(ot)) put1({ [k]: ot[k] }, otWayOf(D, ex, k));
+        else put1(ot, otWayOf(D, ex));
+      }
       out.push(r);
     };
     const v = A.absent ? 0 : A.v || (A.half ? 0.5 : 1);
@@ -6466,12 +6541,7 @@ const MU = (() => {
           if (last) Object.assign(c, last.c);
         }
         if (A.cnt) Object.assign(c, A.cnt);
-        let ot;
-        if (A.ot) {
-          ot = Object.assign({}, on && ex.oh, A.ot);
-          for (const k in ot) if (!(ot[k] > 0)) delete ot[k];
-        }
-        if (Object.keys(c).length) mk('g', D.g, { c }, ot);
+        if (Object.keys(c).length) mk('g', D.g, { c }, A.ot); // the skills that were not named keep their hours
       } else for (const l of gangMembers(D.g).filter((x) => x.act !== false)) man(l.id, A.not.includes(l.id) ? 0 : v);
     }
     return out;
@@ -6625,6 +6695,14 @@ const MU = (() => {
     if (D.t === 'pay' && D.pt && !D.pair && !D.said.m && !D.saidP && !(D.hand && D.hand.m) && lastMode(D.pt) && D.m === lastMode(D.pt)) D.info.push(MODE_L[D.m] + ' ગણ્યું: છેલ્લે એમને એ રીતે ચૂકવ્યા હતા');
     if (D.t === 'inc' && !D.rel && !D.oin) billSum(D);
     if ((D.t === 'upad' || D.t === 'settle') && isOff(D.g || D.l)) D.info.push(nameOf(D.g || D.l) + (D.g ? ' (બંધ ગેંગ): એના જૂના હિસાબમાં જશે' : ' (કામ છોડી ગયેલા): એના જૂના હિસાબમાં જશે'));
+    if (D.t === 'att' && D.att.otw && D.att.over === 0 && !D.att.ot) {
+      // "કાળુની ગેંગનો OT ડબલ ગણવો", and that day holds none: a rule for the days to come. It has a sheet of its own, with his own Save.
+      const l = D.l && S.rec.get(D.l),
+        g = gangOf(D.g || (l && l.g));
+      D.stop = 'કલાક કહ્યા નથી. ' + (g ? '“' + g.n + '” માં' : l ? 'ગેંગ વગરના મજૂરમાં' : 'બધી ગેંગમાં') + ' હવેથી OT ' + otWayL(D.att.otw) + ' ગણવી હોય તો રીત બદલો.';
+      if (isOwner()) D.open = { l: 'OT ગણવાની રીત', ot: g ? g.id : l ? LOOSE : '', way: D.att.otw };
+      return D;
+    }
     if (D.t === 'att') {
       const g = D.g ? gangOf(D.g) : null;
       const rs = D.g || D.l ? attRecs(D) : [];
@@ -6660,11 +6738,14 @@ const MU = (() => {
           D.open = { l: 'ગેંગ ખોલો', g: g.id, w: g.wk };
         }
       } else if (g && g.md === 'count' && !D.att.absent && rs.length && !attHajri(rs[0])) D.need.push('men');
-      if (g && g.md === 'count' && !D.att.ppl.length && !D.att.absent && !D.att.cnt && !D.att.keep && rs.length && !stay.length) D.info.push('છેલ્લી હાજરી જેટલા ગણ્યા છે');
+      if (g && g.md === 'count' && !D.att.ppl.length && !D.att.absent && !D.att.cnt && (!D.att.keep || !gangAttOn(g.id, D.d)) && rs.length && !stay.length) D.info.push('છેલ્લી હાજરી જેટલા ગણ્યા છે');
       if (g && g.md === 'count' && !D.att.cnt && D.att.ppl.some((p) => p.k === '?') && gangSkills(g).length > 1) D.warn.push('“માણસ” ને મજૂર ગણ્યા છે');
       if (D.att.ot) {
         const z = Object.values(D.att.ot).reduce((t, x) => t + (Number(x) || 0), 0);
-        if (z > 0 && !D.l) D.info.push('ઓવરટાઇમ: કુલ ' + num(z) + ' કલાક (' + hpd() + ' કલાક = 1 હાજરી)');
+        if (z > 0 && !D.l) {
+          const t = otSum(rs);
+          D.info.push('ઓવરટાઇમ: ' + (t.n ? otSumTxt(t) : (D.att.otw ? otWayL(D.att.otw) + ' ' : 'કુલ ') + num(z) + ' કલાક') + ' (' + hpd() + ' કલાક = 1 હાજરી)');
+        }
       } else if (D.att.over === 0 && rs.length) D.need.push('men');
       const cg = g || (D.l && gangOf((S.rec.get(D.l) || {}).g)) || null,
         way = cg && rs.some((r) => attHajri(r) > 0) && typeof otherKindOn === 'function' ? otherKindOn(cg, D.d, g && g.md === 'count' ? 'count' : 'names') : null;
@@ -7070,6 +7151,11 @@ const MU = (() => {
     NAMED = pers.length || items.length || el.some((t) => t.ph) ? 2 : heads.length || works.length ? 1 : 0;
     ODD = el.filter((t, i) => t.w && t.num === undefined && !t.ph && !t.sep && t.tags && !t.tags.length && !GLUE.test(t.w) && !KNOWN.test(t.w) && !pers.some((h) => h.at.includes(i)) && !(site0 && site0.at.includes(i))).map((t) => t.w);
     if (workq) return { title: 'કામ કેટલું થયું', big: 'App માં લખાતું નથી', cls: 'mut', rows: [], note: 'હું પૈસા, માલ અને હાજરીનો હિસાબ જાણું છું.' };
+    if (tag('int', 'ot') && !baki && !came && only('hajar', 'ppl', 'who', 'work', 'cat', 'fill') && heads.every((c) => c === 'lab')) {
+      const o = overAns(el, pers, works, rg, sid, tag('q', 'otrule'), rs || paid || tag('q', 'money') || w(/^(?:મજૂરી|મજુરી|રકમ)/));
+      ODD = ODD.filter((x) => !/^(?:ગણ|રીત|નિયમ)/.test(x)); // "ગણાય છે", "ગણાઈ"
+      if (o) return o;
+    }
 
     /* a vehicle, challan or pass number: which load was it? */
     const rg0 = rg && rg.f ? rg : null; // a real time, not "from the start"
@@ -7972,6 +8058,47 @@ const MU = (() => {
   }
   const labRows = (o) => [row('કમાણી', money(o.e)), row('ચૂકવ્યા', money(o.p))];
   const labTwo = (rg, sid) => labRows(labSum(rg, sid));
+  /** "આ મહિને OT કેટલી થઈ", "હીરાનો OT", "OT કેવી રીતે ગણાય છે": the hours worked, how they count and what they make; or the rule. */
+  function overAns(el, pers, works, rg, sid, rule, rupees) {
+    const who = pers.filter((h) => h.e.kind === 'l' || h.e.kind === 'g');
+    if (pers.length && !who.length) return null;
+    const e = who.length ? who[0].e : null;
+    if (rule) {
+      const l = e && e.kind === 'l' ? S.rec.get(e.id) : null,
+        g = e ? gangOf(e.kind === 'g' ? e.id : l && l.g) : null;
+      const gs = e ? [] : gangsAll().filter((x) => x.act !== false && (!sid || x.s === sid) && (!works.length || works.includes(x.wk)));
+      const loose = !works.length && labsAll().some((x) => x.act !== false && (!sid || x.s === sid) && !(x.g && gangOf(x.g)));
+      return {
+        title: 'OT ગણવાની રીત' + (e ? ': ' + (g ? g.n : 'ગેંગ વગરના મજૂર') : ''),
+        big: otWayL(e ? otDefault(g) : settings().otw),
+        cls: 'neu',
+        rows: e ? [] : gs.map((x) => row(x.n, otWayL(otDefault(x)))).concat(loose ? [row('ગેંગ વગરના મજૂર', otWayL(otDefault(null)))] : []),
+        note: hpd() + ' કલાક = 1 હાજરી. નવી OT આ રીતે આવે છે; ભરેલી OT પોતાની રીત સાથે સચવાય છે.',
+        go: { act: 'ot', g: e ? (g ? g.id : LOOSE) : '' },
+      };
+    }
+    rg = rg || mon0();
+    const mine = (r) => {
+      const g = crewGang(r);
+      return e ? (e.kind === 'l' ? r.l === e.id : !!g && g.id === e.id) : (!sid || r.s === sid) && (!works.length || (!!g && works.includes(g.wk)));
+    };
+    const said = el.flatMap((x) => (x.tags || []).filter((y) => y.k === 'int' && /^ot:/.test(y.v)).map((y) => y.v.slice(3)))[0], // "ડબલ OT કેટલો થયો"
+      way = said ? otWay(said[0] === 'f' ? { f: Number(said.slice(1)) } : { x: Number(said) }) : null;
+    const rs = [...S.rec.values()].filter((r) => !r.x && r.t === 'att' && inR(r, rg) && mine(r) && otsOf(r).some((o) => !way || otSame(o.w, way))),
+      all = otSum(rs),
+      t = way ? all.ways.find((x) => otSame(x.w, way)) || { n: 0, h: 0, hj: 0, e: 0 } : all,
+      by = new Map();
+    for (const r of rs) {
+      const k = !e && crewGang(r) ? crewGang(r).id : r.l || r.g;
+      by.set(k, (by.get(k) || []).concat(r));
+    }
+    const sum = num(t.h) + ' ક. = ' + hjT(t.hj) + ' હાજરી';
+    const rows = way ? [] : all.ways.map((x) => row(otWayL(x.w), num(x.h) + ' ક. = ' + hjT(x.hj) + ' હાજરી'));
+    if (rupees && t.n) rows.unshift(row('ઓવરટાઇમ', sum));
+    else if (t.e) rows.push(row('એની મજૂરી', money(t.e)));
+    if (!way && (by.size > 1 || (!e && by.size))) for (const [k, l] of [...by].map(([k, l]) => [k, otSum(l)]).sort((a, b) => b[1].hj - a[1].hj).slice(0, 10)) rows.push(row(nameOf(k), num(l.h) + ' ક. = ' + hjT(l.hj)));
+    return { title: (e ? e.name + ': ' : works.length ? works.map(catLabel).join(' + ') + ': ' : '') + (way ? otWayL(way) + ' ' : '') + 'ઓવરટાઇમ' + (rupees ? ' ની મજૂરી' : '') + ', ' + rg.l, at: e ? '' : siteTag(sid), big: !t.n ? 'નોંધાયો નથી' : rupees ? money(t.e) : sum, cls: t.n ? 'neu' : 'mut', rows, note: t.n ? (rupees ? 'OT ના પૈસા જુદા ચૂકવાતા નથી: આ રકમ કુલ મજૂરીમાં આવી ગયેલી છે.' : 'આ હાજરી અને મજૂરી કુલ હિસાબમાં આવી ગયેલી છે.') + (rs.some((r) => !earnCounts(r)) ? ' માપથી ચૂકવાતી ગેંગની OT ની મજૂરી એમાં ગણાતી નથી.' : '') : '', ...(e && e.kind === 'l' ? { go: { act: 'lab-detail', l: e.id } } : {}) };
+  }
   /** "મજૂરી કેટલી થઈ / ચઢી": what was earned, with what was paid beside it. */
   function labour(rg, sid, works, paidQ) {
     rg = rg || mon0();
@@ -11486,7 +11613,7 @@ const MU = (() => {
           const d1 = ds.length === 1 ? isoOf(ds[0]) : '';
           ch.forEach((el) => {
             const n = U.length;
-            add({ s: '', src: el.map((t) => t.w || t.val).filter(Boolean).join(' '), told: pc.told, sub: true }, { el }, false);
+            add({ s: '', src: el.map(sayW).filter(Boolean).join(' '), told: pc.told, sub: true }, { el }, false);
             for (const u of U.slice(n)) if (!u.q && !u.day) u.day = d1;
           });
           return;
@@ -11495,7 +11622,7 @@ const MU = (() => {
       const cs = clauses(R, P).flatMap(byMode);
       cs.forEach((c, i) => {
         const own = c.t.filter(isDay).pop();
-        const u = { c, t: c.t, src: cs.length === 1 ? pc.src : c.t.map((t) => t.w || t.val).join(' '), first: !i, last: i === cs.length - 1, many: cs.length > 1 };
+        const u = { c, t: c.t, src: cs.length === 1 ? pc.src : c.t.map(sayW).join(' '), first: !i, last: i === cs.length - 1, many: cs.length > 1 };
         u.k = look(c.t, P);
         // one date said anywhere in the piece is the date of the whole piece; more than one: each from its place on
         u.day = ds.length === 1 ? isoOf(ds[0]) : own ? isoOf(own) : '';
@@ -11517,7 +11644,7 @@ const MU = (() => {
       const { R } = pc,
         nx = ps[i + 1];
       if (!R.el.length) return;
-      const say = (el) => el.map((t) => t.w || t.sy || t.val).filter(Boolean).join(' '),
+      const say = (el) => el.map((t) => sayW(t) || t.sy).filter(Boolean).join(' '),
         n0 = nx ? nx.R.el.length : 0;
       const two = pc.q ? null : lnBill(R.el, P, nx && !nx.q && nx.ln === pc.ln ? nx.R.el : null);
       if (nx && nx.R.el.length < n0) nx.src = say(nx.R.el);
@@ -13436,8 +13563,8 @@ function munimKeep() {
     if (!MuS.text) return localStorage.removeItem('munim');
     // with what was filled in or tapped on its cards
     const k = (MuS.res ? MuS.res.drafts : MuS.kept || [])
-      .filter((d) => d.was && ((d.picks || []).length || Object.keys(d.hand || {}).length || (d.att && (d.att.men || d.att.cnt || d.att.ot))))
-      .map((d) => ({ was: d.was, ui: d.ui, uiT: d.uiT, wide: d.wide, picks: d.picks, hand: d.hand, t: d.t, g: d.g, l: d.l, att: d.att && { men: d.att.men, cnt: d.att.cnt, ot: d.att.ot } }));
+      .filter((d) => d.was && ((d.picks || []).length || Object.keys(d.hand || {}).length || (d.att && (d.att.men || d.att.cnt || d.att.ot || d.att.otw))))
+      .map((d) => ({ was: d.was, ui: d.ui, uiT: d.uiT, wide: d.wide, picks: d.picks, hand: d.hand, t: d.t, g: d.g, l: d.l, att: d.att && { men: d.att.men, cnt: d.att.cnt, ot: d.att.ot, otw: d.att.otw } }));
     localStorage.setItem('munim', JSON.stringify({ t: MuS.text, d: todayISO(), as: MuS.as || {}, done: MuS.done || [], k }));
   } catch (e) {}
 }
@@ -13635,7 +13762,7 @@ function munimAns(a, ai) {
     (a.rows && a.rows.length ? '<table class="rep"><tbody>' + a.rows.map((r) => '<tr><td>' + esc(r[0]) + '</td><td class="r num ' + r[2] + '">' + esc(r[1]) + '</td></tr>').join('') + '</tbody></table>' : '') +
     (a.note ? '<div class="small mut" style="margin-top:6px">' + esc(a.note) + '</div>' : '') +
     (a.list && a.list.length ? '<div class="list mu-cl">' + a.list.map((x) => muRow(x)).join('') + '</div>' : '') +
-    (go ? '<button class="btn sm" style="margin-top:10px" ' + go + '>પૂરો હિસાબ ખોલો</button>' : '') +
+    (go ? '<button class="btn sm" style="margin-top:10px" ' + go + '>' + (a.go.act === 'ot' ? 'રીત બદલો' : 'પૂરો હિસાબ ખોલો') + '</button>' : '') +
     ((v) => (v ? ' <button class="btn sm" style="margin-top:10px" data-mh="send" data-v="' + esc(v) + '">WhatsApp પર મોકલો</button>' : ''))(a.send ? a.send.v : a.go && a.go.act === 'mu-party' && a.go.id ? 'pt|' + a.go.id : a.go && a.go.act === 'hg' && a.go.g ? 'g|' + a.go.g : a.go && a.go.act === 'lab-detail' && a.go.l ? 'l|' + a.go.l : '') +
     '</div>'
   );
@@ -13679,7 +13806,8 @@ function munimTop(d, i) {
     } else if (d.l) {
       const v = rs[0] ? Number(rs[0].v) || 0 : 1;
       big = v === 0 ? 'ગેરહાજર' : v === 1 ? 'હાજર' : ({ 0.5: 'અડધી', 1.5: 'દોઢ' }[v] || num(v)) + ' હાજરી';
-      if (rs[0] && rs[0].oh > 0) big += ' + ' + num(rs[0].oh) + ' ક.';
+      const o = otOf(rs[0]);
+      if (o) big += ' + ' + num(o.h) + ' ક. ' + otWayL(o.w);
     } else if ((d.need || []).includes('men') && d.att.ppl.some((p) => p.n)) big = num(d.att.ppl.reduce((t, p) => t + p.n, 0)) + ' કહ્યા';
     else if (rs.length) big = num(h) + ' હાજર';
     else big = d.att.ppl.map((p) => num(p.n)).join(' + ');
@@ -13739,7 +13867,7 @@ function munimTop(d, i) {
     (bits.length ? '<div class="small mu-b">' + bits.join(' · ') + '</div>' : '') +
     d.info.map((w) => '<div class="small mut">' + esc(w) + '</div>').join('') +
     d.warn.map((w) => '<div class="warn">⚠ ' + esc(w) + '</div>').join('') +
-    (d.stop ? '<div class="warn">⚠ ' + esc(d.stop) + (d.open ? ' <button class="btn sm" data-mu="go" data-go="hg" data-g="' + d.open.g + '" data-w="' + esc(d.open.w || '') + '"' + (d.open.d ? ' data-date="' + d.open.d + '"' : '') + '>' + esc(d.open.l) + '</button>' : '') + '</div>' : '')
+    (d.stop ? '<div class="warn">⚠ ' + esc(d.stop) + (d.open ? ' <button class="btn sm" data-mu="go" ' + (d.open.way ? 'data-go="ot" data-g="' + esc(d.open.ot) + '" data-x="' + esc(JSON.stringify(d.open.way)) + '"' : 'data-go="hg" data-g="' + d.open.g + '" data-w="' + esc(d.open.w || '') + '"' + (d.open.d ? ' data-date="' + d.open.d + '"' : '')) + '>' + esc(d.open.l) + '</button>' : '') + '</div>' : '')
   );
 }
 /** Goods and the money paid for them were told in one breath: they are corrected together. */
@@ -13948,7 +14076,24 @@ function munimMen(d, i) {
     (cnt || rows.length < 2 ? '' : '<div class="chipwrap">' + '<button class="chip sm" data-mu="menall" data-i="' + i + '" data-v="1">બધા P</button><button class="chip sm" data-mu="menall" data-i="' + i + '" data-v="0">બધા A</button></div>') +
     '<div class="mu-men">' +
     html +
-    '</div></div>'
+    '</div>' +
+    munimOtw(d, i) +
+    '</div>'
+  );
+}
+/** The card's overtime: how it counts, lit; another way is a tap. */
+function munimOtw(d, i) {
+  const A = d.att || {},
+    on = [];
+  if (!A.ot || !isOwner()) return ''; // no hours are written by this card
+  for (const r of MU.attRecs(d)) for (const o of otsOf(r)) if (A.ot[o.k === undefined ? r.l : o.k] !== undefined && !on.some((w) => otSame(w, o.w))) on.push(o.w);
+  if (!on.length) return '';
+  const more = on.filter((w) => w.f || !OT_X.some((x) => x[0] === w.x)); // a way of the gang's own rule: named, and kept while nothing is tapped
+  return (
+    '<div class="mu-otw"><span class="small mut">OT ગણવી</span>' +
+    OT_X.map(([x, l, t]) => '<button class="chip sm' + (on.some((w) => w.x === x) ? ' on' : '') + '" data-mu="otw" data-i="' + i + '" data-v="' + x + '">' + l + ' ' + t + '</button>').join('') +
+    more.map((w) => '<span class="chip sm on">' + otWayL(w) + '</span>').join('') +
+    '</div>'
   );
 }
 /** After a stroke in a box: the head of its card, the marks and the button; the boxes themselves stay, with the cursor. */
@@ -14480,6 +14625,12 @@ document.addEventListener('click', (e) => {
       MU.setAttHand(d, b.dataset.k, b.dataset.id, Number(b.dataset.v));
       munimShow(ov);
       break;
+    case 'otw':
+      if (!d || !d.att) break;
+      d.att.otw = otWay({ x: Number(b.dataset.v) });
+      MU.review(d);
+      munimShow(ov);
+      break;
     case 'menall':
       if (!d) break;
       for (const r of MU.attRows(d)) MU.setAttHand(d, 'men', r.id, Number(b.dataset.v));
@@ -14591,6 +14742,10 @@ document.addEventListener('click', (e) => {
       }
       if (g === 'lab-detail') {
         sheetLabDetail(b.dataset.l);
+        break;
+      }
+      if (g === 'ot') {
+        sheetOtWay(b.dataset.g || '', b.dataset.x ? JSON.parse(b.dataset.x) : null); // the rule: nothing changes before Save there
         break;
       }
       closeAllSheets();
@@ -23323,6 +23478,13 @@ function chatVoice(s) {
     .replace(/(માર્ચ|એપ્રિલ|જૂન|ઓગસ્ટ|સપ્ટેમ્બર|ઓક્ટોબર|નવેમ્બર|ડિસેમ્બર) એ(?= )/g, '$1ે')
     .replace(/ [−-] /g, ' ઓછા ')
     .replace(/(^|[^A-Za-z])ltr(?![A-Za-z])/g, '$1લીટર')
+    // overtime: "4 ક. ડબલ = 1½ હાજરી", "×2.5"
+    .replace(/([\d½])\s*ક\.(?=[\s,]|$)/g, '$1 કલાક')
+    .replace(/×(\d+(?:\.\d+)?)/g, '$1 ગણી')
+    .replace(/(કલાક|ગણી|[\u0A80-\u0AFF]) = (?=[\d½])/g, '$1 એટલે ')
+    .replace(/(^|\D)([12]?)½(?=(\s+હાજરી)?)/g, (m, a, n, h) => a + (n === '1' ? 'દોઢ' : n === '2' ? 'અઢી' : h ? 'અડધી' : 'અડધો'))
+    .replace(/(\d)½/g, '$1.5')
+    .replace(/(^|[^A-Za-z])OT(?![A-Za-z])/g, '$1ઓવરટાઇમ')
     .replace(/m³/g, 'ઘન મીટર')
     .replace(/(^|[^A-Za-z])sqft(?![A-Za-z])/g, '$1ચોરસ ફૂટ')
     .replace(/%/g, ' ટકા')

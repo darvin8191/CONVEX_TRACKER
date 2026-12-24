@@ -3,8 +3,8 @@
 The owner's helper: he says or types a line, a card shows what was understood, and it is written only when he presses **Save**. He was built
 and tested in a separate TEST copy on app 1.3.0 and joined to the live app (1.5.4) on 22 December 2026, as version 1.6.0.
 
-He is one block of styles and one block of script beside the app's own code, plus 61 small changes in it (`app_edits.json`; four of them in
-sw.js): 17 join him to the page, the others (since 1.6.2) correct faults of the app's own forms, lists and worker without touching `src/`. His script is a `<script>` of its own between the app's code and its boot code: if it ever fails (an old browser, a fault), the app
+He is one block of styles and one block of script beside the app's own code, plus 59 small changes in it (`app_edits.json`; four of them in
+sw.js): 17 join him to the page, the others (since 1.6.2) correct faults of the app's own forms, lists and worker. His script is a `<script>` of its own between the app's code and its boot code: if it ever fails (an old browser, a fault), the app
 opens and works without him. It is rules only: no AI, no subscription. He sends nothing by himself. Beside the
 WhatsApp, share and Google Calendar buttons, which send when he taps them, three things go out, each told on its screen: what is spoken into his mic goes to the browser's speech service (in Chrome Google's), and an answer read by a voice
 that is not of the phone goes there as text; with a free AI key of the owner's own (off at first) the photo, or the sentence with the names of
@@ -29,7 +29,7 @@ one-line helper: it fills the app's own form, he presses Save) · no entry, bala
 `python3 dev/build.py` builds the app and joins him as the last step (`merge.py`). It ends with "proof: every change taken back gives the live
 app again, byte for byte". `--plain` leaves him out; `--back` builds the way back (below).
 
-If a change of the app moves one of the 61 places, `merge.py` stops and says which: correct `find` / `put` in `app_edits.json`. Never "fix"
+If a change of the app moves one of the 59 places, `merge.py` stops and says which: correct `find` / `put` in `app_edits.json`. Never "fix"
 it by changing a calculation of the app. If the app gets a new rule for saving something (its forms: `saveTx`, `saveBillIn`, `setAtt` …),
 the helper must follow it: `MU.review` and `MU.toRec` in `munim.js`, and `tests/fit_test.py`.
 
@@ -49,6 +49,9 @@ version and reads once more, and it breaks the helper on purpose in four ways: t
 `tests/t161_opt.py NEW` (46 checks) looks at what leaves the phone: the AI's names, the lines at the mic, the messages of the script, a phone that
 becomes a supervisor's (it keeps none of the owner's helper secrets).
 
+Every other `tests/t161_*.py NEW` to `tests/t163_*.py NEW` guards one part: reading a line (`ln*`, `co*`, `corpus`), answers (`ans*`), the office
+tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`), overtime (`ot`), his screens (`ui`, `use`, `att`).
+
 ## What was adapted for the live app (he was written for 1.3.0)
 - **A supplier's bill** (1.5.0) is one entry that lists its loads: "બધા N નું ભેગું બિલ" writes exactly that (it used to cut the amount into
   the loads); loads that are in a bill are not offered again and do not "lack their money".
@@ -56,8 +59,11 @@ becomes a supervisor's (it keeps none of the owner's helper secrets).
 - **Attendance**: one way a day, by names or by heads (1.4); "as last time" looks back 31 days; a line taken out earlier does not bring its old
   overtime back (1.5.4). A day that has not come, or one long gone, is said on the card (1.4).
 - **The owner's own pocket below zero is his capital** ("મૂડીમાંથી ₹…", 1.5.2): no red minus, no "money will run out"; a supervisor's still is a mistake.
-- **Openings**: his welcome brings the logo and "by Darvin", so the intro of 1.5.4 plays only when his welcome is switched off (or was there
+- **Openings**: his welcome brings the logo, the name CONVEX_TRACKER and "by Darvin" (the name since 1.6.2), so the intro of 1.5.4 plays only when his welcome is switched off (or was there
   already today, if set to once a day); over a shortcut (`?do=`) or an invite link he does not come at all.
+- **Overtime** (1.6.3): how OT counts lives in the app itself (`dev/src/js/08c-ot.js`), not here. He reads the way out of a line ("4 કલાક OT ડબલ",
+  "દોઢી", "સિંગલ"), else takes the rule of that gang, shows the sum on the card, and writes through the app's own `otEnc`; a line that sets a
+  rule ("હવેથી OT ડબલ ગણવી") is no entry: it opens the app's form. "હીરા ડબલ હાજરી" is still two days' hajri, not OT.
 - **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
 
 ## His notes in the Sheet (script 1.6.0, since 23 December 2026, with the owner's yes)
@@ -81,7 +87,8 @@ Tests: `dev/test/v160.test.js` (the script), `dev/test/e2e-160.js` (two phones o
 `tests/upgrade_test.py` plays a script that knows them (`mode 'mud'` in `stub.py`), an old one, and one that breaks on unknown types.
 
 ## The way back
-`python3 dev/build.py --back`, then put `dev/dist` where the site is: the app as it was, with a cache name of its own and seven small lines, so that it
+`python3 dev/build.py --back`, then put `dev/dist` where the site is: the app without him (and without the corrections of its forms that are made
+in `app_edits.json`; overtime ways stay), with a cache name of its own and seven small lines, so that it
 leaves his notes alone and does not show or count them. It opens on the same data; his notes stay in the store (and in the Sheet) unseen and
 are there again when he comes back. The Sheet's script can stay as it is: 1.6.0 serves both.
 

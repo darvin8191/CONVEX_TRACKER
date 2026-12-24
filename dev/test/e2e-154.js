@@ -109,7 +109,7 @@ const go = (view, ui) => `if (typeof closeA4 === 'function') closeA4(true); clos
   // ---------- Manubhai's page on 4 Dec: "↺ ગઈ વખત જેવી" ----------
   await a.evaluate(go('hajri', { date: '2026-12-04', hw: 'sent', hg: 'gM', grid: false }));
   v = await a.evaluate(() => Array.from(document.querySelectorAll('#vc .chipwrap.acts .chip')).map((c) => c.textContent.trim()));
-  ok('a gang by names: ✓ બધા P, ↺ ગઈ વખત જેવી, + મજૂર, grid — on rows that wrap', v.join('|') === '✓ બધા P|↺ ગઈ વખત જેવી|+ મજૂર આ ગેંગમાં|▦ મહિનાનું grid', v);
+  ok('a gang by names: ✓ બધા P, ↺ ગઈ વખત જેવી, + મજૂર, how its OT counts (1.6.3), grid — on rows that wrap', v.join('|') === '✓ બધા P|↺ ગઈ વખત જેવી|+ મજૂર આ ગેંગમાં|OT: સિંગલ|▦ મહિનાનું grid', v);
   // one labourer already marked on 4 Dec: left as he is
   await a.evaluate(() => putLocal({ id: 'lDin_2026-12-04', t: 'att', l: 'lDin', s: 'sSNK', d: '2026-12-04', v: 0.5 }));
   await a.click('#vc [data-act="aslast"]');

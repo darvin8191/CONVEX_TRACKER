@@ -227,9 +227,9 @@ const SEED = [
       a = await ot('lE', '0');
       ok('0 on a man marked A leaves him A', a && a.v === 0 && a.oh === 0, a);
       await p.evaluate(() => sheetOt('lA'));
-      const n1 = await p.innerText(L + '.note');
+      const n1 = await p.innerText(L + '.sh-b > .small.mut');
       await p.evaluate(() => (closeAllSheets(), sheetOt('lB')));
-      const n2 = await p.innerText(L + '.note');
+      const n2 = await p.innerText(L + '.sh-b > .small.mut');
       ok('the note says what 0 does, for both', /0 કે ખાલી રાખો તો કંઈ નહીં નોંધાય/.test(n1) && !/નીકળી જશે/.test(n1) && /0 લખો તો OT નીકળી જશે/.test(n2), [n1, n2]);
     });
 

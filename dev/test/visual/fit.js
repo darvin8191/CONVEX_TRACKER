@@ -74,6 +74,11 @@ const STATES = [
   ['sh-gang-new', H + `sheetGang();`],
   ['sh-gang-count-edit', H + `sheetGang('lfGB');`],
   ['sh-ot', H + `sheetOt(${GLAB});`],
+  // v1.6.3: how overtime counts
+  ['sh-ot-other', H + `sheetOt(${GLAB}); { const b = document.querySelector('#sheets .ov:last-child [data-otx="o"]'); if (b) { document.querySelector('#ot-h').value = '7.25'; b.click(); document.querySelector('#ot-x').value = '2.25'; document.querySelector('#ot-x').dispatchEvent(new Event('input')); } }`],
+  ['sh-ot-heads', H + `sheetGangNum('lfGB', 'kar', true); { const b = document.querySelector('#sheets .ov:last-child [data-otx="2"]'); if (b) { document.querySelector('#gn-v').value = '12'; b.click(); } }`],
+  ['sh-ot-way', H + `typeof sheetOtWay === 'function' && sheetOtWay('lfGB'); { const b = document.querySelector('#sheets .ov:last-child [data-otx="2"]'), c = document.querySelector('[data-otd="2000-01-01"]'); if (b && c) { b.click(); c.click(); } }`],
+  ['sh-ot-way-all', H + `typeof sheetOtWay === 'function' && sheetOtWay('');`],
   ['sh-attnum', H + `sheetAttNum(${LOOSE});`],
   ['sh-upad', H + `sheetUpad(${LOOSE});`],
   ['sh-kharchi', H + `sheetKharchi('all');`],

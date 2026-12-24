@@ -150,6 +150,11 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
     [/, 0 = A ભરેલી, · = ભરી નથી — બંને ગેરહાજર\./g, ', · = ભરી નથી = ગેરહાજર.'],
     // …and the ખર્ચ tab's month ‹ › stand beside the month instead of at the end of the row
     [/[‹›]/g, '', /^entries /],
+    // v1.6.3 — how the overtime was counted is told: a card in Report → મજૂરી, a line under the month register, a button on
+    // a gang's page. Nothing else on those screens may differ (the new figures have their own test, e2e-162-ot.js)
+    [/OT કેવી રીતે ગણાઈ — \w{3} \d{4}નામકલાકહાજરી(?:મજૂરી)?[\s\S]*?અહીં ફક્ત OT નો ભાગ છે\./g, '', /^(report .* lab|all sites, labour)$/],
+    [/OT કેવી રીતે ગણાઈ \(ઉપરની હાજરીમાં આવી ગઈ છે\): [\s\S]*?હાજરી (?=cell tap)/g, '', /^month register /],
+    [/OT: (?:સિંગલ|દોઢી|ડબલ)/g, '', /^attendance /],
   ];
   const plain = (t, name) => INTENDED.reduce((x, [re, to, only]) => (!only || only.test(name) ? x.replace(re, to) : x), t);
   for (const k of Object.keys(before.screens)) before.screens[k] = plain(before.screens[k], k);

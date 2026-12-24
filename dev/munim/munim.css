@@ -81,6 +81,7 @@
 .mu-dia label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:var(--wS);color:var(--mut);text-align:center}
 .mu-dia .inp{padding:6px 2px;text-align:center}
 .mu-men{display:flex;flex-direction:column}
+.mu-otw{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
 .mu-m1{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
 .mu-m1:last-child{border-bottom:0}
 .mu-m1 .nm{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:15px;line-height:1.3;font-weight:var(--wS);overflow-wrap:anywhere}

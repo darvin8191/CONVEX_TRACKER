@@ -45,7 +45,7 @@ function otherKindText(g, o) {
   if (o.kind === 'count') {
     const a = o.recs[0];
     return attKeys(a)
-      .map((k) => (gangSkills(g).find((x) => x.k === k) || { l: k }).l + ' ' + num((a.c || {})[k] || 0) + ((a.oh || {})[k] ? ' + OT ' + num(a.oh[k]) + ' ક.' : ''))
+      .map((k) => (gangSkills(g).find((x) => x.k === k) || { l: k }).l + ' ' + num((a.c || {})[k] || 0) + (otOf(a, k) ? ' + OT ' + otTxt(otOf(a, k)) : ''))
       .join(', ');
   }
   const t = o.recs.map((a) => nameOf(a.l) + ' ' + num(attHajri(a)));
@@ -78,11 +78,12 @@ function clearKind(ids) {
     if (r && r.t === 'att' && !r.x) putLocal(Object.assign({}, r, { x: true }), { silent: true });
   }
 }
-function setAtt(labId, v, oh) {
+/** `oh` = OT hours as worked and `way` = how they count (08c-ot.js); without them the day's OT stays as it was. */
+function setAtt(labId, v, oh, way) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
-  const again = () => setAtt(labId, v, oh);
+  const again = () => setAtt(labId, v, oh, way);
   if (attClosed(site, d, again)) return;
   const lab = S.rec.get(labId);
   const g = lab && lab.g ? gangOf(lab.g) : null;
@@ -91,18 +92,20 @@ function setAtt(labId, v, oh) {
   const id = labId + '_' + d;
   const ex = S.rec.get(id);
   const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', l: labId }, { s: site.id, d, v, x: false });
-  if (oh !== undefined) {
-    if (oh > 0) r.oh = oh;
-    else delete r.oh; // OT hours stay as they were when only P / ½ changes
+  if (ex && ex.x) {
+    delete r.oh; // a line taken out earlier and filled again does not bring back its old OT hours
+    delete r.om;
   }
+  if (oh !== undefined) otPut(r, oh, way, otSure(way, g)); // OT hours stay as they were when only P / ½ changes
   putLocal(r);
 }
-/** A gang counted by heads: how many of each skill came, and their OT hours in all ({kar: 3}, {kar: 6}). */
-function setGangAtt(gid, c, oh) {
+/** A gang counted by heads: how many of each skill came, and their OT hours in all as they count, with the note of how
+ *  ({kar: 3}, {kar: 6}, {}); see 08c-ot.js. */
+function setGangAtt(gid, c, oh, om) {
   const site = curSite();
   if (!site) return;
   const d = UI.date;
-  const again = () => setGangAtt(gid, c, oh);
+  const again = () => setGangAtt(gid, c, oh, om);
   if (attClosed(site, d, again)) return;
   let heads = 0;
   for (const k of Object.keys(c || {})) heads += Number(c[k]) || 0;
@@ -114,6 +117,8 @@ function setGangAtt(gid, c, oh) {
   const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: gid }, { s: site.id, d, c, x: false });
   if (oh && Object.keys(oh).length) r.oh = oh;
   else delete r.oh;
+  if (om && Object.keys(om).length) r.om = om;
+  else delete r.om;
   putLocal(r);
 }
 function gangAttOn(gid, d) {
@@ -164,6 +169,7 @@ function allPresent(scope, mode) {
     made.push({ id, prev: ex ? Object.assign({}, ex) : null });
     const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', g: g.id }, { s: site.id, d, c: Object.assign({}, prev.c), x: false });
     delete r.oh; // a line taken out earlier and filled again does not bring back its old OT hours
+    delete r.om;
     putLocal(r, { silent: true });
   }
   const named = labs.filter((l) => !(l.g && gangOf(l.g) && (gangOf(l.g).md === 'count' || gangOf(l.g).act === false))); // not counted by heads, not a stopped gang
@@ -211,6 +217,7 @@ function allPresent(scope, mode) {
     made.push({ id, prev: ex ? Object.assign({}, ex) : null });
     const r = Object.assign({}, ex && ex.t === 'att' ? ex : { id, t: 'att', l: l.id }, { s: site.id, d, v, x: false });
     delete r.oh; // a line taken out earlier and filled again does not bring back its old OT hours
+    delete r.om;
     putLocal(r, { silent: true });
   }
   render();

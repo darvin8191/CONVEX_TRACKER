@@ -264,7 +264,8 @@ function viewReport() {
         money(tBaki) +
         '</td></tr></tbody></table></div>'
       : '<div class="note">આ મહિને હાજરી નથી.</div>') +
-    '</div>',
+    '</div>' +
+    otReportCard(sid, ym),
     mat: () => matRegisterCard(sid, ym),
     party: () => partyDuesCard(sid),
     ra: () => raCard(),

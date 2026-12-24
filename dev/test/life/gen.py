@@ -282,6 +282,52 @@ FINAL[k_att]['x'] = False
 k_lc = next(k for k in sorted(FINAL) if k.startswith('lfLC_2025-09-'))
 delete(k_lc, '2025-09-30', who='sup')
 
+# ---------- 1b. how overtime counts (v1.6.3) ----------
+# The supervisor's phone writes hours only. The owner says how they count: a rule for a gang (what came from the supervisor is
+# counted by it with one Save at the end of the month), a recount from a date, and single days by hand. `set` = what must be
+# stored then: oh = the hours that count (so every sum below is right without knowing more), om = how they were made.
+def ot_kept(h, x=None, f=None):
+    h = Fr(str(h))
+    o = Fr(str(f)) * 8 if f else h * Fr(str(x))
+    n = lambda v: int(v) if v.denominator == 1 else float(v)
+    w = {'f': f} if f else {'x': x}
+    return n(o), dict({'h': n(h)}, **w, o=n(o))
+
+
+def ot_all(gid, frm, to, x):
+    st = {}
+    for k in sorted(FINAL):
+        v = FINAL[k]
+        lab = LAB.get(v.get('l') or '')
+        if v['t'] != 'att' or v.get('x') or not v.get('oh') or not (frm <= v['d'] <= to) or (v.get('g') or (lab or {}).get('g')) != gid:
+            continue
+        if isinstance(v['oh'], dict):
+            z = {s: ot_kept(h, x) for s, h in v['oh'].items()}
+            st[k] = {'oh': {s: q[0] for s, q in z.items()}, 'om': {s: q[1] for s, q in z.items()}}
+        else:
+            o, m = ot_kept(v['oh'], x)
+            st[k] = {'oh': o, 'om': m}
+    for k, p in st.items():
+        FINAL[k].update(json.loads(json.dumps(p)))
+    return st
+
+
+step('2025-07-31', 'own', 'ui-ot-rule', g='lfGB', x=2)
+for ym in ('2025-08', '2025-09', '2025-10', '2025-11'):
+    was = {k: json.loads(json.dumps(FINAL[k])) for k in FINAL if FINAL[k]['t'] == 'att'}
+    st = ot_all('lfGB', ym + '-01', ym + '-31', 2)
+    assert st, ym
+    step(ym + '-28', 'own', 'ui-ot-odd', g='lfGB', n=len(st), hours=sum(sum(was[k]['oh'].values()) for k in st), set=st)
+_rg = ot_all('lfGBB', '2025-09-10', '2025-09-30', 1.5)
+assert len(_rg) > 3
+step('2025-09-30', 'own', 'ui-ot-range', g='lfGBB', x=1.5, frm='2025-09-10', set=_rg)  # (the gang is stopped in October)
+_free = [k for k in sorted(FINAL) if FINAL[k]['t'] == 'att' and FINAL[k].get('v') == 1 and not FINAL[k].get('oh') and not FINAL[k].get('x')]
+for pre, h, x, f in [('lfS1_2025-06-', 3, 2.5, None), ('lfS2_2025-07-', 5, None, 1), ('lfS3_2025-08-', 2, None, 0.5), ('lfW1_2025-', 4, 2, None), ('lfLH_2025-09-', 4, 1.5, None)]:
+    k = next(z for z in _free if z.startswith(pre))
+    o, m = ot_kept(h, x, f)
+    FINAL[k].update({'oh': o, 'om': dict(m)})
+    step(FINAL[k]['d'], 'own', 'ui-ot', key=k, lab=FINAL[k]['l'], d=FINAL[k]['d'], h=h, way=('f:%s' % f if f else str(x) if x in (1.5, 2) else 'o:%s' % x), set={k: {'oh': o, 'om': m}})
+
 # ---------- 2. measurement bills (owner) ----------
 MAST = [SETTINGS] + list(GANGS.values()) + list(LAB.values()) + list(PAR.values())
 MAST_FINAL_BSL = {'lfGS': [{'f': F0, 'b': 'mapa'}, {'f': '2026-01-01', 'b': 'att'}], 'lfGBB': [{'f': F0, 'b': 'mapa'}]}

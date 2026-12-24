@@ -304,6 +304,7 @@ const ACT = { ids: {}, probes: [], ui: {}, checkpoints: {}, errors: [], rejects:
     ACT.ui[e.key] = { made: ids.length, d: await b.evaluate((id) => (S.rec.get(id) || {}).d, ids[0]) };
   };
   // ---------- steps ----------
+  const otPage = (g) => a.evaluate(([site, g]) => LF.go('hajri', { site, hw: gangOf(g).wk, hg: g, grid: false }), [SITE, g]);
   const stepRun = {
     edit: async (s) => {
       const page = s.who === 'sup' ? b : a;
@@ -384,6 +385,53 @@ const ACT = { ids: {}, probes: [], ui: {}, checkpoints: {}, errors: [], rejects:
       }, [SITE, s.lab, s.d]);
       await a.click('[data-act="att"][data-l="' + s.lab + '"][data-v="' + s.v + '"]');
       ACT.ui['att:' + s.key] = await a.evaluate((id) => S.rec.get(id), s.key);
+    },
+    // how overtime counts (v1.6.3), through the owner's own forms
+    'ui-ot-rule': async (s) => {
+      await otPage(s.g);
+      await a.click('.acts [data-act="ot-way"]');
+      await a.waitForTimeout(480); // a tap at the same spot right after a form opened is not acted on (double tap)
+      await a.click('#sheets .ov:last-child [data-otx="' + s.x + '"]');
+      await save(a, 'ot-way-save');
+      ACT.ui[s.kind + ':' + s.g + ':' + s.act] = await a.evaluate((g) => ({ rule: gangOf(g).otw }), s.g);
+    },
+    'ui-ot-odd': async (s) => {
+      await otPage(s.g);
+      const chip = () => a.evaluate(() => LF.txt(document.querySelector('.acts [data-act="ot-way"]')));
+      const u = { chip: await chip() };
+      await a.click('.acts [data-act="ot-way"]');
+      await a.waitForTimeout(480); // a tap at the same spot right after a form opened is not acted on (double tap)
+      u.prev = await a.evaluate(() => LF.txt(document.querySelector('#sheets .ov:last-child #ot-prev')));
+      await save(a, 'ot-way-save');
+      u.after = await chip();
+      ACT.ui[s.kind + ':' + s.g + ':' + s.act] = u;
+    },
+    'ui-ot-range': async (s) => {
+      await otPage(s.g);
+      await a.click('.acts [data-act="ot-way"]');
+      await a.waitForTimeout(480); // a tap at the same spot right after a form opened is not acted on (double tap)
+      await a.click('#sheets .ov:last-child [data-otx="' + s.x + '"]');
+      await a.click('#sheets .ov:last-child [data-otd="?"]');
+      await a.fill('#sheets .ov:last-child #ot-from', s.frm);
+      const prev = await a.evaluate(() => LF.txt(document.querySelector('#sheets .ov:last-child #ot-prev')));
+      await save(a, 'ot-way-save');
+      ACT.ui[s.kind + ':' + s.g + ':' + s.act] = { prev };
+    },
+    'ui-ot': async (s) => {
+      await a.evaluate(([site, l, d]) => {
+        const g = gangOf(S.rec.get(l).g);
+        LF.go('hajri', { site, date: d, hw: g ? g.wk : LOOSE, hg: g ? g.id : '', grid: false });
+      }, [SITE, s.lab, s.d]);
+      await a.click('[data-act="atth"][data-l="' + s.lab + '"]');
+      await a.waitForTimeout(480); // a tap at the same spot right after a form opened is not acted on (double tap)
+      await a.fill('#sheets .ov:last-child #ot-h', String(s.h));
+      if (s.way[1] === ':') {
+        await a.click('#sheets .ov:last-child [data-otx="o"]');
+        if (s.way[0] === 'o') await a.fill('#sheets .ov:last-child #ot-x', s.way.slice(2));
+        else await a.click('#sheets .ov:last-child [data-otf="' + s.way.slice(2) + '"]');
+      } else await a.click('#sheets .ov:last-child [data-otx="' + s.way + '"]');
+      await save(a, 'atth-save');
+      ACT.ui[s.kind + ':' + s.key + ':' + s.act] = { rec: await a.evaluate((id) => S.rec.get(id), s.key) };
     },
     'ui-site-lock': async (s) => {
       await a.evaluate((id) => {

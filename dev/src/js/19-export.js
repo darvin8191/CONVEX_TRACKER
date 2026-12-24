@@ -150,7 +150,9 @@ async function exportXlsx() {
           Gang: g ? g.n : '',
           Labourer: r.l ? nameOf(r.l) : '',
           Hajri: cnt ? '' : r.v,
-          OTHours: cnt ? attKeys(r).reduce((t, k) => t + (Number(r.oh && r.oh[k]) || 0), 0) || '' : r.oh || '',
+          OTHours: otsOf(r).reduce((t, o) => Math.round((t + o.h) * 1000) / 1000, 0) || '',
+          OTCounted: [...new Set(otsOf(r).map((o) => otWayL(o.w)))].join(', '), // સિંગલ, ડબલ ...
+          OTHajri: Math.round(otsOf(r).reduce((t, o) => t + o.hj, 0) * 1e6) / 1e6 || '',
           Heads: cnt
             ? attKeys(r)
                 .map((k) => (gangSkills(g).find((x) => x.k === k) || { l: k }).l + ' ' + (r.c[k] || 0))

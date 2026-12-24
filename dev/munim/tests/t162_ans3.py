@@ -94,7 +94,7 @@ with sync_playwright() as p:
         a = q('છેલ્લું RA બિલ કેટલાનું?'); ck('own: the last bill is no retention given back' + tag, '₹30,000' not in a['big'] and (ev("(s)=>money([...S.rec.values()].filter(r=>!r.x&&r.t==='inc'&&r.pt==='hC'&&!r.rel&&(!s||r.s===s)).sort((x,y)=>x.d<y.d?1:-1)[0].a)", s) in a['big']) and (n if s else 'HARD Patan') in a['h2'], a)
         a = q('RA-1 બિલ ક્યારે આવ્યું?'); ck('own: RA-1 of this site' + tag, (n in a['h2'] and 'Gross' in a['card']) if s else (len(a['rows']) == 3 and 'એકથી વધારે' in a['big']), a)
         a = q('RA બિલ કેટલાનું મૂક્યું?'); ck('own: an RA bill is no supplier\'s' + tag, 'ઉધાર' not in a['h2'], a)
-        a = q('આ મહિને OT કેટલો થયો?'); ck('own: OT is not the month\'s expense' + tag, not a['big'], a)
+        a = q('આ મહિને OT કેટલો થયો?'); ck('own: OT is not the month\'s expense: its hours, or that there are none' + tag, a['h2'].startswith('ઓવરટાઇમ') and '₹' not in a['big'] and (a['big'] == 'નોંધાયો નથી' or ' ક. = ' in a['big']), a)
         a = q('બધી site નો આ મહિને રોકડ ખર્ચ કેટલો?'); ck('X1 all sites asked for' + tag, a['big'] == ev("(t)=>money(BY('cash','','2026-12',t))", DUE) and 'બધી sites' in a['h2'], a)
         a = q('બધી site ની મજૂરી આ મહિને કેટલી થઈ?'); ck('X9 all sites asked for' + tag, a['big'] == M("siteSummary('','2026-12').labE") and 'બધી sites' in a['h2'], a)
     site('hsA')

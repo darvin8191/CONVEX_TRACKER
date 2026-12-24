@@ -674,6 +674,12 @@ function docHajriDay() {
   if (rates) cols.push({ l: 'ભાવ ₹', w: 22, a: 'r', k: 'm' }, { l: 'મજૂરી ₹', w: 26, a: 'r', k: 'm' });
   if (o.signcol) cols.push({ l: 'સહી / નોંધ', w: rates ? 14 : 36 - 22 });
   const body = [];
+  const ways = new Map(); // the ways OT was counted on this paper, told at its foot
+  const otCell = (x) => {
+    if (!x) return '';
+    ways.set(otWayL(x.w), x.w);
+    return x.w.x === 1 ? num(x.h) : { t: num(x.h), s: otWayL(x.w) };
+  };
   const tail = () => (o.signcol ? [''] : []);
   const grp = (label, hajri, wage, note) => body.push({ cls: 'grp', c: [{ t: label, s: note || '', span: 4 }, { t: num(hajri), a: 'r' }].concat(rates ? ['', wage == null ? '' : wage] : [], tail()) });
   const labLines = (list) => {
@@ -682,7 +688,7 @@ function docHajriDay() {
       const a = attOn(l.id, d);
       const here = a && a.s === site.id;
       if (!o.absent && !(here && attHajri(a) > 0)) continue; // only those who worked here that day
-      const c = [String(++i), { t: l.n, s: a && !here ? 'બીજી site પર' : '' }, !a ? 'A' : !here ? '—' : l.k === 'G' ? num(a.v || 0) : hv(a.v), here && a.oh ? num(a.oh) : '', here ? { t: num(attHajri(a)), a: 'r' } : ''];
+      const c = [String(++i), { t: l.n, s: a && !here ? 'બીજી site પર' : '' }, !a ? 'A' : !here ? '—' : l.k === 'G' ? num(a.v || 0) : hv(a.v), here ? otCell(otOf(a)) : '', here ? { t: num(attHajri(a)), a: 'r' } : ''];
       if (rates) c.push(rateOn(l, d) || '', here ? attEarn(a) : '');
       body.push({ c: c.concat(tail()) });
     }
@@ -714,15 +720,15 @@ function docHajriDay() {
     sE += t.ec;
     if (g.md === 'count') {
       const a = gangAttOn(g.id, d);
-      const cnt = (a && a.c) || {},
-        oh = (a && a.oh) || {};
+      const cnt = (a && a.c) || {};
       let i = 0;
       for (const sk of gangSkills(g)) {
         const n = Number(cnt[sk.k]) || 0,
-          ot = Number(oh[sk.k]) || 0;
-        if (!o.absent && !(n + ot > 0)) continue;
-        const c = [String(++i), sk.l, num(n), ot ? num(ot) : '', { t: num(Math.round((n + ot / h) * 1e6) / 1e6), a: 'r' }];
-        if (rates) c.push(skillRateOn(g, sk.k, d) || '', r2((n + ot / h) * skillRateOn(g, sk.k, d)));
+          ot = otOf(a, sk.k),
+          hj = n + (ot ? ot.hj : 0);
+        if (!o.absent && !(hj > 0)) continue;
+        const c = [String(++i), sk.l, num(n), otCell(ot), { t: num(Math.round(hj * 1e6) / 1e6), a: 'r' }];
+        if (rates) c.push(skillRateOn(g, sk.k, d) || '', r2(hj * skillRateOn(g, sk.k, d)));
         body.push({ c: c.concat(tail()) });
       }
     } else labLines(gangMembers(g.id).filter((l) => l.act !== false || attOn(l.id, d)));
@@ -769,7 +775,7 @@ function docHajriDay() {
       { k: 'info', items: [['Site', site.n], ['તારીખ', dateTxt], ['ગેંગ', whole || !chosen.length ? 'બધી' : chosen.map((p) => p.n).join(', ')], ['1 હાજરી', h + ' કલાક']] },
       { k: 'kv', items: kv, o: 'kv' },
       body.length ? { k: 'table', cols, rows: body } : { k: 'note', text: o.absent ? 'આ દિવસે કોઈ ગેંગ કે મજૂર નથી.' : 'આ દિવસે કોઈની હાજરી નથી.' },
-      { k: 'note', o: 'note', text: (o.absent ? 'A = ગેરહાજર (હાજરી ન ભરી હોય એ પણ A), ' : 'ફક્ત હાજર હતા એ નામ. ') + '½ = અડધો, P = 1, 1½ / 2 = વધારે. OT કલાક ÷ ' + h + ' હાજરીમાં ઉમેરાય.' },
+      { k: 'note', o: 'note', text: (o.absent ? 'A = ગેરહાજર (હાજરી ન ભરી હોય એ પણ A), ' : 'ફક્ત હાજર હતા એ નામ. ') + '½ = અડધો, P = 1, 1½ / 2 = વધારે. ' + otRuleTxt([...ways.values()]) },
       { k: 'sign', o: 'sign', labels: ['Supervisor', one ? 'ઠેકેદાર — ' + (one.pt && nameOf(one.pt) ? nameOf(one.pt) : one.n) : 'ઠેકેદાર / મુકાદમ', 'Convex Build'] },
     ],
   };
@@ -855,6 +861,14 @@ function docGrid() {
   T.days = Math.round(T.days * 1e6) / 1e6;
   T.earned = r2(T.earned);
   T.paid = r2(T.paid);
+  const inG = new Set(groups.map((g) => g.id));
+  const ot = otSum(
+    [...S.rec.values()].filter((r) => {
+      if (r.x || r.t !== 'att' || r.s !== site.id || !r.d.startsWith(ym)) return false;
+      const g = crewGang(r);
+      return inG.has(g ? g.id : LOOSE);
+    }),
+  );
   if (body.length) {
     const c = [{ t: many ? (groups.length === G.groups.length ? 'કુલ (આખી site)' : 'કુલ (પસંદ કરેલી ગેંગ)') : 'કુલ', span: nd + 1 }, { t: num(T.days), a: 'r' }];
     if (money) c.push(T.earned, T.paid, r2(T.earned - T.paid));
@@ -886,7 +900,8 @@ function docGrid() {
         o: 'note',
         text:
           '1 = આખો દિવસ, ½ = અડધો, 1.5 / 2 = વધારે (OT કલાક ઉમેરાઈને), 0 = A ભરેલી (ગેરહાજર), · = ભરી નથી = ગેરહાજર.' +
-          (money && o.names ? ' ઠેકેદારને પૈસા જતા હોય એ ગેંગના મજૂરની કમાણી ફક્ત જોવા માટે — ગણતરી "ગેંગ ખાતું" લાઇનમાં (માપ બિલ સાથે).' : ''),
+          (money && o.names ? ' ઠેકેદારને પૈસા જતા હોય એ ગેંગના મજૂરની કમાણી ફક્ત જોવા માટે — ગણતરી "ગેંગ ખાતું" લાઇનમાં (માપ બિલ સાથે).' : '') +
+          (ot.n ? ' OT કેવી રીતે ગણાઈ (હાજરીમાં આવી ગઈ છે): ' + otSumTxt(ot) + '.' : ''),
       },
       { k: 'sign', o: 'sign', labels: ['Supervisor', single ? 'ઠેકેદાર — ' + (single.pt && nameOf(single.pt) ? nameOf(single.pt) : single.n) : 'ઠેકેદાર / મુકાદમ', 'Convex Build'] },
     ],
@@ -958,6 +973,9 @@ function docGang(gid) {
         }
       : { k: 'note', o: 'months', text: 'હજી હાજરી કે entry નથી.' },
   );
+  const ots = [];
+  for (const r of S.rec.values()) if (!r.x && r.t === 'att' && (r.g === gid || (r.l && mem.has(r.l))) && otsOf(r).length) ots.push(r);
+  otBlocks(blocks, ots, false);
   if (ent.length) {
     blocks.push({ k: 'h', o: 'ent', text: 'ઉપાડ, હિસાબ અને માપ બિલ', small: ent.length + ' entries' });
     blocks.push({
@@ -971,7 +989,7 @@ function docGang(gid) {
     });
   }
   blocks.push({ k: 'sign', o: 'sign', labels: [g.pt && nameOf(g.pt) ? 'ઠેકેદાર — ' + nameOf(g.pt) : 'ઠેકેદાર / મુકાદમ', 'Convex Build'] });
-  return { id: 'gang', title: 'ગેંગ ખાતું', sub: g.n + ' · ' + nameOf(g.s), file: 'Gang_' + g.n, blocks, optl: { months: 'મહિના પ્રમાણે', ent: 'ઉપાડ, હિસાબ અને માપ બિલ' } };
+  return { id: 'gang', title: 'ગેંગ ખાતું', sub: g.n + ' · ' + nameOf(g.s), file: 'Gang_' + g.n, blocks, optl: { ot: 'OT કેવી રીતે ગણાઈ', months: 'મહિના પ્રમાણે', ent: 'ઉપાડ, હિસાબ અને માપ બિલ' } };
 }
 /** A labourer's own account (one who is paid himself): month by month, then his advances and settlements. */
 function docLab(id) {
@@ -1027,8 +1045,11 @@ function docLab(id) {
       rows: ent.map((r) => ({ c: [fmtDY(r.d), { t: TYPES[r.t].l, cls: 'b' }, r.n || '', (nameOf(r.p) ? nameOf(r.p) + ' · ' : '') + (MODE_L[r.m] || 'Cash'), { t: pAmt(r.a, dec), a: 'r' }] })),
     });
   }
+  const ots = [];
+  for (const r of S.rec.values()) if (!r.x && r.t === 'att' && r.l === id && otOf(r)) ots.push(r);
+  otBlocks(blocks, ots, true);
   blocks.push({ k: 'sign', o: 'sign', labels: ['મજૂરની સહી / અંગૂઠો', 'Convex Build'] });
-  return { id: 'lab', title: 'મજૂર ખાતું', sub: l.n + (l.s ? ' · ' + nameOf(l.s) : ''), file: 'Labour_' + l.n, blocks, optl: { months: 'મહિના પ્રમાણે', ent: 'ઉપાડ અને હિસાબ' } };
+  return { id: 'lab', title: 'મજૂર ખાતું', sub: l.n + (l.s ? ' · ' + nameOf(l.s) : ''), file: 'Labour_' + l.n, blocks, optl: { ot: 'OT કેવી રીતે ગણાઈ', months: 'મહિના પ્રમાણે', ent: 'ઉપાડ અને હિસાબ' } };
 }
 /** A supervisor's cash: what he was given, what he spent, what he should hold — every movement, oldest first. */
 function docPool(pid) {

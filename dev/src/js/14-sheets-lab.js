@@ -177,7 +177,9 @@ function sheetLabDetail(id) {
         esc(g.n) +
         '" ગેંગમાં છે — એના પૈસા ઠેકેદારને, ગેંગના એક ખાતામાં ગણાય. ઉપાડ / હિસાબ ગેંગના પાના પરથી. bhav: ₹' +
         NF.format(curRate(l)) +
-        ' / દિવસ</div><div class="chipwrap"><button class="chip" data-act="lab-edit" data-l="' +
+        ' / દિવસ</div>' +
+        otLabList(id, ym) +
+        '<div class="chipwrap"><button class="chip" data-act="lab-edit" data-l="' +
         id +
         '">Edit / bhav</button></div>',
       '',
@@ -252,6 +254,7 @@ function sheetLabDetail(id) {
           .join('') +
         '</div>'
       : '<div class="note">આ મહિને ઉપાડ નથી.</div>') +
+    otLabList(id, ym) +
     '<div class="note">bhav: ₹' +
     NF.format(curRate(l)) +
     (l.k === 'G' ? ' / head-day' : ' / દિવસ') +

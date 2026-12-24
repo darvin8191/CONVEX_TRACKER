@@ -5,16 +5,25 @@ function attKeys(a) {
   for (const k of Object.keys(a.oh && typeof a.oh === 'object' ? a.oh : {})) if (!ks.includes(k)) ks.push(k);
   return ks;
 }
+/** The hajri a record's OT makes (of one skill, `k`, of a gang counted by heads): its hours ÷ hours per hajri; where the
+ *  entry says how they were counted (08c-ot.js), as it says. */
+function otHajri(a, k, h) {
+  if (a.om) {
+    const o = otOf(a, k);
+    return o ? o.hj : 0;
+  }
+  return (Number(k === undefined ? a.oh : a.oh && a.oh[k]) || 0) / h;
+}
 /** Hajri of one attendance record: P / ½ / 1½ ... plus OT hours ÷ hours per hajri; a gang's heads and their OT. */
 function attHajri(a) {
   if (!a || a.x) return 0;
   const h = hpd();
   if (a.g && a.c) {
     let t = 0;
-    for (const k of attKeys(a)) t += (Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h;
+    for (const k of attKeys(a)) t += (Number(a.c[k]) || 0) + otHajri(a, k, h);
     return Math.round(t * 1e6) / 1e6; // kept exact (2.5 h ÷ 8 = 0.3125); only totals are rounded, for display
   }
-  return Math.round(((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * 1e6) / 1e6;
+  return Math.round(((Number(a.v) || 0) + otHajri(a, undefined, h)) * 1e6) / 1e6;
 }
 /** What one attendance record earns, at the bhav of that day (paise rounded per record, as the Sheet does). */
 function attEarn(a) {
@@ -23,8 +32,8 @@ function attEarn(a) {
   let e = 0;
   if (a.g && a.c) {
     const g = gangOf(a.g);
-    for (const k of attKeys(a)) e += ((Number(a.c[k]) || 0) + (Number(a.oh && a.oh[k]) || 0) / h) * skillRateOn(g, k, a.d);
-  } else e = ((Number(a.v) || 0) + (Number(a.oh) || 0) / h) * rateOn(S.rec.get(a.l), a.d);
+    for (const k of attKeys(a)) e += ((Number(a.c[k]) || 0) + otHajri(a, k, h)) * skillRateOn(g, k, a.d);
+  } else e = ((Number(a.v) || 0) + otHajri(a, undefined, h)) * rateOn(S.rec.get(a.l), a.d);
   return Math.round(e * 100) / 100;
 }
 /** A labourer's account (`ym` = one month; `sid` = only what happened at that site, for a site's own figures). */

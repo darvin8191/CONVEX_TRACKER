@@ -126,6 +126,11 @@ def replay(upto=None):
                 r['x'] = False
             elif k == 'ui-site-lock':
                 site_lk = s['lk']
+            elif k == 'ui-ot-rule':
+                masters[s['g']]['otw'] = {'x': s['x']}
+            if k.startswith('ui-ot'):
+                for kk, v in s.get('set', {}).items():
+                    recs[rid(kk)].update(json.loads(json.dumps(v)))
     mut = os.environ.get('MUT', '')  # self-test of this checker: a deliberate slip must show up as mismatches
     if mut == 'rate':
         masters['lfS2']['rates'] = [{'f': '2000-01-01', 'r': 621}]
@@ -580,6 +585,10 @@ for r in FINAL_RECS:
         if bool(r.get('ak')) != bool(o.get('ak')):
             bad.append((r['id'], 'ak', r.get('ak'), o.get('ak')))
     nchk += 1
+# how the overtime was made is kept too, and only where it is not plain single
+omb = [(r['id'], r.get('om'), store.get(r['id'], {}).get('om')) for r in FINAL_RECS if r['t'] == 'att' and not r.get('x') and json.dumps(r.get('om'), sort_keys=True) != json.dumps(store.get(r['id'], {}).get('om'), sort_keys=True)]
+omn = sum(1 for r in FINAL_RECS if r['t'] == 'att' and r.get('om'))
+cmp('raw', 'overtime: the hours worked and the way are kept (%d records)' % omn, [], omb[:20], {'n_bad': len(omb)})
 extra = [o['id'] for o in A['store'] if o['t'] not in ('set', 'pbal') and o['id'] not in {r['id'] for r in FINAL_RECS} and o['t'] not in ('site', 'payer')]
 cmp('raw', 'every intended record on the owner\'s phone, field by field (%d records)' % nchk, [], bad[:30], {'n_bad': len(bad)})
 cmp('raw', 'no record on the owner\'s phone besides the intended ones', [], extra[:20], {'n': len(extra)})
@@ -593,6 +602,20 @@ cmp('form', 'RA-1 form: gross − deductions shown', 'Gross ' + fmt(P(ra1['gs'])
 cmp('form', 'GBB basis corrected "from the start"', [{'f': '2000-01-01', 'b': 'mapa'}], ui.get('basis:lfGBB'))
 cmp('form', 'GS basis changed from 01 Jan 2026', [{'f': '2000-01-01', 'b': 'mapa'}, {'f': '2026-01-01', 'b': 'att'}], ui.get('basis:lfGS'))
 cmp('form', 'site lock date saved', '2026-11-30', ui.get('siteLock'))
+for s in E['steps']:
+    if not s['kind'].startswith('ui-ot'):
+        continue
+    u = ui.get(s['kind'] + ':' + s.get('g', s.get('key', '')) + ':' + s['act'], {})
+    if s['kind'] == 'ui-ot-rule':
+        cmp('form', 'OT rule saved for ' + s['g'], s['x'], (u.get('rule') or {}).get('x'))
+    if s['kind'] == 'ui-ot-odd':
+        cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': the chip counts them', True, ('⚠ %d સિંગલ' % s['n']) in u.get('chip', ''), u)
+        cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': the form says how many and how many hours', True, ('%d OT (%s કલાક) ફરી ગણાશે' % (s['n'], jsnum(s['hours']))) in u.get('prev', ''), u)
+        cmp('form', 'OT from the supervisor, ' + s['act'][:7] + ': none left after Save', False, '⚠' in u.get('after', '⚠'), u)
+    if s['kind'] == 'ui-ot-range':
+        cmp('form', 'OT counted again from ' + s['frm'] + ': the form says how many', True, ('%d OT (' % len(s['set'])) in u.get('prev', ''), u)
+    if s['kind'] == 'ui-ot':
+        cmp('form', 'OT form saved ' + s['key'], s['set'][s['key']]['oh'], (u.get('rec') or {}).get('oh'))
 lt = ui.get('lockedTry', {})
 cmp('form', 'supervisor cannot add an entry before the lock date', [True, 0], [bool(lt.get('err')) and 'બંધ' in lt.get('err', ''), lt.get('made')], lt)
 for k, v in ui.items():
