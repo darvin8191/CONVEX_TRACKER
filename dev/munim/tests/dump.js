@@ -2,8 +2,26 @@
 async (opt) => {
   opt = opt || {};
   const H = (s) => { s = String(s); let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(36) + (a >>> 0).toString(36) + ':' + s.length; };
+  // What a version says differently on purpose, written back the way it was before the texts are compared (as INTENDED in test/e2e-upgrade.js):
+  // [name, the things it may touch, what is looked for, what it was]. Narrow on purpose: everything else is compared to the letter, and a rule
+  // may never drop, add or change a figure (checked below, for every single replacement).
+  const kind = (k) => (TYPES[(/^SHEET new (\w+)$/.exec(k) || [])[1]] || {}).l;
+  const INTENDED = [
+    // 1.6.2 (numbers in munim/app_edits.json, counted from 0), edits 46 and 47: the gang's line and the supplier's line wrap ("ct-w") where they were cut with "…"; their words are the same
+    ['gang line wraps', /^હાજરી \S* ?\d{4}-\d\d-\d\d$/, () => /<div class="t2 ct-w">(?=(?:ગણતરીથી|\d+ મજૂર)(?: · |<))/g, '<div class="t2">'],
+    ['supplier line wraps', /^પાર્ટી \S* ?due$/, () => /<div class="t2 ct-w">(?=ઉધાર ₹[\d,]+ − ચૂકવ્યા ₹[\d,]+<\/div>)/g, '<div class="t2">'],
+    // edit 38: Report → પાર્ટી is laid out anew on a phone, by its class alone: every cell stands in the page in the same order as before
+    ['party table has a class', /^(પાનું )?રિપોર્ટ \S* ?\d{4}-\d\d party$/, () => /<table class="rep ct-due">(?=<thead><tr><th>પાર્ટી<\/th><th class="r">બિલ<\/th>)/g, '<table class="rep">'],
+    // edit 39: Settings has a line for a number that cannot be read; empty until then (a filled one is a difference)
+    ['settings error line, empty', /^SHEET settings$/, () => /<div class="err" id="st-err"><\/div>/g, ''],
+    // edit 45: the form of a new entry is titled by its kind: exactly the kind asked for, nothing else
+    ['form titled by its kind', /^SHEET new \w+$/, (k) => new RegExp('(?<=<div class="sh-h"><h3>)' + esc(kind(k) || 'no kind').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=</h3>)', 'g'), 'નવી entry'],
+  ];
+  const said = Object.fromEntries(INTENDED.map((r) => [r[0], 0])), figs = (s) => (s.match(/\d+/g) || []).join();
+  const plain = (k, v) => INTENDED.reduce((x, [name, on, re, to]) => (on.test(k) ? x.replace(re(k), (m) => { if (figs(m) !== figs(to)) return 'RULE TOUCHES A FIGURE: ' + m; said[name]++; return to; }) : x), v);
+  if (opt.say) return { say: opt.say.map(([k, v]) => plain(k, v)), said }; // single texts through the same rules (the supervisor's phone)
   const out = {}, full = {}, want = opt.want ? new Set(opt.want) : null; let chars = 0;
-  const put = (k, v) => { v = typeof v === 'string' ? v : JSON.stringify(v); if (v === undefined) v = 'undefined'; v = v.split(APP_VER).join('<version>').split(BUILD).join('<build>').split('(' + BUILD.slice(-6) + ')').join('(<build>)'); out[k] = H(v); chars += v.length; if (want && want.has(k)) full[k] = v; };
+  const put = (k, v) => { v = typeof v === 'string' ? v : JSON.stringify(v); if (v === undefined) v = 'undefined'; v = v.split(APP_VER).join('<version>').split(BUILD).join('<build>').split('(' + BUILD.slice(-6) + ')').join('(<build>)'); v = plain(k, v); out[k] = H(v); chars += v.length; if (want && want.has(k)) full[k] = v; };
   const M2O = (m) => (m instanceof Map ? [...m].map(([k, v]) => [k, v instanceof Map ? M2O(v) : v]) : m);
   const TRY = (k, f) => { let v; try { v = f(); } catch (e) { v = 'ERR ' + e.message; } put(k, M2O(v)); };
   closeAllSheets();
@@ -82,5 +100,5 @@ async (opt) => {
   // ---- the entries themselves
   put('RECORDS', recsAll.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).map((r) => JSON.stringify(r, Object.keys(r).sort())));
   Object.assign(UI, JSON.parse(keep), { view: kv }); closeAllSheets(); render();
-  return { out, full, chars, recs: recsAll.length, mud: S.rec.size - recsAll.length };
+  return { out, full, said, chars, recs: recsAll.length, mud: S.rec.size - recsAll.length };
 }

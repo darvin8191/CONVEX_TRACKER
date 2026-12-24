@@ -81,6 +81,216 @@
   "put": "    if (!app || /[?&]do=/.test(location.search) || /^#j=/.test(location.hash)) return gone();\n    // મુનિમજી's welcome brings the logo and \"by Darvin\" with him: one opening, never two. This one plays when his is\n    // switched off (મુનિમજીની ગોઠવણ) or has been there already today\n    var mj = {},\n      t0 = new Date();\n    try {\n      mj = JSON.parse(localStorage.getItem('mj3') || 'null') || {};\n    } catch (e) {}\n    var wel = (mj.set && mj.set.wel) || 'all',\n      day = t0.getFullYear() + '-' + ('0' + (t0.getMonth() + 1)).slice(-2) + '-' + ('0' + t0.getDate()).slice(-2);\n    if (!(wel === 'off' || (wel === 'day' && mj.day === day))) return gone();\n"
  },
  {
+  "name": "what waits for the net, in words: the entries are counted as entries, the helper's papers beside them; and the role of a member by what he may do",
+  "find": "function sheetCloud() {\n",
+  "put": "/** What waits for the net: [entries, papers of the helper]. The app's figures count entries. */\nfunction ctWaiting() {\n  let n = 0,\n    k = 0;\n  for (const id of Sync.dirty) (S.rec.get(id) || {}).t === 'mud' ? k++ : n++;\n  return [n, k];\n}\nfunction ctWaitText(short) {\n  const [n, k] = ctWaiting();\n  if (short) return !n && k ? 'નોંધ બાકી' : n + ' બાકી';\n  return !k ? n + ' entry' : (n ? n + ' entry અને ' : '') + 'મુનિમજીની ' + k + ' નોંધ';\n}\n/** The member's role, by the same sets of rights the owner's Users screen has buttons for. */\nfunction ctRole() {\n  const has = (k) => !!((me() || {}).perms || {})[k];\n  return !isMember() ? 'owner' : PERM_SETS.man.every(has) ? 'manager' : PERM_SETS.sup.every(has) ? 'supervisor' : 'user';\n}\nfunction sheetCloud() {\n"
+ },
+ {
+  "name": "Cloud: a manager is called manager, not supervisor",
+  "find": "      (m.role === 'member' ? 'supervisor' : 'owner') +\n      '</span></h2>",
+  "put": "      ctRole() +\n      '</span></h2>"
+ },
+ {
+  "name": "a link of another Sheet: the same, in its message",
+  "find": "        (isMember() ? 'supervisor' : 'owner') +\n        ' તરીકે",
+  "put": "        ctRole() +\n        ' તરીકે"
+ },
+ {
+  "name": "a member with the right for loans: the names of the four loan types (the chips of his form read \"undefined\")",
+  "find": ", inc: 'આવક', cnt: 'રોકડ ગણી' };",
+  "put": ", inc: 'આવક', cnt: 'રોકડ ગણી', lin: TYPES.lin.l, lrep: TYPES.lrep.l, lout: TYPES.lout.l, lrec: TYPES.lrec.l };"
+ },
+ {
+  "name": "the strip: \"N બાકી\" counts entries, not the helper's papers",
+  "find": "  const n = Sync.dirty.size;\n",
+  "put": "  const n = ctWaiting()[0];\n"
+ },
+ {
+  "name": "the strip: only papers wait",
+  "find": "      return set('pend', 'clock', n + ' બાકી');",
+  "put": "      return set('pend', 'clock', ctWaitText(true));"
+ },
+ {
+  "name": "settings: the same figure",
+  "find": "(Sync.dirty.size ? ' · ' + Sync.dirty.size + ' બાકી' : '')",
+  "put": "(Sync.dirty.size ? ' · ' + ctWaitText(true) : '')"
+ },
+ {
+  "name": "Cloud: what waits, entries and papers apart",
+  "find": "pending: Sync.dirty.size + ' entry મોકલવાની બાકી'",
+  "put": "pending: ctWaitText() + ' મોકલવાની બાકી'"
+ },
+ {
+  "name": "\"disconnect this device\": the same",
+  "find": "Sync.dirty.size ? Sync.dirty.size + ' entry હજી ગઈ નથી — છતાં છૂટું કરવું?'",
+  "put": "Sync.dirty.size ? ctWaitText() + ' હજી ગઈ નથી — છતાં છૂટું કરવું?'"
+ },
+ {
+  "name": "\"sync now\": the same",
+  "find": "Sync.dirty.size ? Sync.dirty.size + ' entry બાકી'",
+  "put": "Sync.dirty.size ? ctWaitText() + ' બાકી'"
+ },
+ {
+  "name": "material form: a number that cannot be read (second quantity, a weight, bars of a diameter) stops the Save; it used to be left out without a word",
+  "find": "/** Applies the material details of D to record r (a receipt), cleaned; returns an error text or ''. */\nfunction applyMat(D, r) {\n",
+  "put": "/** A box of the material form that is filled and cannot be read as a number: the line that says which one ('' = none). */\nfunction ctMatBad(D) {\n  const bad = (x) => String(x == null ? '' : x).trim() !== '' && !(evalAmt(x) >= 0);\n  const it = matItem(D.it);\n  if (it && it.steel) {\n    for (const d of DIAS) {\n      const x = (D.br || {})[d];\n      if (bad(x) || evalAmt(x) % 1) return d + ' mm ના સળિયાનો આંકડો ખોટો છે — આખી સંખ્યા લખો, comma કે point વગર (દા.ત. 120)';\n    }\n  } else if (bad(D.q2)) return 'બીજો જથ્થો ખોટો છે — ફક્ત આંકડા લખો' + commaHint(D.q2); // (steel has no box for it)\n  for (const [k, l] of [\n    ['wg', 'ભરેલું (gross)'],\n    ['wt', 'ખાલી (tare)'],\n    ['wn', 'ચોખ્ખું (net)'],\n  ])\n    if (bad(D[k])) return 'કાંટા પાવતી: ' + l + ' વજન ખોટું છે — ફક્ત આંકડા લખો' + commaHint(D[k]);\n  return '';\n}\n/** Applies the material details of D to record r (a receipt), cleaned; returns an error text or ''. */\nfunction applyMat(D, r) {\n  const unread = ctMatBad(D);\n  if (unread) return unread;\n"
+ },
+ {
+  "name": "OT sheet: 0 or nothing for a man whose hajri is not filled writes nothing (it marked him present)",
+  "find": "      const a = attOn(el.dataset.l, UI.date);\n      setAtt(el.dataset.l, a ? a.v : 1, h);\n",
+  "put": "      const a = attOn(el.dataset.l, UI.date);\n      if (!a && !h) {\n        toast('કંઈ નોંધાયું નથી: OT 0 છે અને હાજરી ભરેલી નથી');\n        break;\n      }\n      setAtt(el.dataset.l, a ? a.v : 1, h);\n"
+ },
+ {
+  "name": "OT sheet: and its note says so",
+  "find": "      (a ? 'હાજરી ' + num(a.v) + ' રહેશે, ઉપર OT ઉમેરાશે.' : 'હાજરી ભરેલી નથી — P (1) + OT નોંધાશે.') +\n      ' 0 લખો તો OT નીકળી જશે.</div>',\n",
+  "put": "      (a ? 'હાજરી ' + num(a.v) + ' રહેશે, ઉપર OT ઉમેરાશે. 0 લખો તો OT નીકળી જશે.' : 'હાજરી ભરેલી નથી — કલાક લખો તો P (1) + OT નોંધાશે. 0 કે ખાલી રાખો તો કંઈ નહીં નોંધાય.') +\n      '</div>',\n"
+ },
+ {
+  "name": "advance above the limit: the second tap answers for this amount and this man or gang only",
+  "find": "  if (D.t === 'upad' && !D.confirm && (!mem || can('upad'))) {\n",
+  "put": "  const upKey = a + '|' + (D.g || D.l);\n  if (D.t === 'upad' && D.confirm !== upKey && (!mem || can('upad'))) {\n"
+ },
+ {
+  "name": "advance above the limit: what was answered is remembered",
+  "find": "      D.confirm = true;\n",
+  "put": "      D.confirm = upKey;\n"
+ },
+ {
+  "name": "the other warnings that ask for a second tap: the answer is for what was asked, not for whatever the form holds later",
+  "find": "function confirmFirst(ov, key, msg) {\n  const D = ov.D;\n  if (!msg || D[key]) return false;\n  D[key] = true;\n",
+  "put": "function confirmFirst(ov, key, msg, what) {\n  const D = ov.D;\n  const asked = JSON.stringify([msg, what]);\n  if (!msg || D[key] === asked) return false;\n  D[key] = asked;\n"
+ },
+ {
+  "name": "same challan / same vehicle: asked again when the challan, vehicle, party, day or item is another",
+  "find": "  if (bill && confirmFirst(ov, 'dupOk', matDupWarn(r))) return;\n",
+  "put": "  if (bill && confirmFirst(ov, 'dupOk', matDupWarn(r), [r.ch, r.veh, r.pt, r.d, r.it])) return;\n"
+ },
+ {
+  "name": "cash limits of the income-tax law: asked again when the amount, person, day or kind is another",
+  "find": "  if (confirmFirst(ov, 'lawOk', cashLawWarn(r))) return;\n",
+  "put": "  if (confirmFirst(ov, 'lawOk', cashLawWarn(r), [r.t, r.a, r.pt || r.l || r.g, r.d])) return;\n"
+ },
+ {
+  "name": "more than ₹10,000 in cash to one in a day: the payments to one gang are added up too",
+  "find": "    const who = r.pt || r.l;\n    const tot = who ? sameDay((o) => (o.pt || o.l) === who && ",
+  "put": "    const who = r.pt || r.l || r.g;\n    const tot = who ? sameDay((o) => (o.pt || o.l || o.g) === who && "
+ },
+ {
+  "name": "party tab: the search narrows the list, not the total",
+  "find": "  const ps = all.filter((p) => (!q || p.n.toLowerCase().includes(q)) && (!UI.pk || p.k === UI.pk));\n",
+  "put": "  const tabPs = all.filter((p) => !UI.pk || p.k === UI.pk); // everybody of this tab: the total below is theirs, whatever is searched\n  const ps = tabPs.filter((p) => !q || p.n.toLowerCase().includes(q));\n"
+ },
+ {
+  "name": "party tab: the total is of the whole tab",
+  "find": "    .join('');\n  let owe = 0;\n  for (const p of ps) {\n",
+  "put": "    .join('');\n  let owe = 0;\n  for (const p of tabPs) {\n"
+ },
+ {
+  "name": "party tab: a search that finds nobody says so",
+  "find": "      ? '<div class=\"list\">' + rows + '</div>'\n      : mem\n        ? '<div class=\"card\"><div class=\"empty\"><b>હજી કોઈ ધીરનાર નથી",
+  "put": "      ? '<div class=\"list\">' + rows + '</div>'\n      : tabPs.length\n        ? '<div class=\"card\"><div class=\"empty\"><b>' + (mem ? 'આ નામનો ધીરનાર મળ્યો નથી' : 'આ નામની પાર્ટી મળી નથી') + '</b><div>નામ જે અક્ષરમાં લખેલું હોય (English કે ગુજરાતી) એ જ અક્ષરમાં શોધો.</div></div></div>'\n      : mem\n        ? '<div class=\"card\"><div class=\"empty\"><b>હજી કોઈ ધીરનાર નથી"
+ },
+ {
+  "name": "party tab: its search goes when he goes to another tab",
+  "find": "  if (UI.site && !siteOf(UI.site)) UI.site = '';\n  if (isMember() && !UI.site",
+  "put": "  if (UI.view !== 'party') UI.f.pq = '';\n  if (UI.site && !siteOf(UI.site)) UI.site = '';\n  if (isMember() && !UI.site"
+ },
+ {
+  "name": "report, party: on a phone the balance stands beside the name, bill and paid under it (munim.css): no figure is cut",
+  "find": "'<div class=\"scrollx\" style=\"border:0\"><table class=\"rep\"><thead><tr><th>પાર્ટી</th><th class=\"r\">બિલ</th>",
+  "put": "'<div class=\"scrollx\" style=\"border:0\"><table class=\"rep ct-due\"><thead><tr><th>પાર્ટી</th><th class=\"r\">બિલ</th>"
+ },
+ {
+  "name": "settings: a place for what cannot be read",
+  "find": "    '\"></div>' +\n    outdoor +\n    '<div class=\"hr\"></div>",
+  "put": "    '\"></div><div class=\"err\" id=\"st-err\"></div>' +\n    outdoor +\n    '<div class=\"hr\"></div>"
+ },
+ {
+  "name": "settings: a limit or hours that cannot be read stop the Save (the limit was left as it was, and \"saved\" said)",
+  "find": "  const dv = evalAmt($('#st-div', ov).value);\n  if (dv > 0) st.div = dv;\n  const h = evalAmt($('#st-hpd', ov).value);\n  if (!(h > 0 && h <= 24)) return void toast('1 હાજરી = 1 થી 24 કલાક લખો');\n",
+  "put": "  const say = (t, x) => void ($('#st-err', ov).textContent = t + commaHint(x));\n  const h = evalAmt($('#st-hpd', ov).value);\n  if (!(h > 0 && h <= 24)) return say('1 હાજરી ના કલાક ખોટા છે — 1 થી 24 વચ્ચે લખો', $('#st-hpd', ov).value);\n  const dv = evalAmt($('#st-div', ov).value);\n  if (!(dv > 0)) return say('ઉપાડ limit divisor ખોટો છે — 0 થી મોટો આંકડો લખો (દા.ત. 2.5)', $('#st-div', ov).value);\n  st.div = dv;\n"
+ },
+ {
+  "name": "search in ખર્ચ: an amount as it is written: 1,250 · ₹1,250 · ૧૨૫૦",
+  "find": "  const q = (UI.f.q || '').trim().toLowerCase();\n  const out = [];\n",
+  "put": "  const q = (UI.f.q || '').trim().toLowerCase();\n  const qd = asciiDigits(q);\n  // the amount in it, as it is stored: without ₹, commas, \"/-\" and .00 (only when he wrote it with them or in Gujarati figures)\n  let qa = qd.replace(/^(rs\\.?|₹)\\s*/, '').replace(/\\/-$/, '').replace(/,/g, '').replace(/(\\.\\d*?)0+$/, '$1').replace(/\\.$/, '');\n  if (qa === q || !/^\\d+(\\.\\d+)?$/.test(qa)) qa = '';\n  const out = [];\n"
+ },
+ {
+  "name": "search in ખર્ચ: found by it",
+  "find": "      if (!hay.includes(q)) continue;\n",
+  "put": "      if (!hay.includes(q) && !hay.includes(qd) && !(qa && String(r.a).includes(qa))) continue;\n"
+ },
+ {
+  "name": "month grid: today is in sight when the month is the current one; and the grid stays where he slid it when the page is drawn again",
+  "find": "function afterRender() {\n  fitKpis($('#vc'));\n",
+  "put": "function ctGridAt() {\n  const box = UI.view === 'hajri' && UI.grid ? $('#vc .scrollx') : null;\n  if (!box) return void (UI.gridAt = null);\n  const key = [UI.site, UI.ym, UI.hw, UI.hg].join('|');\n  const day = UI.ym === todayISO().slice(0, 7) ? $$('thead th', box)[Number(todayISO().slice(8))] : null;\n  if (UI.gridAt && UI.gridAt.key === key) box.scrollLeft = UI.gridAt.x;\n  else if (day) box.scrollLeft += day.getBoundingClientRect().right - box.getBoundingClientRect().right + 12; // the days before it are what he looks at\n  UI.gridAt = { key, x: box.scrollLeft };\n  box.addEventListener('scroll', () => UI.gridAt && UI.gridAt.key === key && box.isConnected && (UI.gridAt.x = box.scrollLeft));\n}\nfunction afterRender() {\n  fitKpis($('#vc'));\n  ctGridAt();\n"
+ },
+ {
+  "name": "entry form: a new entry is known as one",
+  "find": "        o.D = D;\n        renderTxBody(o);\n",
+  "put": "        o.D = D;\n        o.ctNew = !ex;\n        renderTxBody(o);\n"
+ },
+ {
+  "name": "entry form: its title is the kind, and the lit chip is in sight",
+  "find": "  $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');\n}\n",
+  "put": "  $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');\n  const lit = $('#txb .chip.on[data-t]', ov);\n  if (!lit) return;\n  if (ov.ctNew) $('.sh-h h3', ov).textContent = lit.textContent;\n  const row = lit.parentElement,\n    c = lit.getBoundingClientRect(),\n    w = row.getBoundingClientRect();\n  if (c.left < w.left || c.right > w.right) row.scrollLeft += c.left - w.left - (w.width - c.width) / 2;\n}\n"
+ },
+ {
+  "name": "hajri, gang line: it may wrap, so that the balance at its end is not cut on a small phone (the words stay in their order)",
+  "find": "              '</div><div class=\"t2\">' +\n              (g.md === 'count' ? 'ગણતરીથી' : gangMembers(g.id).filter((l) => l.act !== false).length + ' મજૂર') +\n              (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + esc(nameOf(g.pt)) : '') +\n              (st ? ' · ' + bakiWords(st.baki) : '') +\n",
+  "put": "              '</div><div class=\"t2 ct-w\">' +\n              (g.md === 'count' ? 'ગણતરીથી' : gangMembers(g.id).filter((l) => l.act !== false).length + ' મજૂર') +\n              (g.pt && nameOf(g.pt) ? ' · ઠેકેદાર ' + esc(nameOf(g.pt)) : '') +\n              (st ? ' · ' + bakiWords(st.baki) : '') +\n"
+ },
+ {
+  "name": "supplier line (bill − paid; the balance stands beside it): it may wrap",
+  "find": "        '</div><div class=\"t2\">ઉધાર ' +\n        money(x.bill) +\n",
+  "put": "        '</div><div class=\"t2 ct-w\">ઉધાર ' +\n        money(x.bill) +\n"
+ },
+ {
+  "name": "kharchi to all: a man whose hajri is not filled is not called absent",
+  "find": "          (h > 0 ? 'હાજરી ' + num(h) : 'ગેરહાજર') +\n",
+  "put": "          (h > 0 ? 'હાજરી ' + num(h) : attOn(l.id, d) ? 'ગેરહાજર' : 'હાજરી ભરી નથી') +\n"
+ },
+ {
+  "name": "cash count of the owner: how it stands against the books, in the words of the supervisor's own count",
+  "find": "function saveTx(editId, more) {\n",
+  "put": "function ctCountSay(r) {\n  if (isMember()) return '';\n  const st = poolStatement(r.p);\n  // his own pocket has a beginning only where he wrote one (a supervisor's begins at 0, with the first money he was given)\n  if (!(S.rec.get(r.p) || {}).sv && !st.moves.some((x) => x.r.t === 'open' && x.m === 'cash' && x.r.d <= r.d)) return ' · Opening balance નાખી નથી, એટલે ફરક કહી ન શકાય';\n  let c = st.open.cash;\n  for (const x of st.moves) if (x.m === 'cash' && x.r.d <= r.d) c += x.v;\n  const diff = r2(r.a - c);\n  return Math.round(Math.abs(diff)) ? ' · ફરક ' + money(diff, true).replace(/^[−+]/, '$&\\u2060') : ' · ✔ મળે છે'; // (the sign stays with its figure at the end of a line)\n}\nfunction saveTx(editId, more) {\n"
+ },
+ {
+  "name": "cash count of the owner: said after Save",
+  "find": "(what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))), () => {\n",
+  "put": "(what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))) + (cnt ? ctCountSay(r) : ''), () => {\n"
+ },
+ {
+  "name": "cash count: its message is a longer one, so it may be as wide as the screen",
+  "find": "  if (more) sheetTx({ t: D.t, d: D.d, p: D.p,",
+  "put": "  if (cnt && $('#toasts .toast')) $('#toasts .toast').classList.add('ct-wide');\n  if (more) sheetTx({ t: D.t, d: D.d, p: D.p,"
+ },
+ {
+  "name": "Users list: a member is called what his own Cloud screen calls him (ctRole)",
+  "find": "PERM_SETS.man.every((k) => (u.perms || {})[k]) ? 'manager' : 'user')",
+  "put": "PERM_SETS.man.every((k) => (u.perms || {})[k]) ? 'manager' : PERM_SETS.sup.every((k) => (u.perms || {})[k]) ? 'supervisor' : 'user')"
+ },
+ {
+  "name": "party tab: its search keeps the cursor while he types, as the one in ખર્ચ does",
+  "find": "  const q = $('#q');\n  if (q && UI.fq) {\n    q.value = UI.f.q;\n",
+  "put": "  const q = $('#q') || $('#vc [data-act=\"pq\"]');\n  if (q && UI.fq) {\n    q.value = q.id ? UI.f.q : UI.f.pq;\n"
+ },
+ {
+  "name": "heads of a gang-labourer: a place for what cannot be read",
+  "find": "      '\" autofocus></div>',\n    '<button class=\"btn pri grow\" data-act=\"attnum-save\"",
+  "put": "      '\" autofocus></div><div class=\"err\" id=\"an-err\"></div>',\n    '<button class=\"btn pri grow\" data-act=\"attnum-save\""
+ },
+ {
+  "name": "heads of a gang-labourer: a number that cannot be read is said (Save did nothing)",
+  "find": "      if (!(v >= 0)) break;\n",
+  "put": "      if (!(v >= 0)) {\n        $('#an-err', ov).textContent = 'કેટલા માણસ — ફક્ત આંકડા લખો (0 પણ ચાલે)' + commaHint($('#an-v', ov).value);\n        break;\n      }\n"
+ },
+ {
+  "name": "material form: a first quantity whose box is not on the form (steel is counted in bars) does not stop the Save",
+  "find": "  if (bill && String(D.q == null ? '' : D.q).trim() !== '' && !(evalAmt(D.q) >= 0)) return",
+  "put": "  if (bill && $('#t-q', ov) && String(D.q == null ? '' : D.q).trim() !== '' && !(evalAmt(D.q) >= 0)) return"
+ },
+ {
   "in": "sw.js",
   "name": "sync with the app closed (1.4): the helper's papers are not sent from here; the page sends them itself once the Sheet's script keeps them",
   "find": "      const todo = recs.filter((r) => r && r.id && r.t && !r.rj && sent.get(r.id) !== r.u && !skip.has(r.id));\n",
@@ -92,5 +302,17 @@
   "name": "an update does not throw away the photo reader's files (4 MB): they are the same in the next version",
   "find": "keys.filter((k) => k !== VERSION).map(",
   "put": "keys.filter((k) => k !== VERSION && k !== 'munimji-ocr-1').map("
+ },
+ {
+  "in": "sw.js",
+  "name": "an update fetches the page once, not twice: './' and './index.html' are the same page",
+  "find": "  './',\n  './index.html',\n",
+  "put": "  './index.html', // kept under './' too (below)\n"
+ },
+ {
+  "in": "sw.js",
+  "name": "and keeps it under both names",
+  "find": "      await Promise.all(got.map(([u, r]) => c.put(u, r)));\n",
+  "put": "      const page = got.find(([u]) => u === './index.html')[1].clone();\n      await Promise.all(got.concat([['./', page]]).map(([u, r]) => c.put(u, r)));\n"
  }
 ]

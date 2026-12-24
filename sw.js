@@ -9,10 +9,9 @@ self.addEventListener('fetch', (e) => {
 // CONVEX_TRACKER service worker: keeps the app itself on the device so it opens with no internet, and sends entries the
 // Sheet has not received yet when the app is closed or in the background (the last part of this file).
 // The page's own sync calls never pass through here: they go straight to the network.
-const VERSION = 'convex-tracker-3c24e3593a';
+const VERSION = 'convex-tracker-4da0e10bc9';
 const ASSETS = [
-  './',
-  './index.html',
+  './index.html', // kept under './' too (below)
   './manifest.json',
   './xlsx.full.min.js',
   './qrcode.js',
@@ -42,7 +41,8 @@ self.addEventListener('install', (e) => {
       );
       for (const [u, r] of got) if ((u === './' || u === './index.html') && !(await r.clone().text()).includes(VERSION)) throw new Error(u + ' is not ' + VERSION + ' yet');
       const c = await caches.open(VERSION);
-      await Promise.all(got.map(([u, r]) => c.put(u, r)));
+      const page = got.find(([u]) => u === './index.html')[1].clone();
+      await Promise.all(got.concat([['./', page]]).map(([u, r]) => c.put(u, r)));
     })(),
   );
 });

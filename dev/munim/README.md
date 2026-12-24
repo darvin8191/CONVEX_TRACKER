@@ -3,8 +3,8 @@
 The owner's helper: he says or types a line, a card shows what was understood, and it is written only when he presses **Save**. He was built
 and tested in a separate TEST copy on app 1.3.0 and joined to the live app (1.5.4) on 22 December 2026, as version 1.6.0.
 
-He is one block of styles and one block of script beside the app's own code, plus 17 small changes in it (`app_edits.json`; two of them in
-sw.js). His script is a `<script>` of its own between the app's code and its boot code: if it ever fails (an old browser, a fault), the app
+He is one block of styles and one block of script beside the app's own code, plus 61 small changes in it (`app_edits.json`; four of them in
+sw.js): 17 join him to the page, the others (since 1.6.2) correct faults of the app's own forms, lists and worker without touching `src/`. His script is a `<script>` of its own between the app's code and its boot code: if it ever fails (an old browser, a fault), the app
 opens and works without him. It is rules only: no AI, no subscription. He sends nothing by himself. Beside the
 WhatsApp, share and Google Calendar buttons, which send when he taps them, three things go out, each told on its screen: what is spoken into his mic goes to the browser's speech service (in Chrome Google's), and an answer read by a voice
 that is not of the phone goes there as text; with a free AI key of the owner's own (off at first) the photo, or the sentence with the names of
@@ -29,7 +29,7 @@ one-line helper: it fills the app's own form, he presses Save) · no entry, bala
 `python3 dev/build.py` builds the app and joins him as the last step (`merge.py`). It ends with "proof: every change taken back gives the live
 app again, byte for byte". `--plain` leaves him out; `--back` builds the way back (below).
 
-If a change of the app moves one of the 17 places, `merge.py` stops and says which: correct `find` / `put` in `app_edits.json`. Never "fix"
+If a change of the app moves one of the 61 places, `merge.py` stops and says which: correct `find` / `put` in `app_edits.json`. Never "fix"
 it by changing a calculation of the app. If the app gets a new rule for saving something (its forms: `saveTx`, `saveBillIn`, `setAtt` …),
 the helper must follow it: `MU.review` and `MU.toRec` in `munim.js`, and `tests/fit_test.py`.
 

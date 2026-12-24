@@ -1,5 +1,6 @@
 # upgrade_test.py <old dir> <new dir> [<way-back dir>] : an app that is in use, with entries (sent, not yet sent, refused, deleted), gets the new version on top.
-# Everything the app shows and counts is read before and after, and must be the same to the last character.
+# Everything the app shows and counts is read before and after, and must be the same to the last character; what a version says or lays out
+# differently on purpose is listed in dump.js (INTENDED), one narrow rule for each, and none of them can touch a figure.
 import sys, os, json, time, datetime, copy, shutil, tempfile
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -50,10 +51,10 @@ with sync_playwright() as p:
         pg.evaluate("sheetCloud()"); pg.fill('#c-url', url + '/exec'); pg.fill('#c-key', key); pg.tap('[data-act="cloud-connect"]'); pg.wait_for_function("Sync.cfg() && Sync.state === 'ok' && !Sync.busy", timeout=60000); pg.wait_for_timeout(300)
     RECS = "JSON.stringify([...S.rec.values()].filter(r => r.t !== 'mud').map(r => JSON.stringify(r, Object.keys(r).sort())).sort())"
     META = "JSON.stringify(Object.fromEntries(Object.entries(S.meta).filter(([k]) => ['bv','cfg','cp','dirty','epoch','fullAv','info','lastFull','lastOk','me','off','site','us','users','view'].includes(k)).sort()))"
-    def compare(what, A, B, but=()):
+    def compare(what, A, B, but=(), rules=False):     # rules: the old version has none of the intended changes, the new one has every one of them
         ka, kb = set(A['out']), set(B['out']); diff = [k for k in A['out'] if k in kb and A['out'][k] != B['out'][k] and k not in but]
         errs = [k for k in A['out'] if A['out'][k].startswith('ERR')]
-        ok('%s: %d screens, sheets, papers and figures (%.0f million characters) are the same to the letter' % (what, len(ka), A['chars'] / 1e6), ka == kb and not diff and len(ka) > 1500, [len(ka), len(kb), sorted(ka ^ kb)[:5], len(diff), diff[:12]]); return diff
+        ok('%s: %d screens, sheets, papers and figures (%.0f million characters) are the same to the letter' % (what, len(ka), A['chars'] / 1e6), ka == kb and not diff and len(ka) > 1500 and (not rules or not any(A['said'].values()) and all(B['said'].values())), [len(ka), len(kb), sorted(ka ^ kb)[:5], len(diff), diff[:12]] + ([A['said'], B['said']] if rules else [])); return diff
     def delta(x, y):
         x, y = set(json.loads(x)), set(json.loads(y)); return [len(x - y), len(y - x), sorted(x - y)[:2], sorted(y - x)[:2]]
     def sample(pg):     # what he did before the update: entries by the app's own forms, one of each kind of state
@@ -87,7 +88,8 @@ with sync_playwright() as p:
     ok('the app\'s own UPDATE bar looks as before', ev(BAR) == bar0 and bar0[3] < 90, [bar0, ev(BAR)])
     ok('every entry is there, unchanged, field by field', ev(RECS) == r0); 
     ma, mb = json.loads(m0), json.loads(ev(META)); ok('what waits for the Sheet, his key, his place in the Sheet: unchanged', {k: v for k, v in ma.items()} == {k: v for k, v in mb.items()}, {k: [ma.get(k), mb.get(k)] for k in set(ma) | set(mb) if ma.get(k) != mb.get(k)})
-    B = ev(DUMP, {}); d = compare('old and new version', A, B)
+    B = ev(DUMP, {}); print('     intended changes of 1.6.2, places each was found (old -> new version): ' + ', '.join('%s %d -> %d' % (k, A['said'][k], n) for k, n in B['said'].items()))
+    d = compare('old and new version', A, B, rules=True)
     if d:
         fb = ev(DUMP, {'want': d[:6]})['full']; stub.STATE['dir'] = os.path.abspath(OLD); open_(pg, U); fa = ev(DUMP, {'want': d[:6]})['full']; json.dump([fa, fb], open('/tmp/updiff.json', 'w'), ensure_ascii=False); stub.STATE['dir'] = os.path.abspath(NEW); open_(pg, U)
     # ===== 3. what waited goes out, as the old version would have sent it =====
@@ -125,6 +127,7 @@ with sync_playwright() as p:
     D = {}
     for v in (OLD, NEW):
         stub.STATE['dir'] = os.path.abspath(v); g3 = ctx(U); open_(g3, U); attach(g3, U, stub.SUP_KEY); g3.wait_for_timeout(500); D[v] = (g3.evaluate(RECS), g3.evaluate("[...S.rec.values()].filter(r => r.t === 'mud').length"), g3.evaluate("allowedViews()"), g3.evaluate("['kharch','hajri'].map(v => { UI.view = v; render(); const b = document.querySelector('#vc .mubar'); if (b) b.remove(); return document.querySelector('#vc').innerHTML })"))
+        x = g3.evaluate(DUMP, {'say': [['ખર્ચ supervisor', D[v][3][0]], ['હાજરી supervisor 2026-12-22', D[v][3][1]]]}); D[v] = D[v][:3] + (x['say'],); print('     supervisor, %s version: lines that wrap now: %d' % ('old' if v == OLD else 'new', x['said']['gang line wraps']))
         if v == NEW: x = g3.evaluate("[isMember(), S.meta.mudok || 0]"); g3.evaluate("Sync.run({ full: true })"); y = g3.evaluate("[...S.rec.values()].filter(r => r.t === 'mud').length")
         g3.context.close()
     ok('a supervisor\'s phone: the same entries and the same screens as before, and none of the owner\'s notes', D[OLD][0] == D[NEW][0] and D[OLD][2:] == D[NEW][2:] and D[NEW][1] == 0 and x == [True, 0] and y == 0 and len(json.loads(D[NEW][0])) > 100, [len(D[OLD][0]), len(D[NEW][0]), D[NEW][1:3], x, y])
