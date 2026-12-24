@@ -167,6 +167,7 @@ const pngSize = (f) => {
   const s = Sv.page;
   await s.click('[data-act="join-yes"]');
   await synced(s);
+  await pause(s, 400); // the join sheet has closed: its step is taken out of the Back list some ms later (history.go), which would stop a page load begun in that instant
   r = await shortcut(s, 'exp');
   ok('supervisor, નવો ખર્ચ: his expense form opens, on his site', r.t === 'exp' && r.sheets === 1 && (await s.evaluate(() => topSheet().D.s)) === 'zzA', r);
   await s.fill('#t-a', '420');

@@ -188,6 +188,22 @@ def main():
     if not plain:
         sys.stdout.flush()
         join_munim(back)
+    if not back:
+        check_names()
+
+
+def check_names():
+    """No function may take the name of another one: JavaScript would silently use the later of the two (test/names.js, needs acorn)."""
+    env = dict(os.environ)
+    root = subprocess.run(['npm', 'root', '-g'], capture_output=True, text=True).stdout.strip()
+    env['NODE_PATH'] = os.pathsep.join(x for x in (env.get('NODE_PATH'), root) if x)
+    r = subprocess.run(['node', os.path.join(ROOT, 'test', 'names.js'), os.path.join(DIST, 'index.html'), os.path.join(DIST, 'sw.js'), os.path.join(DIST, 'apps-script', 'Code.gs')], capture_output=True, text=True, env=env)
+    if "Cannot find module 'acorn'" in r.stderr:
+        print('names not checked: npm i -g acorn')
+    elif r.returncode:
+        sys.exit('STOP: ' + (r.stdout + r.stderr).strip())
+    else:
+        print('names:', r.stdout.strip().split('\n')[-1])
 
 
 if __name__ == '__main__':

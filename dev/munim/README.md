@@ -49,6 +49,11 @@ version and reads once more, and it breaks the helper on purpose in four ways: t
 `tests/t161_opt.py NEW` (46 checks) looks at what leaves the phone: the AI's names, the lines at the mic, the messages of the script, a phone that
 becomes a supervisor's (it keeps none of the owner's helper secrets).
 
+`tests/t164_many.py NEW` reads some 13,500 messages whose truth is known (`corpus/sayings.py` makes them from patterns: a client's bill, everyday
+entries, two to four of them at once, several men's attendance, lists of men as they are sent in a chat, a man in no list; in Gujarati, in English
+letters, in English and in Hindi). A card that can be saved with one tap must be right; a question is allowed. Run it after every change of the
+reader. `tests/t164_say.py NEW` holds what 1.6.4 put right, in the real box too.
+
 Every other `tests/t161_*.py NEW` to `tests/t163_*.py NEW` guards one part: reading a line (`ln*`, `co*`, `corpus`), answers (`ans*`), the office
 tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`), overtime (`ot`), his screens (`ui`, `use`, `att`).
 
@@ -64,6 +69,18 @@ tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`
 - **Overtime** (1.6.3): how OT counts lives in the app itself (`dev/src/js/08c-ot.js`), not here. He reads the way out of a line ("4 કલાક OT ડબલ",
   "દોઢી", "સિંગલ"), else takes the rule of that gang, shows the sum on the card, and writes through the app's own `otEnc`; a line that sets a
   rule ("હવેથી OT ડબલ ગણવી") is no entry: it opens the app's form. "હીરા ડબલ હાજરી" is still two days' hajri, not OT.
+- **A client's bill** (1.6.4): `lnRaNo` finds its number ("RA બિલ 4 1840000" is RA-4), `lnParts` puts gross, cuts and net in one order and works the
+  net out when it is not told (`LN.net`; a cut typed on the card works it out again), `billSum` shows the sum and warns when it does not agree.
+  In 1.6.2 and 1.6.3 a second function called `billSum` had taken its place: `dev/test/names.js`, run by every build, now stops that.
+- **Several entries in one breath** (1.6.4): `lulls` puts a pause behind a statement that ends without a verb ("… 2 કલાક OT", "… 500 UPI",
+  "…, કુલ 44000", "… 365 લેખે") where the next one begins; `breath` does it behind a verb.
+- **A list of men** (1.6.4): `lnRoll` writes a roll out before anything else reads it: "Hira P, Ramila A, Jivan ½", "હીરા 1 + 2 OT", "OT: હીરા 2,
+  રમીલા 3", "હીરા 2 કલાક, રમીલા 3 કલાક OT", "…, બંનેનો OT ડબલ", "હાજર હીરા, રમીલા, ગેરહાજર સંજય". Each man gets his own words, in the tongue of the
+  line. It touches only a stretch that tells of nothing but men and their day; a figure alone counts as a day only under a heading or for two men
+  and more, and never beside a word of money. Its words are in `ROLL`. A total at the end ("કુલ 5") is held against the list.
+- **A man in no list** (1.6.4): his money, his day and his overtime are held back with a question and "+ નવો મજૂર", and never put on the man told
+  beside him (`newName`, `newMan`, `attNew`).
+- **A client's bill with no verb** (1.6.4): "GETCO RA-4 બિલ 850000" asks whether the money came or the bill was only handed in (`lnBillQ`).
 - **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
 
 ## His notes in the Sheet (script 1.6.0, since 23 December 2026, with the owner's yes)

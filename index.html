@@ -2160,7 +2160,7 @@ html:not(.mjw0) .blogo .lgs{display:none}
     if (sessionStorage.getItem('ct_intro')) return gone();
     sessionStorage.setItem('ct_intro', '1');
     var d = new Date();
-    var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + 'convex-tracker-6731c3ae1d';
+    var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + 'convex-tracker-c7873092e4';
     var seen = localStorage.getItem('ct_intro');
     localStorage.setItem('ct_intro', key);
     var mode = mm('(prefers-reduced-motion: reduce)') ? 'reduced' : seen === key ? 'short' : 'full';
@@ -2241,12 +2241,12 @@ html:not(.mjw0) .blogo .lgs{display:none}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.6.3';
+const APP_VER = '1.6.4';
 // the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
 // (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
 // the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
 const SHEET_VER = '1.5.0';
-const BUILD = 'convex-tracker-6731c3ae1d'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const BUILD = 'convex-tracker-c7873092e4'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -14478,7 +14478,7 @@ const MU = (() => {
   function nameRow(s) {
     // "રાજુ, મુકેશ, જગો હાજર": the commas of a row of names become "અને", so that the row is read in one breath
     const W = '[\u0A80-\u0AFFA-Za-z]{2,}',
-      IT = W + '(?:\\s+' + W + ')?';
+      IT = W + '(?:[^\\S\\n]+' + W + ')?'; // not over the end of a line
     const END = '(?=\\s+(?:હાજર|ગેરહાજર|આવ્ય|આવેલ|આવી|નથી|ન\\s+આવ|ના\\s+આવ|નહોત|હત[ાોી](?:\\s|$)|રજા|કામે|અડધ|દોઢ|આખ[ોીા]|પ[ૂુ]ર[ોીા]\\s+દિવસ|ફ[ૂુ]લ\\s|સિવાય|ને\\s)|\\s*$)';
     const re = new RegExp('(^|[.;:\\n।]\\s*|,\\s*|\\s+)((?:' + IT + '\\s*,\\s*)+)(' + W + '(?:\\s+(?:અને|ને|તથા)\\s+' + W + ')*)(?:' + END + '|(?<=ને)(?=\\s+\\S))', 'g');
     if (!/,/.test(s)) return s;
@@ -14549,14 +14549,16 @@ const MU = (() => {
     const how = OTHOW.exec(m);
     if (how) return m.replace(how[0], ' ⟦Q:' + how[0].trim() + '⟧ ');
     const a = m.slice(0, at.index),
-      z = m.slice(at.index + at[0].length);
+      z = m.slice(at.index + at[0].length),
+      rest = (x) => x.replace(OTPART, otSaid); // the next man's overtime has a way of its own
     for (const [k, re] of OTWAYS) {
-      const pre = new RegExp('(?<![\\u0A80-\\u0AFFa-z\\d.])(?:' + re + ')(?:\\s+(?:રેટ|ભાવ)(?:થી|ે|ના|નો|ની)?)?\\s+((?:' + OTNUM + '\\s*કલાક(?:નો|ની|ના|નું)?\\s+)?)$').exec(a); // "ડબલ OT", "ડબલ 4 કલાક OT"
-      if (pre) return a.slice(0, pre.index) + ' ⟦' + OTMARK[k] + ':' + pre[0].slice(0, pre[0].length - pre[1].length).trim() + '⟧ ' + pre[1] + at[0] + z;
-      const post = new RegExp('^((?:' + OTFILL + '|\\s|,)*?)(?:' + re + ')(?:\\s+(?:રેટ|ભાવ|લેખે|હાજરી)(?:થી|ે|ના|નો|ની)?)?(?:\\s+(?:જ\\s+)?ગણ[\\u0A80-\\u0AFF]*(?:\\s+(?:છે|હતો|હતી|દેજો|દે|લો|લેજો))?)?(?=\\s|$)').exec(z);
-      if (post && !(k[0] === 'f' && !/ગણ/.test(post[0]))) return a + at[0] + post[1].replace(/,/g, ' ') + ' ⟦' + OTMARK[k] + ':' + post[0].slice(post[1].length).trim() + '⟧ ' + z.slice(post[0].length);
+      // "હીરા અડધો દિવસ 2 કલાક OT", "આખો દિવસ 2 કલાક OT": half a day or a whole one before the overtime is the man's day, never the way of it
+      const pre = k[0] !== 'f' && new RegExp('(?<![\\u0A80-\\u0AFFa-z\\d.])(?:' + re + ')(?:\\s+(?:રેટ|ભાવ)(?:થી|ે|ના|નો|ની)?)?\\s+((?:' + OTNUM + '\\s*કલાક(?:નો|ની|ના|નું)?\\s+)?)$').exec(a); // "ડબલ OT", "ડબલ 4 કલાક OT"
+      if (pre) return a.slice(0, pre.index) + ' ⟦' + OTMARK[k] + ':' + pre[0].slice(0, pre[0].length - pre[1].length).trim() + '⟧ ' + pre[1] + at[0] + rest(z);
+      const post = new RegExp('^((?:' + OTFILL + '|\\s|,)*?)(?:' + re + ')(?:\\s+(?:રેટ|ભાવ|લેખે|હાજરી)(?:થી|ે|ના|નો|ની)?)?(?:\\s+(?:જ\\s+)?ગણ[\\u0A80-\\u0AFF]*(?:\\s+(?:છે|હતો|હતી|દેજો|દે|લો|લેજો))?)?(?=[\\s,.;]|$)').exec(z);
+      if (post && !(k[0] === 'f' && !/ગણ/.test(post[0]))) return a + at[0] + post[1].replace(/,/g, ' ') + ' ⟦' + OTMARK[k] + ':' + post[0].slice(post[1].length).trim() + '⟧ ' + rest(z.slice(post[0].length));
     }
-    return m;
+    return a + at[0] + rest(z);
   }
   /** The text tidied for reading: spelling of digits, "રૂ.", "નં.", "કે.પી.". Commas and full stops stay: they are looked at later. */
   function plain(s) {
@@ -14620,7 +14622,7 @@ const MU = (() => {
       .replace(/(?:(નો|ની|નું)\s+|(?<=[\u0A80-\u0AFF])(?:નો|ની|નું)\s+|\s)ઓર્ડર\s+(?:આપ્યો|કર્યો|આપેલો|કરેલો|હતો)(?:\s+હતો)?\s*,?\s*(?:(?:એ|તે)\s+)?(?=(?:આજે\s+|કાલે\s+|ગઈકાલે\s+)?(?:આવી|આવ્ય|મળી|મળ્ય))/g, ' ')
       // "કાલની જેમ જ હાજરી", "ગઈકાલ જેટલી હાજરી": today, as many as then
       .replace(/(?<![\u0A80-\u0AFF])(?:ગઈ\s*|ગઇ\s*)?કાલ(?:ના\s+|ની\s+)?\s*(?:જેમ|જેવી|જેવું|જેટલી|જેટલા|મુજબ(?:ની)?|પ્રમાણે(?:ની)?)(?:\s+જ)?\s*(?:બધા(?:ની|ંની)?|બધી)?(?=\s*(?:હાજર|આજે|ગેંગ|આવ્યા|આવી))(?=[^.,\n]*(?:હાજર|ગેંગ|આવ))/g, 'બધાની')
-      .replace(/(?<![\u0A80-\u0AFF])(દોઢ|1\.5)\s+(?:દિવસ|રોજ|દાડો|દહાડો)(?=\s*(?:$|[.,\n]|(?:હાજર|આવ્ય|ભર|થય|કામ\s+કર|લખ|ગણ)))/g, '$1 હાજરી')
+      .replace(/(?<![\u0A80-\u0AFF])(દોઢ|1\.5)\s+(?:દિવસ|રોજ|દાડો|દહાડો)(?=\s*(?:$|[.,\n]|(?:હાજર|આવ્ય|ભર|થય|કામ\s+કર|લખ|ગણ)|(?:અને\s+|\+\s*)?(?:\d+(?:\.\d+)?|[\u0A80-\u0AFF]+)\s*કલાક))/g, '$1 હાજરી')
       .replace(OTPART, otSaid)
       // "ડબલ હાજરી", "બે હાજરી": two days' worth in one
       .replace(/(?<![\u0A80-\u0AFF])(?:ડબલ|બે)\s+(?=હાજરી|રોજ(?![\u0A80-\u0AFF]))/g, '2 ')
@@ -14671,7 +14673,7 @@ const MU = (() => {
       // "18-12: ચા 180": a date at the head of a line, not "8-10 મજૂર"
       .replace(/(^|\n)\s*(\d{1,2})\s*-\s*(\d{1,2})(?=\s*[:,.\n]|\s+([\u0A80-\u0AFFa-z]+))/g, (m, a, d, mo, nx) => (Number(d) <= 31 && Number(mo) <= 12 && Number(mo) >= 1 && !(nx && (numWord(nx) || lookup(nx).tags.some((t) => ['unit', 'ppl', 'cur', 'dim'].includes(t.k)))) ? a + d + '/' + mo : m))
       // overtime paid in money is wages; its hours are filled on the attendance page
-      .replace(/ઓવર\s*ટા(?:ઈ|ઇ)મ(?:ના|નો|નું|ની)?(?=\s+(?:\d|[\u0A80-\u0AFF]+(?:સો|હજાર)))/g, '')
+      .replace(/(કલાક\s+)?ઓવર\s*ટા(?:ઈ|ઇ)મ(ના|નો|નું|ની)?(?=[^\S\n]+(?:\d|[\u0A80-\u0AFF]+(?:સો|હજાર)))/g, (m, h, e) => (h && !e ? m : h || ''))
       // the weighbridge's own charge
       .replace(/(?:(?:ગાડી|ગાડીનું|ગાડીનો|ટ્રકનું)\s+)?વજન\s+કરા(?:વ્યું|વ્યો|વી|વેલ)(?:\s+(?:એનું|એના|એનો))?/g, 'વજનકાંટો')
       .replace(/(?:વજન\s+)?કાંટા(?:ના|નો|નું)\s+(?=\d+\s*(?:રૂપિયા|રૂ)?\s*(?:આપ્ય|થય))/g, 'વજનકાંટો ')
@@ -14961,7 +14963,7 @@ const MU = (() => {
   }
   /* What the reader had to guess in the line now being read: days (by date) and figures (by value). `lnMark` puts the guess on
      the cards at the end, and `lnAsk` asks about it, so that no guess is ready to save by itself. */
-  const LN = { d: new Map(), n: new Map(), r: new Map(), e: new Map(), h: new Map(), m: new Map(), p: [] }; // r: a range of men, e: a second bare figure beside a gang, p: a percentage said (see lnPct)
+  const LN = { d: new Map(), n: new Map(), r: new Map(), e: new Map(), h: new Map(), m: new Map(), p: [], net: [], net0: [] }; // net: a net that was worked out (see lnParts), r: a range of men, e: a second bare figure beside a gang, p: a percentage said (see lnPct)
   const LNQW = /(?:^|\s)(?:કોણ|કોન|કોને|ક્યાર|કયાર|કેટલ|કઈ|કય[ાોું]|શું|શેમાં|શેન|વધારે|વધુ|ઓછ)|\?/;
   /** The sentence round a place in the text: a figure in a question is left as it was said. */
   const lnAsked = (s, i) => {
@@ -15288,6 +15290,8 @@ const MU = (() => {
   }
   /** The guesses of this line, put on the cards they went to. */
   function lnMark(ds) {
+    // the net was worked out here, not told: another cut typed on the card works it out again
+    for (const D of ds) if (D.t === 'inc' && D.gs > 0 && LN.net.some((x) => Math.abs(x.n - D.a) < 0.5 && Math.abs(x.g - D.gs) < 0.5)) D.auto = true;
     const G = new Map();
     const inc = ds.filter((D) => SIGNIN.includes(D.t));
     if (LN.p.length && inc.length === 1)
@@ -15480,6 +15484,14 @@ const MU = (() => {
       if (wish && !/(?:આપ્યા|ચૂકવ્યા|આપી\s+દીધા)\s+(?:અને|ને|પણ)\s+(?:કહ્યું|કીધું)(?=\s)/.test(x) && !D.ask.some((a) => a.k === 'done')) ask(D, '“' + one1(wish[0].replace(/¦/g, ' ')) + '”: આ થઈ ગયું છે? નોંધું?', [OK('હા, નોંધો'), NO()]);
       // 4. gross, cuts and net were all told, and they do not make a sum
       if (D.t === 'inc' && D.gs > 0 && D.a > 0 && !D.auto && dedOf(D) > 0 && Math.abs(D.gs - dedOf(D) - D.a) > 1) ask(D, 'Gross ' + money(D.gs) + ' − કપાત ' + money(dedOf(D)) + ' = ' + money(r2(D.gs - dedOf(D))) + ', પણ મળ્યા ' + money(D.a) + ' કહ્યા. જોઈ લો.', [OK('એમ જ નોંધો')]);
+      // a cut greater than what came: two figures have changed places
+      else if (D.t === 'inc' && D.gs > 0 && D.a > 0 && dedOf(D) > D.gs / 2) ask(D, 'Gross ' + money(D.gs) + ' માંથી કપાત ' + money(dedOf(D)) + ' અને હાથમાં ' + money(D.a) + '. બરાબર છે? નીચે ખાનાં જોઈ લો.', [OK('હા, બરાબર છે'), NO()]);
+      // 5. "RA-4 1840000 TDS 36800": the bill, or what came of it?
+      const bare = D.t === 'inc' && D.auto && LN.net0.find((z) => z.bare && Math.abs(z.g - D.gs) < 0.5);
+      // "GETCO labour cess 5000 ભર્યો": we paid it, nothing came
+      const fill = D.t === 'inc' && !D.rel && D.a > 0 && !(D.gs > 0) && !dedOf(D) && /(?:^|\s)(?:ભર્ય[ાોું]+|ભરી|ભરેલ\S*|bhary\S*|bhari)(?=[\s¦,.]|$)/i.test(x) && !/આવ્ય|આવી|મળ્ય|મળી|જમા|પાસેથી|તરફથી|માંથી|received|aa?vya|malya/i.test(x);
+      if (fill) ask(D, 'આ ' + money(D.a) + ' આપણે ભર્યા કે તેમની પાસેથી આવ્યા?', [{ v: 'exp', l: 'આપણે ભર્યા (ખર્ચ)' }, OK('તેમની પાસેથી આવ્યા')]);
+      if (bare) ask(D, money(D.gs) + ': બિલની રકમ (Gross) કે હાથમાં આવ્યા?', [OK('બિલની રકમ: ચોખ્ખા ' + money(D.a) + ' આવ્યા'), { v: 'came:' + D.gs, l: money(D.gs) + ' હાથમાં આવ્યા' }]);
       // 6. a price that was asked, not a load that came; a change of an entry that stands
       const quote = /ક્વોટેશન|કોટેશન|quotation|(?:^|\s)quote(?=\s)|estimate|એસ્ટીમેટ|એસ્ટિમેટ|અંદાજપત્ર|ભાવ\s+(?:પૂછ|કહ્ય|આપ્યો|લીધો|મંગાવ)|rate\s+(?:asked|quoted)/i.exec(x);
       if (quote) {
@@ -15633,6 +15645,8 @@ const MU = (() => {
           ask(D, money(n) + ' શેમાં કપાયા?', [{ v: 'cut:tds:' + n, l: 'TDS' }, { v: 'cut:ret:' + n, l: 'Retention / SD' }, { v: 'cut:oth:' + n, l: 'બીજી કપાત' }, OK('કપાત વગર નોંધો')]);
         }
       }
+      // "GETCO RA-4 બિલ 850000", with no word on the money
+      if (D.t === 'inc' && D.a > 0 && !D.ask.some((a) => a.k === 'type') && (LN.bq || []).includes(D.a)) ask(D, 'પૈસા આવી ગયા, કે ફક્ત બિલ મૂક્યું?', [OK('પૈસા આવી ગયા'), NO('ફક્ત બિલ: entry નહીં')]);
       // 4. a number of a vehicle
       const veh = /(?:^|\s)(?:ગાડી|ટ્રક|ડમ્પર|ટ્રેક્ટર|gadi|truck)\s+(?:નંબર\s+|નં\.?\s+)?(\d{4})\s*(?:¦|$)/i.exec(x);
       const load1 = /(?:\d|એક|બે|ત્રણ|ચાર|પાંચ|છ|સાત|આઠ|one|two|three|ek|be|tran|ની|ના|નો|ni|na)\s?\s*(?:ગાડી|ટ્રક|ડમ્પર|ટ્રેક્ટર|gadi|truck)\s+\d{4}\s*(?:¦|$)/i.test(x),
@@ -16032,6 +16046,7 @@ const MU = (() => {
         if (D.g || D.l) spreadOt(D);
       }
       if (w === 'a') D.a = Number(a);
+      if (w === 'came') Object.assign(D, { a: Number(a), gs: 0, auto: false });
       if (w === 'c') D.c = a;
       if (w === 'mark') D.att = Object.assign({}, D.att, { absent: a === '0', all: true, half: false, v: Number(a) || undefined });
       if (w === 'q') D.q = Number(a);
@@ -17146,6 +17161,18 @@ const MU = (() => {
       return !clash(A, B) && !(part.day && main.day) && !(part === B && nx && !nx.q && nx.k.num && !nx.k.head);
     }
     if (b.alone && !A.who.size) return false;
+    // "ડીઝલ 500, મગન 2 કલાક OT": the overtime of a man in no list is not the rest of what is told beside it
+    if (attNew(b) && (A.num || A.verb || A.int.size > 0)) return false;
+    if (attNew(a) && (B.num || B.verb || B.att || B.who.size > 0 || B.unk.length > 0)) return false;
+    // "હીરા હાજર, Paresh ઉપાડ 2500", "Vijay ઉપાડ 500, કાળુ 12 મજૂર હાજર"
+    const paidNew = (u) => u.k.amt > 0 && !u.k.who.size && !u.k.item.length && !u.k.cat.length && newMan(u.t);
+    if (paidNew(b) && A.whole) return false;
+    if (paidNew(a) && (B.whole || B.att || (B.who.size > 0 && !B.pool))) return false;
+    // "દિનેશને 2 કલાક OT, સંજય, જીવણ અને કિશન હાજર": a bare name behind a finished statement belongs to the men told after it
+    const day1 = (u) => !!u && !u.q && !u.k.amt && (u.k.int.has('ot') || u.k.att || ['hajar', 'absent', 'half'].some((x) => u.k.int.has(x)) || (u.k.lab && u.k.ppl.length > 0));
+    if (B.bare && B.lab && !B.vend && A.lab && A.whole && day1(a) && day1(b.nxt) && (b.nxt.k.lab || b.nxt.k.loose > 0)) return false;
+    // "રમીલા વહેલી ગઈ, જીવણ અડધો": she has words of her own, understood or not; the next man's mark is not hers
+    if (A.lab && !A.num && !['hajar', 'absent', 'half'].some((x) => A.int.has(x)) && B.lab && ['hajar', 'absent', 'half'].some((x) => B.int.has(x)) && !over(A.who.keys(), B.who.keys()) && a.t.some((t, i) => i && STATEW.test(t.w || ''))) return false;
     // "રાજુ અડધો, બાકી બધા હાજર": a name not in the list with a mark of its own; the rest of the men are another statement
     if (!A.who.size && !A.amt && ['half', 'hajar', 'absent'].some((x) => A.int.has(x)) && a.t.some((t) => t.open && t.w && !t.tags.length && !(t.ids && t.ids.size)) && B.int.has('all') && b.t.some((t) => /^બાકી/.test(t.w || ''))) return false;
     // "ડીઝલ 2000 રોકડા", and on the next line "અંબુજાને ચૂકવ્યા": two statements
@@ -17672,7 +17699,7 @@ const MU = (() => {
     const dayN = ppl.length === 1 && ppl[0].ppl === '?' && [0.5, 1.5, 2].includes(ppl[0].num) && (gangSaid1 ? gl.some((h) => h.e.kind === 'g' && h.sc >= 0.78 && (gangOf(h.e.id) || {}).md !== 'count') : gl.some((h) => h.e.kind === 'l' && h.sc >= 0.78) && (ppl[0].num === 1.5 || !gl.some((h) => h.e.kind === 'g' && h.sc >= 0.95))) ? ppl[0].num : 0;
     if (dayN) ppl.length = 0;
     // "Vijay દોઢ", "રાજુ દોઢ હાજરી" of a man who is in no list: his name is asked, not a gang
-    const dayU = !dayN && !amt && ppl.length === 1 && ppl[0].ppl === '?' && ppl[0].num === 1.5 && !gl.length && !works.length && !cats.length && !items.length && !gangSaid1 && runs0.length === 1 ? 1.5 : 0;
+    const dayU = !dayN && !amt && ppl.length === 1 && ppl[0].ppl === '?' && (ppl[0].num === 1.5 || (ppl[0].num === 2 && /(?:^|\s)(?:ડબલ|2|બે)\s+હાજરી(?=\s|$)/.test(ctx.src))) && !gl.some((h) => h.sc >= 0.78) && !works.length && !cats.length && !items.length && !gangSaid1 && runs0.length === 1 ? ppl[0].num : 0;
     if (dayU) {
       ppl.length = 0;
       ints.add('hajar');
@@ -18390,6 +18417,8 @@ const MU = (() => {
       if (way) D.att.otw = way;
       // "હીરા દોઢ હાજરી અને 2 કલાક OT": his day's worth is told too
       const day1 = ppl.length === 1 && ppl[0].ppl === '?' && [0.5, 1.5, 2].includes(ppl[0].num) ? ppl[0].num : 0;
+      // "ગોવિંદ 3 માણસ હાજર 2 કલાક OT", of a crew told by name: whose overtime it is cannot be known (see `review`)
+      if (ppl.length && !day1) D.att.heads = ppl.reduce((n, x) => n + (Number(x.num) || 0), 0);
       if (day1 && typeof v === 'string' && (v[0] === 'l' || (day1 !== 2 && (gangOf(v.slice(2)) || {}).md !== 'count'))) Object.assign(D.att, { v: day1, keep: false });
       if (v && v.e) {
         const tw = twins(hits, v),
@@ -18399,7 +18428,13 @@ const MU = (() => {
         return finish(D);
       }
       if (v) setWho(D, v);
-      else if (!(way && !h)) D.ask.push({ k: 'who', q: 'કોનો ઓવરટાઇમ?', o: everyone(true, [], true) });
+      else if (!(way && !h)) {
+        // "મગન 2 કલાક OT" of a man in no list: he can be added here
+        const N = c.t.filter(newName),
+          nm = N.length && N.length < 3 && !N.slice(1).some((x) => x.and1) ? N.map((x, i) => (i === N.length - 1 ? bareName(x.w) : x.w)).join(' ') : '';
+        if (nm) D.w.heard = N[0].w;
+        D.ask.push({ k: 'who', q: nm ? '“' + nm + '” નામ યાદીમાં નથી. કોનો ઓવરટાઇમ?' : 'કોનો ઓવરટાઇમ?', o: (nm ? [{ v: 'new|lab|' + nm, l: '+ નવો મજૂર: ' + nm }] : []).concat(everyone(true, nm ? [{ w: nm }] : [], true)) });
+      }
       // "10 મજૂર 3 કારીગર, 2 કલાક OT" of a day that is not filled: the heads of the day too; "4 મજૂરને 2 કલાક OT": only whose hours they are
       if (typeof v === 'string' && v[0] === 'g' && ppl.length && !day1 && (gangOf(v.slice(2)) || {}).md === 'count' && !ppl.some((x) => /(?:ને|ના|નો|ની|નું|એ)$/.test((c.t[c.t.indexOf(x) + 1] || {}).w || '')) && !gangAttOn(v.slice(2), D.d)) Object.assign(D.att, { ppl: ppl.map((x) => ({ k: x.ppl, n: x.num })), keep: false });
       if (v && way && !h) otAgain(D);
@@ -19215,6 +19250,13 @@ const MU = (() => {
       return o;
     });
   }
+  /** A name that is in no list, told as a person's ("દિલીપને", "Lalji ઉપાડ 1000"): what is said of him is never put on the man told before him. */
+  const newName = (x) => !!x && !!x.open && !!x.w && !x.used && x.num === undefined && !x.tags.length && !(x.name && x.name !== 's') && bareName(x.w).length >= 3 && !NOMAN.test(x.w) && !NOTNAME.test(x.w) && !NOGOOD.test(x.w) && !OPENW.test(x.w);
+  const newMan = (t) => t.some((x, i) => newName(x) && (manly(x.w) || (/(?:ને|ne)$/.test(x.w) && bareName(x.w) !== x.w) || (!!t[i + 1] && has(t[i + 1], 'int', 'upad') && !closedW(x.w))));
+  /** "મગન 2 કલાક OT", "Vijay હાજર 2 કલાક OT ડબલ", "વિજય ડબલ હાજરી": the day or the overtime of a man in no list, and nothing else. */
+  const attNew = (u) =>
+    !u.k.who.size && !u.k.item.length && !u.k.cat.length && !u.k.work.length && u.t.some((x) => newName(x) && !closedW(x.w)) &&
+    ((u.k.int.has('ot') && !u.k.amt && u.k.qty.length > 0 && u.k.qty.every((x) => x === 'કલાક')) || (u.k.int.has('hajar') && u.k.amt === 1 && !u.k.qty.length && u.t.every((x) => x.num === undefined || (x.num > 0 && x.num <= 2))));
   /** Does this statement tell of a man (or a crew) and whether he was there, and of nothing else? */
   function attOne(t, P) {
     const R = attRoles(t, P);
@@ -19233,6 +19275,7 @@ const MU = (() => {
   const GOESON = /^(?:ત્યારે|ત્યારથી|તો|કે|એટલે|બાદ|પહેલા|પહેલાં|સુધી|એ|જે|જેના|જેનો|જેની|એમ|હોય|વખતે|લીધે|મુજબ|પ્રમાણે|છતાં|વગર|વિના|વાળ[ાોીું]+|માટે|જેવ[ાોીું]+|જેટલ[ાોીું]+|ત્યાં|ખરા|ખરી|ખરું)$/;
   const OPENW = /^(?:અચ્છા|અચ્છે|લખી|લેજે|લેજો|લઈ|લે|હા|હાં|ઓકે|બસ|બરાબર|ઠીક|હવે|પછી|ઉપરાંત|બીજું|સિવાય|હેલો|મુનિમજી|મુનીમજી|મુનિમ|મુનીમ|ભાઈ|યાર|નોંધ|નોંધી|નોંધો|નોંધજે|લખ|લખો|લખજે|લખજો|ખાલી|ફક્ત|અરે|જો|જુઓ|એમ|થોડું|જરા|પ્લીઝ)$/; // said before an entry, never a name
   const LINKW = /^(?:અને|ને|તથા|પણ|પછી|પરંતુ|ત્યારબાદ)$/;
+  const STATEW = /^(?:ગય[ોાું]+|ગઈ|છે|પર|ઉપર|હત[ોીા]|કરે|કરત[ોીા]|રહ્ય[ોા]|રહી|લેટ|મોડ[ોીા]|વહેલ[ોીા]|ઠીક|ઓકે|બરાબર|રજામાં|ઘરે|ઘેર|બીમાર|માંદ[ોીા]|ચાલુ|ઓફ|બંધ|નથી|નીકળ[ીય][\u0A80-\u0AFF]*)$/; // said of one man, so no name in a row of men
   const ASKW = /(?:^|\s)(?:કોણ|કોન|કોને|ક્યાર|કયાર|કેટલ|કઈ|કય[ાોું]|શું|શેમાં|શેન)/;
   /** Set phrases that stand between two statements, told without a pause. */
   function pauses(s) {
@@ -19314,6 +19357,167 @@ const MU = (() => {
     return o;
   }
   /**
+   * Statements that end without a verb: "હીરા હાજર 2 કલાક OT | ડીઝલ 500 UPI | અને હીરા નથી આવ્યો", "…, કુલ 44000 | અને રમીલાને 1500", "… બિલ 28000 | સુરેશે …",
+   * "… 4950 ના ભાવે | અને બેંકમાંથી 20000 ઉપાડ્યા". What closes such a statement belongs to it: a comma goes behind it, where the next one begins with its own head.
+   */
+  function lulls(s, P) {
+    if (!/\s/.test(s) || !/\d|હજાર|લાખ|સો(?=\s|$)|કલાક|હાજર|અડધ|દિવસ|રજા|આવ્ય|આવી/.test(s)) return s;
+    s = s.replace(/(^|\s)(atm|એટીએમ|બેંક|બેન્ક|bank)\s+(માંથી|માથી)(?=\s)/gi, '$1$2$3');
+    // "દિલીપ ને UPI થી 5000 આપ્યા": to Dilip; "ને" is no "and" there
+    s = s.replace(/([^\s,.;\d]{3,})\s+ને\s+(?=(?:(?:આજે|કાલે|ગઈકાલે|ગઇકાલે)\s+)?(?:upi|યુપીઆઈ|ફોન\s*પે|ગ[ુૂ]ગલ\s*પે|gpay|phonepe|paytm|પેટીએમ|ઓનલા[ઇઈ]ન|online|રોકડ[ાે]?|રોકડેથી|કેશ|cash|ચેક|cheque|neft|rtgs|imps|બેંક|બેન્ક|bank)(?:થી|\s+થી)?\s+(?:₹|rs\.?)?\s*\d)/gi, (m, z) => (lookup(z.toLowerCase()).tags.length ? m : z + 'ને '));
+    // "અંબુજાને બિલ પેટે 45000 આપ્યા": paid to him; the goods told after it are another bill
+    const seller = (z) => P.some((e) => e.kind === 'pt' && e.k !== 'client' && stems(z.toLowerCase()).some((x) => e.ws.some((q) => q.r === rom(x.w))));
+    s = s.replace(/([^\s,.;]+?)(\s*ને)\s+(?:બિલ|બીલ)(?:ના)?\s+પેટે\s+(?=(?:[^,.;\n]|(?<=\d)[.,](?=\d))*?(?:આપ્ય|ચ[ુૂ]કવ|મોકલ્ય))/g, (m, z, ne) => (seller(z) ? z + ne + ' ' : m));
+    const memo = new Map();
+    const MODEW = /^(?:upi|યુપીઆઈ|ફોનપે|ગૂગલપે|gpay|phonepe|paytm|googlepay|ઓનલાઇન|ઓનલાઈન|online|રોકડા?|રોકડેથી|કેશ|cash|ચેક|cheque|neft|rtgs|imps)$/i,
+      WAYW = /^(?:ડબલ|ડબ્બલ|d(?:ou|[aou])b+[aeu]*l[ei]?|સિંગલ|સીંગલ|single|ટ્રિપલ|triple|દોઢ[ીોાું]|બમણ[ીોાું]|બેવડ[ીોાું]|ગણ[ીોાું])$/i,
+      OTW = /^(?:ઓવરટા[ઈઇ]મ|overtime|ot|ઓ\.?ટી\.?)$/i,
+      BANKW = /^(?:બેંક|બેન્ક|bank|atm|એટીએમ|ખાતા)(?:માંથી|માથી|માં)$/i,
+      RUP = /^(?:રૂપિયા|રૂ|₹|rs|\/-)$/i;
+    return s
+      .split(/([;:?!।\n]+|(?<!\d)[.,]+|[.,]+(?!\d))/)
+      .map((p, pi, all) => {
+        if (pi % 2 || !/\s/.test(p.trim()) || /\?/.test(all[pi + 1] || '') || ASKW.test(p)) return p;
+        const w = p.split(/(\s+)/),
+          at = [];
+        for (let i = 0; i < w.length; i += 2) if (w[i]) at.push(i);
+        const n = at.length;
+        if (n < 3) return p;
+        const W = at.map((i) => w[i]),
+          X = W.map((z) => word1(z, P, memo));
+        const g = (x, k, v) => x.tags.some((y) => y.k === k && (v === undefined || y.v === v));
+        const head = (k) => !!X[k] && !X[k].num && !!(X[k].item || X[k].cat || X[k].name || X[k].part || BANKW.test(W[k]));
+        const unitAt = (k) => !!X[k] && (X[k].unit || X[k].ppl || /^(?:ઘન|ક્યુબિક|ક્યૂબિક|cum|cbm|m3|m³)$/i.test(W[k]));
+        const attIn = (k) => g(X[k], 'int', 'hajar') || g(X[k], 'int', 'absent') || g(X[k], 'int', 'half');
+        // "… અને Vijay હાજર 2 કલાક OT": a man in no list, told by his attendance or his overtime
+        const odd = (k) => !!X[k] && !X[k].num && !X[k].tags.length && (!X[k].name || X[k].name === 'u') && W[k].length >= 3 && !NOMAN.test(W[k]) && !NOGOOD.test(W[k]) && !NOTNAME.test(W[k]) && !FIN.test(W[k]) && !FIN3.test(W[k]) && !AUX.test(W[k]) && !LINKW.test(W[k]) && !closedW(W[k]);
+        const otIn = (k) => OTW.test(W[k] || '') || (!!X[k] && X[k].num && /^કલાક/.test(W[k + 1] || '') && (OTW.test(W[k + 2] || '') || (WAYW.test(W[k + 2] || '') && OTW.test(W[k + 3] || ''))));
+        const guy = (h) => {
+          if (!odd(h)) return false;
+          const z = odd(h + 1) ? h + 2 : h + 1;
+          return z < n && (attIn(z) || otIn(z) || HERE.test(W[z]) || (dayW(z) && /^હાજરી$/.test(W[z + 1] || '')));
+        };
+        const dayW = (k) => WAYW.test(W[k] || '') || /^(?:દોઢ|બે|2|1\.5)$/.test(W[k] || '');
+        const HERE = /^(?:નથી|નહોત|રજા|આવ્ય[ોા]$|આવી$)/;
+        const DAYL = /^(?:અડધ[ોી]|આખ[ોી]|પ[ૂુ]ર[ોી]|ફ[ુૂ]લ)$/,
+          DAYE = /^(?:દિવસ|રોજ)$/;
+        /** Where the word at k ends a man's day ("હાજર", "નથી આવ્યો", "અડધો દિવસ", "ડબલ હાજરી", "સવિતા અડધો | દિનેશ …"): its last word, else -1. */
+        const dayEnd = (k) => {
+          if (k <= c0 || !man1(c0)) return -1;
+          const x = W[k],
+            on = (z) => (/^(?:છે|હત[ોીા])$/.test(W[z + 1] || '') ? z + 1 : z);
+          if (/^(?:ગેર)?હાજર$/.test(x) && !X[k - 1].num) return on(k);
+          if (/^(?:નથી|નહોત[ોીા])$/.test(x) && /^આવ/.test(W[k + 1] || '')) return k + 1;
+          if (/^આવ(?:્યો|્યા|ી)$/.test(x) && (!X[on(k) + 1] || man1(on(k) + 1) || LINKW.test(W[on(k) + 1]))) return on(k);
+          if (/^રજા$/.test(x)) return on(/^પર$/.test(W[k + 1] || '') ? k + 1 : k);
+          if (DAYE.test(x) && DAYL.test(W[k - 1])) return on(k);
+          if (/^હાજરી$/.test(x) && k > c0 + 1 && dayW(k - 1)) return k;
+          return /^અડધ[ોી]$/.test(x) && man1(LINKW.test(W[k + 1] || '') ? k + 2 : k + 1) ? k : -1;
+        };
+        const UPW = /^(?:ઉપાડ|ખર્ચી|ખરચી|એડવાન્સ|upad|kharchi|advance)$/i;
+        const owed = (k) => odd(k) && (UPW.test(W[k + 1] || '') || (odd(k + 1) && UPW.test(W[k + 2] || ''))); // "Raghu ઉપાડ 5000"
+        const man1 = (k) => !!X[k] && ((!!X[k].name && X[k].name !== 'pt') || odd(k));
+        let b = 0,
+          c0 = 0; // where the statement at hand begins: also behind a verb, where `breath` puts the comma
+        for (let k = 0; k < n - 1; k++) {
+          let e = -1,
+            kind = '';
+          if (FIN.test(W[k]) && !/હાજર$/.test(W[k]) && !(X[c0] && k > c0 && dayEnd(k) >= 0)) {
+            let z = k;
+            while (AUX.test(W[z + 1] || '')) z++;
+            c0 = LINKW.test(W[z + 1] || '') ? z + 2 : z + 1;
+          }
+          if (k && OTW.test(W[k])) {
+            e = k;
+            if (X[e + 1] && X[e + 1].num && /^કલાક/.test(W[e + 2] || '')) e += 2;
+            if (X[e + 1] && X[e + 1].num && WAYW.test(W[e + 2] || '')) e += 2;
+            else if (WAYW.test(W[e + 1] || '')) e++;
+            if (/^(?:હાજરી|રેટ|લેખે)$/.test(W[e + 1] || '') && e > k) e++;
+            kind = 'ot';
+          } else if (dayEnd(k) >= 0) {
+            e = dayEnd(k);
+            kind = 'ot'; // his day, and whole
+          } else if (X[k].num && !(k && X[k - 1].num)) {
+            e = k;
+            while (X[e + 1] && X[e + 1].num) e++;
+            if (RUP.test(W[e + 1] || '')) e++;
+            if (unitAt(e + 1)) {
+              k = /^હાજરી$/.test(W[e + 1]) ? e : e + 1; // a count, no money
+              continue;
+            }
+            const z = k > 1 && RUP.test(W[k - 1]) ? k - 2 : k - 1;
+            if (/^(?:નું|નુ|ના|નો|ની)$/.test(W[e + 1] || '') && X[e + 2] && X[e + 2].cat && !X[e + 2].item) [e, kind] = [e + 2, 'mode']; // "1250 નું રીપેરીંગ"
+            else if (!k) kind = 'amt';
+            else if (/^(?:ના|na)$/.test(W[e + 1] || '') && /^(?:ભાવે|રેટે|ભાવ|રેટ|લેખે)$/.test(W[e + 2] || '')) [e, kind] = [e + 2, 'rate'];
+            else if (/^(?:લેખે|ભાવે|રેટે)$/.test(W[e + 1] || '')) [e, kind] = [e + 1, 'rate'];
+            else if (/^(?:ભાવ|રેટ|rate)$/i.test(W[z])) kind = 'rate';
+            else if (/^(?:કુલ|ટોટલ|total)$/i.test(W[z])) kind = 'sum';
+            else if (/^(?:બિલ|બીલ|bill)$/i.test(W[z])) kind = 'sum';
+            else if (UPW.test(W[z])) kind = 'mode'; // "Raghu ઉપાડ 5000"
+            else if (/^(?:માં|ma)$/i.test(W[e + 1] || '') && X.slice(b, k).some((x, i) => unitAt(b + i))) [e, kind] = [e + 1, 'sum']; // "6 m³ આવી 28800 માં"
+            else if (/^(?:ઉપાડ|ખર્ચી|ખરચી|એડવાન્સ|upad|kharchi|advance|લખજો|નોંધજો|લખો|નોંધો)$/i.test(W[e + 1] || '')) [e, kind] = [e + 1, 'mode'];
+            else kind = 'amt';
+            // "હીરાને 2000 ઉપાડ UPI થી | અને જીવણ ગેરહાજર"
+            if (kind === 'mode' && UPW.test(W[e]) && MODEW.test(W[e + 1] || '')) e += /^(?:થી|દ્વારા)$/.test(W[e + 2] || '') ? 2 : 1;
+            if (MODEW.test(W[e + 1] || '') && !/^થી$/.test(W[e + 2] || '')) [e, kind] = [e + 1, kind === 'amt' ? 'mode' : kind];
+          } else continue;
+          let h = e + 1;
+          const link = LINKW.test(W[h] || '') && !/^પણ$/.test(W[h]) ? h++ : -1;
+          const from = h;
+          while (h < n - 1 && X[h] && !X[h].num && (g(X[h], 'day') || g(X[h], 'wd'))) h++; // "… અને આજે કાળુના 4 મજૂર"
+          // "… 3 કલાક OT ડબલ 750 મનુભાઈને આપ્યા": the next one begins with its money
+          let mny = false;
+          if (kind !== 'amt' && X[h] && (X[h].num || (RUP.test(W[h]) && X[h + 1] && X[h + 1].num))) {
+            let z = h;
+            while (X[z] && (X[z].num || RUP.test(W[z]))) z++;
+            if (/^(?:નું|નુ|ના|નો|ની)$/.test(W[z] || '')) z++;
+            mny = !!X[z] && !unitAt(z) && (!!(X[z].cat || X[z].item) || (BANKW.test(W[z]) && /^(?:ભર્ય|ઉપાડ્ય|જમા|નાખ્ય|કાઢ્ય)/.test(W[z + 1] || '')) || ((!!X[z].name || X[z].part) && (/ને$/.test(W[z]) || W[z + 1] === 'ને' || ((!!(X[z + 1] || {}).name || (X[z + 1] || {}).part || (X[z + 1] || {}).cat) && (/ને$/.test(W[z + 1]) || W[z + 2] === 'ને')))));
+          }
+          // "… 58000 લેખે 200 થેલી સિમેન્ટ", "…, કુલ 62000 અને 6 m³ મહેસાણા": the next load
+          const load = (kind === 'rate' || kind === 'sum' || (kind === 'mode' && UPW.test(W[e])) || kind === 'ot') && !!X[h] && X[h].num && unitAt(h + 1) && !/^કલાક/.test(W[h + 1]) && [2, 3, 4].some((d) => X[h + d] && (X[h + d].item || X[h + d].name === 'pt' || X[h + d].part));
+          const man = guy(h) || owed(h);
+          if (h >= n || !(head(h) || mny || load || man)) {
+            k = e;
+            continue;
+          }
+          // "… ઈંટ આવી, કુલ 32500 સુરેશે …": the sum of the piece before it
+          const back = kind === 'sum' && b === 0 && k < 3 && pi > 1 && /[,]\s*$/.test(all[pi - 1]) && /\d/.test(all[pi - 2]) ? all[pi - 2].trim().split(/\s+/).map((z) => word1(z, P, memo)) : [];
+          const L = back.concat(X.slice(b, kind === 'mode' ? e + 1 : k)),
+            whole = L.some((x) => !x.num && (x.item || x.cat || x.name || x.part)) || BANKW.test(W[b]) || guy(c0) || owed(c0),
+            R = X.slice(h);
+          const pty = L.some((x) => x.name === 'pt' || x.part),
+            qty = L.some((x) => x.unit || /^(?:ઘન|ક્યુબિક|ક્યૂબિક|cum|cbm|m3|m³)$/i.test(x.w));
+          // "દિનેશને 2 કલાક OT અને સંજય, જીવણ અને કિશન હાજર": the row of names goes on behind the comma, and their day with it
+          const row = kind === 'ot' && R.every((x) => (x.name && x.name !== 'pt') || LINKW.test(x.w)) && /^,/.test(all[pi + 1] || '') && /હાજર|અડધ|નથી|રજા|કલાક|હાજરી|આવ્યા/.test(all.slice(pi + 2).join(''));
+          let ok = whole && (man || row || R.some((x) => x.num) || R.some((x, i) => attIn(h + i) || HERE.test(x.w) || (DAYL.test(x.w) && (DAYE.test(W[h + i + 1] || '') || h + i === n - 1))));
+          if (n < 5 && !row) ok = false; // too short to hold two statements
+          if (kind === 'rate' || kind === 'sum') {
+            if (X[h].item && !qty) ok = false; // "શ્રી સ્ટીલનું બિલ 3 લાખ સળિયા 5 ટન": what the bill was for
+            if (!pty && (X[h].name === 'pt' || X[h].part) && !/(?:ને|એ)$/.test(W[h]) && !/^(?:ને|એ)$/.test(W[h + 1] || '')) ok = false; // "… 365 ના ભાવે અંબુજા": whose goods they were
+          }
+          if (kind === 'amt') {
+            // only before "સુરેશ એ કાળુને 1500", and before the bank: each has an amount of its own, and no verb stands between
+            let z = h;
+            const by = /એ$/.test(W[z]) || /^એ$/.test(W[z + 1] || '');
+            while (z < n && !X[z].num && !FIN.test(W[z])) z++;
+            const own = z < n && X[z].num;
+            const there = !own && !!X[h].name && R.some((x, i) => attIn(h + i) || /^(?:નથી|નહોત)/.test(x.w)) && !R.some((x) => /^(?:આપ|ચ[ુૂ]કવ|લીધ|દીધ)/.test(x.w)); // "… 62000 રૂપિયા હીરા ની આખી હાજરી"
+            const bank = BANKW.test(W[h]) && !/ને$/.test(W[k - 1]) && X.slice(z).some((x) => /^(?:ઉપાડ્ય|કાઢ્ય|ભર્ય|જમા|નાખ્ય)/.test(x.w));
+            const next1 = own && !!X[h].cat && z - h < 3 && L.some((x, i) => unitAt(b + i)); // "12 m³ મહેસાણા 59400 રૂપિયા ડીઝલ 1250"
+            ok = ok && (man || there || (own && (BANKW.test(W[h]) ? bank : (by && !!X[h].name) || next1)));
+          }
+          if (ok) {
+            w[at[e]] += ',';
+            if (link >= 0) w[at[link]] = '';
+            b = c0 = from;
+          }
+          k = e;
+        }
+        return w.join('');
+      })
+      .join('');
+  }
+  /**
    * Gujarati ends a statement with its verb, and a phone writes no commas: "મુકેશ આવ્યો છે જગાને 500 આપ્યા રેતીની ગાડી આવી".
    * A comma is put where a finished statement is followed by the beginning of another one; details said after the verb
    * ("… આવી બનાસની 30 ટન") stay with their own statement.
@@ -19322,7 +19526,7 @@ const MU = (() => {
     if (!/\s/.test(s)) return s;
     const memo = new Map();
     return s
-      .split(/([.,;:?!।\n]+)/)
+      .split(/([;:?!।\n]+|(?<!\d)[.,]+|[.,]+(?!\d))/) // not at the point of "12.5"
       .map((p, pi, all) => {
         if (pi % 2 || !/\s/.test(p.trim()) || /\?/.test(all[pi + 1] || '') || ASKW.test(p)) return p;
         const w = p.split(/(\s+)/);
@@ -20352,7 +20556,8 @@ const MU = (() => {
         stays = fill && ex && !ex.x;
       if (stays && !(A.ot && A.ot[id] !== undefined)) return void out.push(ex);
       if (fill && !stays && (S.rec.get(id) || {}).k === 'G') v0 = lastHeads(id, D.d) || v0;
-      mk('l', id, { v: own ? A.men[id] : (stays || A.keep) && ex && !ex.x ? ex.v : v0 }, A.ot && A.ot[id] !== undefined ? A.ot[id] : undefined);
+      const o = A.ot && A.ot[id] !== undefined ? A.ot[id] : undefined; // told for the whole gang: not for the one he marks absent on the card
+      mk('l', id, { v: own ? A.men[id] : (stays || A.keep) && ex && !ex.x ? ex.v : v0 }, o !== undefined && D.g && own && !(A.men[id] > 0) ? 0 : o);
     };
     if (D.l) man(D.l, v);
     else if (D.g) {
@@ -20541,6 +20746,14 @@ const MU = (() => {
     }
     if (D.t === 'att') {
       const g = D.g ? gangOf(D.g) : null;
+      if (g && g.md !== 'count' && D.att.heads && D.att.over > 0) {
+        const n = gangMembers(g.id).length;
+        if (n && n !== D.att.heads) {
+          D.stop = 'તમે ' + num(D.att.heads) + ' કહ્યા, ગેંગમાં ' + num(n) + ' નામ છે. કોનો કોનો OT, એ નામથી કહો કે હાજરી tab માં ભરો.';
+          D.open = { l: 'હાજરી ખોલો', g: g.id, w: g.wk, d: D.d };
+          return D;
+        }
+      }
       const rs = D.g || D.l ? attRecs(D) : [];
       const stay = rs.filter((r) => r === S.rec.get(r.id)); // marked already, and not touched
       D.ask = D.ask.filter((a) => a.k !== 'hcnt');
@@ -21225,7 +21438,7 @@ const MU = (() => {
       return a;
     }
     if (bill && w(/^(?:ra|આરએ)$/i) && !baki && !paid && only()) return rg0 ? month(rg, sid, true) : cl.length === 1 ? lastInc(cl[0].id, null, sid) : null; // the client's bill, no supplier's
-    if (!baki && !paid && !truck && (bill ? rs || amtW || w(/^કેટલું$/) : mat ? came && (rs || amtW) : w(/^ઉધાર$/) && w(/^કેટલ[ુોા]ં?$/)) && only()) return billSum(rg || mon0(), sid, mat);
+    if (!baki && !paid && !truck && (bill ? rs || amtW || w(/^કેટલું$/) : mat ? came && (rs || amtW) : w(/^ઉધાર$/) && w(/^કેટલ[ુોા]ં?$/)) && only()) return billsTold(rg || mon0(), sid, mat);
     if (mat && !came && !baki && (tag('q', 'spend') || rs || w(/^(?:પાછળ|ગયા|ગયું|વપરા|ખર્ચ)/)) && only()) return spent('mat', rg, sid);
     if ((mat || truck || bill || w(CHW) || (came && w(/^(?:શું|શુ)$/))) && !baki && !paid && !tag('q', 'spend') && only() && (came || rg || mat || w(/^કેટલ|^શું|^શુ|^ક[યઈ]/))) return arrivals(rg || day0, sid);
 
@@ -21944,7 +22157,7 @@ const MU = (() => {
     return { title: (works && works.length ? works.map(catLabel).join(' + ') + ': ' : '') + (paidQ ? 'મજૂરીના આપ્યા: ' : 'મજૂરી થઈ (કમાણી): ') + rg.l, big: money(o[k]), cls: 'exp', rows: labRows(o).concat(a.slice(0, 10).map(([n, x]) => row(n, money(x[k])))), note: also1('કમાણી = હાજરી કે માપ પ્રમાણે. ચૂકવ્યા = ઉપાડ + હિસાબના.', ahead(rg, (r) => (paidQ ? r.t === 'upad' || r.t === 'settle' : earnCounts(r) && (r.t === 'mapa' || attHajri(r) > 0)) && (!sid || r.s === sid) && (!(works && works.length) || works.includes((crewGang(r) || {}).wk)))) };
   }
   /** "ઉધાર બિલ કેટલાનાં આવ્યાં": the money of the credit bills, as in the report. */
-  function billSum(rg, sid, mat) {
+  function billsTold(rg, sid, mat) {
     rg = rg || mon0();
     const f = (r) => (!mat || catOf(r) === 'mat') && (!sid || r.s === sid);
     const paid = mat ? r2(entries((r) => r.t === 'exp' && f(r) && inR(r, rg)).reduce((t, r) => t + r.a, 0)) : 0;
@@ -22309,7 +22522,7 @@ const MU = (() => {
   payouts = ofSite(payouts, 1);
   flow = ofSite(flow, 3);
   labour = ofSite(labour, 1);
-  billSum = ofSite(billSum, 1);
+  billsTold = ofSite(billsTold, 1);
   owed = ofSite(owed, 1);
   held = ofSite(held, 2);
   toGet = ofSite(toGet, 0);
@@ -22759,7 +22972,7 @@ const MU = (() => {
       'ne chhodi ne|ne chodi ne|ne chhodine|ne chodine|ne bad kari ne|ne bad karine|ne mukine|ne muki ne|sivay na|sivay=>સિવાય',
       'ni gang na badha ne|ni gang ma badha ne|ni geng ma badha ne|ni geng na badha ne=>+ની ગેંગમાં બધાને',
       'badha ne|badhane|badhaane|darek ne|darekne|badhay ne|badha manas ne|badha majur ne|badhane badhane=>બધાને',
-      'na bhave|na bhav e|ne bhave|na bhaav e|na bhaave|na bhav thi|na rate|na rate e|na bhav ma|na bhave thi|na bhav|na bhav lekhe|na lekhe|ne bhav e=>ના ભાવે',
+      'na bhave|na bhav e|ne bhave|na bhaav e|na bhaave|na bhav thi|na rate|na rate e|na bhav ma|na bhave thi|na bhav|na bhav lekhe|na lekhe|lekhe|lekhey|ne bhav e=>ના ભાવે',
       'raja par|raja upar|raja per|leave par|raja ma|raja pr|rja par=>રજા પર',
       'ardha divas|ardha divs|adadha divas|aadha divas|adha divas|adadho divas|ardho divas|adho divas|aadho divas|adadho divs|ardho divs|adhdho divas|adadho di|ardho di|adado divas|addho divas=>અડધો દિવસ',
       'puro divas|pooro divas|akho divas|aakho divas|puro divs|akho divs|full divas|pura divas=>પૂરો દિવસ',
@@ -25052,20 +25265,111 @@ const MU = (() => {
   }
 
   const one1 = (z) => z.replace(/\s+/g, ' ').trim();
+  /** A step that only tidies a line must never stop the reading of it. */
+  const calm = (f, x) => {
+    try {
+      return f(x);
+    } catch (e) {
+      console.error('munim', e);
+      return x;
+    }
+  };
+  /** Who is named in the line: a client (c), any other party, gang or man (o). Trade words and the words of a bill name no one. */
+  const LNBW = /^(?:ra|tds|gst|sd|net|gross|bills?|bil|retention|cess|labou?r|received|credited|bank|cheque|check|neft|rtgs|imps|upi|paid|deduct\w*|amount|less|after|from|against|minus|kapat|dand|jama|malya|aa?vya)$/i;
+  function lnNamed(ln) {
+    const P = people().filter((e) => e.kind !== 's' && e.kind !== 'p'),
+      out = { c: false, o: false, w: [] };
+    for (const w of ln.match(/[\u0A80-\u0AFF]{2,}|[a-z]{3,}/gi) || []) {
+      if (LNBW.test(w)) continue;
+      const R = stems(w.toLowerCase()).map((x) => rom(x.w)).filter((r) => r.length > 2);
+      const dic = lookup(w.toLowerCase()).tags.length > 0;
+      for (const e of P)
+        if (e.ws.some((n) => n.wt >= 0.8 && R.some((r) => r === n.r || (!dic && r.length > 3 && n.r.length > 3 && sim(r, n.r) >= 0.85)))) {
+          const c = e.kind === 'pt' && e.k === 'client';
+          out[c ? 'c' : 'o'] = true;
+          if (c && !out.w.includes(w)) out.w.push(w);
+        }
+    }
+    return out;
+  }
+  const LNPAID = /આપ્ય|આપી|ચ[ુૂ]કવ|(?<![a-z])(?:paid|aa?py\w*|aa?pi|chukv\w*|chukav\w*)(?![a-z])/i;
+  /** "RA બિલ 4 1840000": the fourth bill, and 18,40,000. A small figure right behind "RA બિલ" is the number of the bill, never money. */
+  function lnRaNo(text) {
+    if (!/\d{3}|લાખ|હજાર|lakh|hajar/i.test(text) || !/\bra\b|આર\s?એ(?![\u0A80-\u0AFF])|બિલ|બીલ|bill|(?:[\u0A80-\u0AFF]|\s)એ\s|paid|સાઈટ|સાઇટ|site/i.test(text)) return text;
+    const Z = '(?<![a-z\\u0A80-\\u0AFF])',
+      RA = '(?:r\\.?a\\.?|આર\\s?એ|running(?:\\s+account)?|રનિંગ)',
+      BL = '(?:bills?|bil|બિલ|બીલ)',
+      NOT = '(?![\\d]|[.,/]\\d|\\s*(?:લાખ|હજાર|કરોડ|સો(?![\\u0A80-\\u0AFF])|lakhs?|lacs?|haj[ae]r|hazar|thousand|crores?|cr(?![a-z])|k(?![a-z])|%|ટકા|percent|થેલી|ટન|નંગ|દિવસ|days?|તારીખ|મી(?![\\u0A80-\\u0AFF])|th(?![a-z])|જાન્યુ|ફેબ્રુ|માર્ચ|એપ્રિલ|જૂન|જુલા|ઓગસ્ટ|સપ્ટે|ઓક્ટો|નવે|ડિસે|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|બિલ|bills?))';
+    const WN = { બે: 2, ત્રણ: 3, ચાર: 4, પાંચ: 5, છ: 6, સાત: 7, આઠ: 8, નવ: 9, દસ: 10, અગિયાર: 11, બાર: 12 };
+    text = text.replace(new RegExp(Z + RA + '\\s*' + BL + '\\s*(?:(?:no\\.?|num(?:ber)?|nambar|નંબર|નં\\.?|#)\\s*)?[-:#.]?\\s*(\\d{1,2})' + NOT, 'gi'), (m, n, i, all) => 'RA-' + n + (/^\s*(?:ના|નું|નુ|નો|ની|na|nu|no|ni|બિલ|બીલ|bill)(?![a-z\u0A80-\u0AFF])/i.test(all.slice(i + m.length)) ? ' ' : /[\u0A80-\u0AFF]/.test(all) ? ' બિલ ' : ' bill '));
+    text = text.replace(new RegExp(Z + RA + '\\s*' + BL + '\\s+(?:નંબર\\s+|નં\\.?\\s+)?(' + Object.keys(WN).join('|') + ')\\s+(?=(?:ના|નું|નુ|નો|ની|ગ્રોસ|gross|₹|\\d))', 'gi'), (m, w) => 'RA-' + WN[w] + ' ');
+    return text
+      .split('\n')
+      .map((ln) => {
+        if (LNQW.test(ln) || !/\d{3}|લાખ|હજાર|lakh|hajar/i.test(ln)) return ln;
+        const who = lnNamed(ln);
+        // "ગેટકો સાઈટ પર કાળુ ને 3000 આપ્યા": the client's name says where
+        if (who.c && who.o && !sites().some((e) => who.w.some((w) => rom(w.toLowerCase()).length > 2 && String(e.n).toLowerCase().split(/[\s\/,.-]+/).some((z) => z && rom(z) === rom(w.toLowerCase())))))
+          for (const w of who.w) ln = ln.replace(new RegExp(Z + w + '\\s+(?:સાઈટ|સાઇટ|site)(?:\\s?(?:પર|માં|માટે|ની|નું|ના|નો|par|ma|on)(?![a-z\\u0A80-\\u0AFF]))?\\s*', 'i'), '');
+        if (who.c && !who.o && LNPAID.test(ln)) {
+          // "ગેટકો એ TDS કાપીને 980000 આપ્યા", "GETCO paid 980000": the client gave, so it came
+          const g = who.w.map((w) => w.replace(/([\u0A80-\u0AFF])એ$/, '$1')).find((w) => new RegExp(Z + w + '\\s*(?:એ(?![\\u0A80-\\u0AFF])|(?:has\\s+)?paid(?![a-z]))', 'i').test(ln));
+          if (g)
+            ln = ln
+              .replace(new RegExp('(' + Z + g + ')\\s*એ(?![\\u0A80-\\u0AFF])', 'i'), '$1')
+              .replace(/(?:has\s+)?paid(?![a-z])/i, 'received')
+              .replace(/(?:આપ્ય[ાોું]+|આપી|ચ[ુૂ]કવ્ય[ાોું]+)(?:\s+દીધા)?(?=\s|$|[,.])/, 'આવ્યા')
+              .replace(/(?<![a-z])(?:(?:after|by)\s+)?deducting(?![a-z])/i, 'less');
+        }
+        if (!/(?:બિલ|બીલ|bill)/i.test(ln)) return ln;
+        if ((!who.c || who.o) && (who.o || !new RegExp(LNTDS + '|ર[િી]ટેન્?[શસ]ન|retention', 'i').test(ln) || !/મળ્ય|આવ્ય|જમા|malya|aa?vya|received|credited|નેટ|(?:^|\s)net(?=\s)/i.test(ln) || LNPAID.test(ln))) return ln;
+        // "ગેટકો RA બિલ 850000": no number told; "ગેટકો ચોથું બિલ", "ત્રીજા બિલના" (the second may be just another one)
+        ln = ln.replace(new RegExp(Z + 'r\\.?a\\.?\\s+(?=' + BL + '(?![a-z\\u0A80-\\u0AFF]{3}))|' + Z + 'આર\\s?એ\\s+(?=' + BL + ')', 'gi'), '');
+        const O = [[1, 'પહેલ[ાીું]+|પ્રથમ|pahel[aiu]n?|first'], [3, 'ત્રીજ[ાીું]+|trij[aiu]n?|third'], [4, 'ચોથ[ાીું]+|choth[aiu]n?|fourth'], [5, 'પાંચમ[ાીું]+|panchm[aiu]n?|fifth'], [6, 'છઠ્?ઠ[ાીું]+|chhath+[aiu]n?|sixth'], [7, 'સાતમ[ાીું]+|satm[aiu]n?|seventh'], [8, 'આઠમ[ાીું]+|aathm[aiu]n?|eighth']];
+        for (const [n, w] of O) ln = ln.replace(new RegExp(Z + '(?:' + w + ')\\s+(?=' + BL + '(?![a-z]))', 'gi'), 'RA-' + n + ' ');
+        return ln;
+      })
+      .join('\n');
+  }
+  /** "GETCO RA-4 બિલ 850000", "RA-4 બિલ 850000": a client's bill and its figure, with no word on whether the money came. The card asks that (see `review`);
+   *  with no client named the number of the bill says that it is the client's, not a supplier's. */
+  function lnBillQ(text) {
+    if (!/\d{4}|લાખ|હજાર|lakh|hajar/i.test(text) || !/\bra\b|આર\s?એ|બિલ|બીલ|bill/i.test(text) || !parties().some((p) => p.k === 'client')) return text;
+    const OF = '(?:\\s?(?:નું|નુ|ની|ના|નો|nu|na|ni|no))?',
+      RA = '(?:r\\.?a\\.?|આર\\s?એ)[-\\s]*\\d{1,2}',
+      BL = '(?:(?:ફાઇનલ|ફાઈનલ|આખરી|final|last)\\s+)?(?:બિલ|બીલ|bill)(?:\\s*(?:ની\\s+)?(?:રકમ|amount))?',
+      N = '(?:₹|રૂ\\.?|rs\\.?)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(લાખ|lakhs?|lacs?|હજાર|hajar|hazar)?(?:\\s+(\\d+)\\s*(?:હજાર|hajar|hazar))?\\s*(?:રૂપિયા|rs\\.?|/-)?' + OF + '(?:\\s+(?:છે|ch?he))?';
+    const CUTS = /tds|ટી\s?ડી\s?એસ|ર[િી]ટેન|retention|સેસ|cess|કપાત|kapat|કપા|દંડ|dand|penalty|deduct|less|gst|નેટ|(?:^|[\s,])net(?=[\s,]|$)|ચોખ્ખ|chokh|હાથમાં|મળ્ય|આવ્ય|જમા|mal[iy]a|aa?vya|jama|received|credited|bank|બેંક/i;
+    const re = new RegExp('^(\\s*)((?:[a-z]{3,}|[\\u0A80-\\u0AFF]{2,})' + OF + '\\s+)?(?:(' + RA + ')' + OF + '\\s*(?:' + BL + ')?|(' + BL + '))\\s*[:=-]?\\s*' + N + '\\s*$', 'i');
+    return text
+      .split(/([\n;।]|,(?!\d)|\.(?!\d))/)
+      .map((g, i, all) => {
+        const m = i % 2 || /\?/.test(g) ? null : re.exec(g);
+        if (!m) return g;
+        // "RA-4 850000, TDS 17000", "…, 833000 મળ્યા": the line goes on to tell what came of it
+        if (CUTS.test(all.slice(i + 1).join('').split('\n')[0]) || CUTS.test(all.slice(0, i).join('').split('\n').pop())) return g;
+        const who = m[2] ? lnNamed(m[2]) : { c: false, o: false },
+          v = r2(Number(m[5].replace(/,/g, '')) * (/^(?:લાખ|la)/i.test(m[6] || '') ? 1e5 : m[6] ? 1000 : 1) + Number(m[7] || 0) * 1000);
+        if (who.o || (m[2] && !who.c) || (!who.c && !m[3]) || !(v >= 10000)) return g;
+        LN.bq.push(v);
+        return who.c ? g : g.replace(/\s*$/, '') + (/[\u0A80-\u0AFF]/.test(g) ? ' મળ્યા' : ' malya');
+      })
+      .join('');
+  }
   /** "RA 4 gross 1850000 TDS 37000 GST TDS 37000 retention 92500 net 1683500": each figure with its label, in any order and without a
    *  comma. Told again in the one order the reader knows. */
   function lnParts(text) {
     if (LNQW.test(text)) return text;
-    const NUM = '(?:₹|રૂ\\.?|rs\\.?)?\\s*(\\d[\\d,]*(?:\\.\\d+)?(?:\\s*(?:લાખ|હજાર|lakhs?|lacs?|hajar|hazar|thousand|cr|કરોડ)(?:\\s+\\d+(?:\\.\\d+)?\\s*(?:હજાર|hajar|hazar|thousand))?)?)(?:\\s*(?:રૂપિયા|rs\\.?|/-))?';
+    const NUM = '(?:₹|રૂ\\.?|rs\\.?)?\\s*(\\d[\\d,]*(?:\\.\\d+)?(?:\\s*(?:લાખ|હજાર|lakhs?|lacs?|hajar|hazar|thousand|cr(?![a-z])|કરોડ)(?:\\s+\\d+(?:\\.\\d+)?\\s*(?:હજાર|hajar|hazar|thousand))?)?)(?:\\s*(?:રૂપિયા|rs\\.?|/-))?';
     const LAB = [
-      ['gross', '(?:gross(?:\\s+(?:bill|amount))?|ગ્રોસ(?:\\s+બિલ)?|ગ્રૉસ|(?:કુલ|ટોટલ|total)(?:\\s+બિલ|\\s+bill)?|બિલ(?:ની\\s+રકમ|નું)?|બીલ|bill(?:\\s+amount)?)'],
+      ['gross', '(?:(?:(?:bill|બિલ|બીલ)\\s+)?(?:gross(?:\\s+(?:bill|amount))?|ગ્રોસ(?:\\s+બિલ)?|ગ્રૉસ)|(?:કુલ|ટોટલ|total)(?:\\s+બિલ|\\s+bill)?|બિલ(?:ની\\s+રકમ|નું)?|બીલ|bill(?:\\s+amount)?)'],
       ['net', '(?:net(?:\\s+(?:received|amount|payable))?|નેટ|ચોખ્ખ[ાીોું]ં?|હાથમાં|in\\s+hand)'],
       ['gst', LNGST + '(?:ના|નો|ની)?[\\s.\\-]*' + LNTDS],
       ['tds', LNTDS],
       ['ret', '(?:ર[િી]ટેન્?[શસ]ન|ર[િી]ટેં[શસ]ન|retention|security\\s*deposit|એસ\\s?ડી|s\\.?d)'],
       ['cess', '(?:(?:લેબર|labou?r|welfare|વેલ્ફેર)\\s*)*(?:સેસ|શેસ|cess)'],
       ['roy', '(?:રોયલ્ટી|royalty)'],
-      ['oth', '(?:(?:બીજી|અન્ય|other)\\s+)?(?:કપાત|deductions?|દંડ|penalty)'],
+      ['oth', '(?:(?:બીજી|અન્ય|other|biji|anya|late|લેટ)\\s+)?(?:કપાત|deductions?|દંડ|penalty|kapat|kapaat|dand|LD(?=\\s*[₹\\d]))'],
       ['came', '(?:મળ્ય[ાોું]+|આવ્ય[ાોું]+|જમા(?:\\s+થય[ાોું]+)?|received|credited|malya|aavya|avya|jama)'],
     ];
     return text
@@ -25074,17 +25378,22 @@ const MU = (() => {
         if (/%|ટકા|percent/i.test(ln)) return ln; // see lnPct
         const rx = new RegExp(LAB.map((x) => '(?<![a-z\\u0A80-\\u0AFF])(?<' + x[0] + '>' + x[1] + ')(?![a-z\\u0A80-\\u0AFF])').join('|') + '|(?<![\\d.a-z-])(?<num>' + NUM.replace(/\((?!\?)/g, '(?:') + ')(?!\\s*(?:%|ટકા))', 'gi');
         const T = [];
-        const clean = ln.replace(/\b(?:ra|આરએ)[\s-]*(\d{1,2})(?!\d)/gi, (m, a) => 'RA§' + 'x'.repeat(Number(a))).replace(/(\d)\s*\/-/g, '$1');
+        const clean = ln.replace(/(?<![a-z\u0A80-\u0AFF])(?:ra|આર\s?એ)[\s-]*(\d{1,2})(?!\d)/gi, (m, a) => 'RA§' + 'x'.repeat(Number(a))).replace(/(\d)\s*\/-/g, '$1');
         for (const m of clean.matchAll(rx)) {
           const k = Object.keys(m.groups).find((z) => m.groups[z] !== undefined);
           T.push({ k, w: m[0].trim(), i: m.index, e: m.index + m[0].length });
         }
         const cut = T.filter((t) => ['tds', 'gst', 'ret', 'cess', 'roy', 'oth'].includes(t.k)),
           N = T.filter((t) => t.k === 'num');
+        const who = lnNamed(ln),
+          his = (/RA§/.test(clean) || who.c) && !who.o && !LNPAID.test(ln); // the bill of a client
         const two = !cut.length && N.length === 2 && T.some((t) => t.k === 'gross' && /gross|ગ્ર/i.test(t.w)) && T.some((t) => t.k === 'net' || t.k === 'came');
-        if (!two && (!cut.length || N.length < 3 || !T.some((t) => ['gross', 'net', 'came'].includes(t.k)))) return ln;
+        // "RA-4 1840000, હાથમાં 1711200 આવ્યા": the bill and what came of it, with nothing else between them
+        const both = !two && his && !cut.length && N.length === 2 && T.some((t) => t.k === 'net' || t.k === 'came') && T.filter((t) => t.k === 'came').length < 2 && /^[\s,:=–-]*(?:(?:માંથી|માથી|હત[ુાીો]ં?|નું|ના|રૂપિયા)[\s,]*)*$/.test(T.filter((t) => t.i >= N[0].e && t.e <= N[1].i).reverse().reduce((z, t) => z.slice(0, t.i - N[0].e) + z.slice(t.e - N[0].e), clean.slice(N[0].e, N[1].i)));
+        const few = !two && !both && (!cut.length || N.length < 3 || !T.some((t) => ['gross', 'net', 'came'].includes(t.k)));
+        if (few && !(his && cut.length && N.length > 1)) return ln;
         // a figure belongs to the label it touches: labels first, or figures first, the same all along the line
-        const near = (a, b) => b && /^[\s:=,–-]*(?:(?:ના|નો|ની|નું|is|of)\s+)?$/.test(clean.slice(a.e, b.i));
+        const near = (a, b) => b && /^[\s:=,–-]*(?:(?:ના|નો|ની|નું|is|of|deducted|cut|amount|કપાયા|કપાયો|કપાયું|કપાઈ|કાપ્યા|કાપ્યો)\s+){0,2}$/i.test(clean.slice(a.e, b.i));
         const pair = (dir) => {
           const g = {},
             used = new Set();
@@ -25096,28 +25405,44 @@ const MU = (() => {
           }
           const left = N.filter((n) => !used.has(n)),
             came = T.filter((t) => t.k === 'came');
+          if (left.length === 2 && !g.gross && !g.net && his) {
+            [g.gross, g.net] = left.map((n) => n.w); // "RA-4 1840000 TDS 36800 1803200 આવ્યા"
+            return both ? (val(g.net) < val(g.gross) && val(g.net) > val(g.gross) / 2 ? g : null) : bal(g) ? g : null;
+          }
           if (left.length > 1) return null;
           if (left.length) {
-            if (came.length && !g.net) g.net = left[0].w;
-            else if (!g.gross) g.gross = left[0].w;
+            if (came.length && !g.net && (g.gross || !his || came.some((t) => T[T.indexOf(t) - 1] === left[0] || T[T.indexOf(t) + 1] === left[0]))) g.net = left[0].w;
+            else if (!g.gross) [g.gross, g.bare] = [left[0].w, !/^\s*(?:રૂપિયા\s*)?(?:માંથી|માથી|mathi|maathi)/i.test(clean.slice(left[0].e))];
             else return null;
           }
           return g;
         };
-        const val = (z) => [...String(z || '0').matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(લાખ|la(?:kh|c)s?|કરોડ|cr|હજાર|ha[jz]ar|thousand)?/gi)].reduce((a, m) => a + Number(m[1].replace(/,/g, '')) * (!m[2] ? 1 : /^(?:લાખ|la)/i.test(m[2]) ? 1e5 : /^(?:કરોડ|cr)/i.test(m[2]) ? 1e7 : 1e3), 0);
+        const val = (z) => [...String(z || '0').matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(લાખ|la(?:kh|c)s?|કરોડ|cr(?![a-z])|હજાર|ha[jz]ar|thousand)?/gi)].reduce((a, m) => a + Number(m[1].replace(/,/g, '')) * (!m[2] ? 1 : /^(?:લાખ|la)/i.test(m[2]) ? 1e5 : /^(?:કરોડ|cr)/i.test(m[2]) ? 1e7 : 1e3), 0);
         const bal = (g) => !!g && !!g.gross && !!g.net && Math.abs(val(g.gross) - ['tds', 'gst', 'ret', 'cess', 'roy', 'oth'].reduce((a, k) => a + val(g[k]), 0) - val(g.net)) <= 1;
         const A = pair(1),
           B = pair(-1);
-        const g = !A || !B ? A || B : bal(A) ? A : bal(B) ? B : T[0].k === 'num' ? B : A;
-        if (!g || !g.net) return ln; // no net told: the reader works it out as before
+        const some = (g) => !!g && !!g.gross && !g.net && val(g.gross) / 3 > Math.max(...['tds', 'gst', 'ret', 'cess', 'roy', 'oth'].map((k) => val(g[k]))); // a cut is a small part of its bill
+        const over = (g) => !!g.gross && !!g.net && val(g.gross) >= val(g.net);
+        const g = !A || !B ? A || B : bal(A) ? A : bal(B) ? B : over(A) !== over(B) ? (over(A) ? A : B) : some(A) !== some(B) ? (some(A) ? A : B) : T[0].k === 'num' ? B : A;
+        if (!g || (few && (g.net || !g.gross))) return ln;
+        // "બિલ 850000 મળ્યા 17000 કપાયા": the second figure is no net; read below, and asked
+        if (!cut.length && g.gross && g.net && !(val(g.net) <= val(g.gross) && val(g.net) > val(g.gross) / 2)) return ln;
+        const noNet = !g.net;
+        if (noNet) {
+          // no net told: what is left of the gross. Not for a bill that was only handed in, or money still to come
+          const n = r2(val(g.gross) - ['tds', 'gst', 'ret', 'cess', 'roy', 'oth'].reduce((a, k) => a + val(g[k]), 0));
+          if (!his || !(n > 0) || n < val(g.gross) / 3 || /મ[ૂુ]ક|સબમિટ|submit|(?:^|\s)પાસ(?=\s|$)|passed|મંજ[ૂુ]ર|approv|raise|બાકી|pending|આવશે|મળશે|કપાશે|will\s|પાછ|ભર્ય|refund/i.test(ln)) return ln;
+          g.net = String(n);
+        }
         // what stands beside the figures: the party, the bill, the day, the way it came
         let rest = clean;
         for (const t of T.slice().reverse()) rest = rest.slice(0, t.i) + ' ' + rest.slice(t.e);
-        rest = rest.replace(/RA§(x+)/g, (m, x) => 'RA-' + x.length).replace(/(^|\s)(?:ના|નો|ની|નું|કપાયા|કપાયું|કપાઈ|કાપ્યા|બાદ|અને|ને|છે|થયા|less|deducted|and|is|of|minus|after|cut)(?=\s|$)/gi, ' ').replace(/[,:=]+/g, ' ').replace(/\s+/g, ' ').trim();
+        rest = rest.replace(/RA§(x+)/g, (m, x) => 'RA-' + x.length).replace(/(^|\s)(?:ના|નો|ની|નું|કપાયા|કપાયું|કપાયો|કપાઈ(?:ને)?|કાપ્યા|કાપીને|કરીને|કરતા|જતાં?|માંથી|બાદ|અને|ને|છે|થયા|less|deducted|and|is|of|minus|after|cut|nu|na|no|ni)(?=\s|$)/gi, ' ').replace(/[,:=]+/g, ' ').replace(/\s+/g, ' ').trim();
         if (/\d{3}/.test(rest) || rest.split(' ').length > 8) return ln;
         const GU = { tds: 'TDS', gst: 'GST TDS', ret: 'રીટેન્શન', cess: 'લેબર સેસ', roy: 'રોયલ્ટી', oth: 'કપાત' };
         const lk = (z) => z.replace(/lakhs?|lacs?/gi, 'લાખ').replace(/hajar|hazar|thousand/gi, 'હજાર');
         LN.parts = true;
+        if (noNet) LN.net.push({ n: val(g.net), g: val(g.gross), bare: !!g.bare });
         return rest + (g.gross ? ' ગ્રોસ ' + lk(g.gross) : '') + ',' + Object.keys(GU).filter((k) => g[k]).map((k) => ' ' + GU[k] + ' ' + lk(g[k]) + ' કપાયા,').join('') + (g.net ? ' ' + lk(g.net) + ' આવ્યા' : '');
       })
       .join('\n');
@@ -25131,6 +25456,9 @@ const MU = (() => {
       LN.refs.push({ k, say: one1(say) });
       return put || ' ';
     };
+    // "1.5k"; "Kanubhai returned 5000": he gave it back
+    s = s.replace(/(?<![\d.,])(\d{1,3}\.\d{1,2})\s?k(?![a-z\d])/gi, (m, a) => String(r2(Number(a) * 1000)));
+    s = s.replace(/(^|\n)(\s*(?:(?:today|yesterday)\s+)?)([a-z]+(?:\s+[a-z]+){0,2}?)\s+(?:has\s+|have\s+)?returned\s+((?:rs\.?\s*|₹\s*)?\d[\d,.]*(?:\s*(?:lakhs?|k|thousand|hajar)(?![a-z]))?)(?:\s+(?:rupees|rs))?(?:\s+back)?(?=\s*(?:$|\n|[.;]|in\s|by\s|cash|upi|bank|today|yesterday))/gi, (m, z, a, who, n) => (/^(?:i|we|he|she|they|who|money|have|has)(?:\s|$)/i.test(who) ? m : z + a + who + ' e ' + n + ' pacha aapya'));
     const B = '(?<![a-z0-9\\u0A80-\\u0AFF])',
       NO = '(?:no\\.?|num|number|nambar|nmbr|id|#|નં\\.?|નંબર|આઈડી)',
       X = (x, f) => new RegExp(x, f || 'gi');
@@ -25171,8 +25499,651 @@ const MU = (() => {
     return s;
   }
   /** Shapes that are put right in the words themselves, before anything is read (the text as it was typed). */
+  /** Overtime told in English letters or in Hindi: how it counts ("dodhi", "2x", "डेढ़ गुना") and the question about that. One sign stands
+   *  for it while the rest of the line is read in its own tongue; `units` puts the Gujarati words in its place. */
+  function lnOt(text) {
+    const O = '(?:o\\.?\\s?t\\.?|over\\s*time|ओ\\.?\\s?टी|ओवर\\s?टा[इई]म)',
+      L = '(?<![a-z\\d\\u0900-\\u097F])',
+      Z = '(?![a-z\\d\\u0900-\\u097F])';
+    const RX = (x) => new RegExp(L + '(?:' + x + ')' + Z, 'i');
+    if (!RX(O).test(text)) return text;
+    const put = (w) => {
+      LN.p.push({ say: '', ot: w });
+      return ' ' + String.fromCharCode(0xe100 + LN.p.length - 1) + ' ';
+    };
+    const ASK = [
+      'how\\s+(?:(?:is|are|was|do|does|did|will|should|to|much)\\s+)?(?:(?:we|you|i|the)\\s+)?(?:count(?:ed|ing)?\\s+|calculat(?:e|ed|ing)\\s+)?(?:the\\s+)?' + O + '(?:\\s+(?:being\\s+)?(?:count(?:ed|ing)?|calculat(?:e|ed|ing)|works?))?',
+      O + '(?:\\s+(?:nu|no|na|ni))?\\s+(?:(?:kevi|kai|kayi|kya)\\s+(?:rite|reete|rete|rit)|kem)(?:\\s+(?:gan\\w*|karv?\\w*|thay))?(?:\\s+ch?h?e)?',
+      O + '\\s+ganv?a?ni\\s+rit\\w*',
+      O + '\\s*(?:को\\s+|का\\s+)?(?:कैसे|किस\\s+तरह|किस\\s+तरीके\\s+से)(?:\\s+(?:गिन\\S*|लग\\S*|होता|करते|जाता|जाते|हैं|है|हो))*',
+    ];
+    const T = '(?:\\s*(?:x|times?|gan(?:i|o|u|un|a)|gun(?:a|i|u)))';
+    const WAY = [
+      ['દોઢી', 'dodh' + T + '|dodh[aiou]|dodi|dedh' + T + '|one\\s+and\\s+(?:a\\s+)?half(?:\\s+times?)?|1\\.5' + T + '|x\\s*1\\.5|डे(?:ढ़|ढ़|ढ|ड़|ड़|ड)\\s*गुन[ाीे]'],
+      ['અઢી ગણી', '(?:adhi|dhai|2\\.5)' + T + '|x\\s*2\\.5|ढाई\\s*गुन[ाीे]'],
+      ['ત્રણ ગણી', '(?:tran|teen|3)' + T + '|x\\s*3|तीन\\s*गुन[ाीे]|तिगुन[ाीे]'],
+      ['ડબલ', '(?:be|do|2)' + T + '|x\\s*2|bamn[iou]|dugn[aiu]|duguna|(?:दो\\s*|दु)गु?न[ाीे]|डबल'],
+      ['સિંગલ', '(?:ek|1)' + T + '|एक\\s*गुन[ाीे]|सिंगल'],
+    ];
+    return text
+      .split('\n')
+      .map((ln) => {
+        if (!RX(O).test(ln)) return ln;
+        for (const a of ASK) if (RX(a).test(ln)) return ln.replace(RX(a), put('OT કેવી રીતે ગણાય છે')).replace(/\?/g, '');
+        // every man's overtime in the line has a way of its own; a way told behind them all is the last one's
+        const G = ln.split(/(\s*[,;]\s*|\.\s+|\s+(?:ane|and(?!\s+(?:a\s+)?half)|અને|और)\s+)/i);
+        let own = false;
+        for (let i = 0; i < G.length; i += 2) {
+          const x = RX(O).test(G[i]) && WAY.find((z) => RX(z[1]).test(G[i]));
+          if (x) {
+            G[i] = G[i].replace(RX(x[1]), put(x[0]));
+            own = true;
+          }
+        }
+        if (own) return G.join('');
+        for (const [w, a] of WAY) if (RX(a).test(ln)) return ln.replace(RX(a), put(w));
+        return ln;
+      })
+      .join('\n');
+  }
+  /* ---------- a roll: who came and who did not, told in short ---------- */
+  /** The words of a roll in the four ways it is written here (Gujarati, the same in English letters, English, Hindi). */
+  const ROLL = (() => {
+    const Z = '(?![a-z\\d\\u0900-\\u097F\\u0A80-\\u0AFF])',
+      OF = '(?:\\s?(?:નો|ની|ના|નું|માં|no|na|ni|nu|ma|का|की|के|में)' + Z + ')?',
+      IS = '(?:\\s+(?:છે|હત[ોીા]|ch?he|hat[oia]|है|था|थी|थे)' + Z + ')?';
+    const rx = (x) => new RegExp('(?:' + x + ')' + Z, 'iy');
+    const DP = 'હાજરી|હાજિરી|રોજ|ha+j[aei]?ri|roj|attendances?|हाजिरी|हाजरी|हाज़िरी|हाज़िरी|रोज',
+      DD = 'દિવસ|દાડો|દહાડો|days?|divas|दिन',
+      DS = '(?:પાળી|પાલી|શિફ્ટ|સિફ્ટ|ડ્યુટી|ડયુટી|ડ્યૂટી|pa+li|shifts?|dut(?:y|ies)|पाली|शिफ्ट|ड्यूटी)',
+      DAYS = '(?:' + DP + '|' + DD + '|' + DS + ')';
+    const HR = '(?:કલાક|kalak|hours?|hrs?\\.?|h|ક\\.|घंट[ेाो]ं?|घण्ट[ेाो]ं?)' + OF;
+    const OT = '(?:o\\.\\s?t\\.|o\\s?t|over\\s*time|ઓ\\.\\s?ટી\\.|ઓ\\s?ટી|ઓવર\\s?ટા[ઈઇ]મ|ओ\\.\\s?टी\\.|ओ\\s?टी|ओवर\\s?टा[इई]म)' + OF;
+    // figures in words, before hours or days only
+    const NW = [
+      [0.5, 'અડધ[ોાી]|adadh?[oai]|half(?:\\s+an)?|आध[ाीे]'],
+      [1.5, 'દોઢ|dodh|dedh|one\\s+and\\s+(?:a\\s+)?half|डे(?:ढ़|ढ़|ढ|ड़|ड़)'],
+      [2.5, 'અઢી|adhi|dhai|two\\s+and\\s+(?:a\\s+)?half|ढाई'],
+      [3.5, 'સાડા\\s?ત્રણ|sada\\s?tran'],
+      [4.5, 'સાડા\\s?ચાર|sada\\s?char'],
+      [1, 'એક|ek|one|एक'],
+      [2, 'બે|be|two|दो'],
+      [3, 'ત્રણ|tran|three|तीन'],
+      [4, 'ચાર|cha+r|four|चार'],
+      [5, 'પાંચ|pa+n?ch|five|पा[ंँ]च'],
+      [6, 'છ|chh?a|six|छह|छः|छे'],
+      [7, 'સાત|sa+t|seven|सात'],
+      [8, 'આઠ|a+th|eight|आठ'],
+    ];
+    const G = '(?:ગણ[ોીાું]+|times?|gan[aiou]|gun[aiu]|गुन[ाीे])';
+    const DBL = '(?:ડ(?:બ્)?બલ|d(?:ou|[aou])b+[aeu]*l[ei]?|dbl|डबल)';
+    const X = [
+      ['mark', 'P', 'shift', '(?:ફ[ુૂ]લ|full|પ[ૂુ]ર[ોીા]|આખ[ોીા])\\s+' + DS],
+      ['mark', 'P', 'plain', '(?:ફ[ુૂ]લ|full|પ[ૂુ]ર[ોીા]|આખ[ોીા])\\s+' + DAYS],
+      ['mark', 'P', 'full', 'ફ[ુૂ]લ|full'],
+      ['way', { f: 0.5 }, '', '(?:અડધ[ોી]|half|adadh?[oi])\\s+' + DAYS + '\\s+(?=ગણ|gan)'],
+      ['way', { f: 1 }, '', '(?:આખ[ોી]|એક|1|full|one|ek)\\s+' + DAYS + '\\s+(?=ગણ|gan)'],
+      ['way', { x: 1.5 }, '', '(?:દોઢ|1\\.5|dodh|dedh|one\\s+and\\s+(?:a\\s+)?half|डे(?:ढ़|ढ़|ढ))\\s*(?:x|' + G + ')|x\\s*1\\.5|દોઢ[ોીાું]+(?!\\s+' + DAYS + ')|dodh[aiou](?!\\s+' + DAYS + ')'],
+      ['way', { x: 2 }, '', '(?:બે|2|be|do|दो)\\s*(?:x|' + G + ')|x\\s*2|બમણ[ોીાું]+|બેવડ[ોીાું]+|bamn[iou]|dugn[aiu]|दुगु?न[ाीे]'],
+      ['way', { x: 2.5 }, '', '(?:અઢી|2\\.5|adhi|dhai|ढाई)\\s*(?:x|' + G + ')|x\\s*2\\.5'],
+      ['way', { x: 3 }, '', '(?:ત્રણ|3|tran|teen|तीन)\\s*(?:x|' + G + ')|x\\s*3|ટ્ર[િી]પલ|triple'],
+      ['way', { x: 1 }, '', '(?:એક|1|ek|एक)\\s*(?:x|' + G + ')|એકવડ[ોીાું]+'],
+      ['mark', 2, 'shift', '(?:' + DBL + '|2|બે|be|bey|two|दो)\\s+' + DS],
+      ['mark', 2, 'plain', '(?:' + DBL + '|2|બે|be|bey|two|दो)\\s+(?:' + DP + ')|' + DBL + '\\s+(?:' + DD + ')'],
+      ['mark', 1.5, 'shift', '(?:દોઢ[ીો]?|1\\.5|1\\s?½|dodh[iuo]?|dedh|one\\s+and\\s+(?:a\\s+)?half|डे(?:ढ़|ढ़|ढ))\\s+' + DS],
+      ['mark', 1.5, 'plain', '(?:દોઢ[ીો]?|1\\.5|1\\s?½|dodh[iuo]?|dedh|one\\s+and\\s+(?:a\\s+)?half|डे(?:ढ़|ढ़|ढ))\\s+' + DAYS],
+      ['mark', 'H', 'shift', '(?:અડધ[ોીાું]|0?\\.5|½|half|હાફ|adadh?[oia]|a+dh[aoi]|आध[ाीे])\\s+' + DS],
+      ['mark', 'H', 'plain', '(?:અડધ[ોીાું]|0?\\.5|½|half|હાફ|adadh?[oia]|a+dh[aoi]|आध[ाीे])\\s+' + DAYS],
+      ['mark', 1, 'shift', '(?:એક|1|ek|one|एक|સિંગલ|single)\\s+' + DAYS],
+      ['dbl', 2, '', DBL],
+      ['dbl', 1, '', 'સિંગલ|સીંગલ|સિન્ગલ|single|सिंगल'],
+      ['mark', 'A', 'plain', '(?:(?:હાજર|આવ્ય[ોા]|આવી)\\s+(?:નથી|નહોત[ોી])|(?:ha+j[ae]r|aa?v(?:yo|iyo|ya|i))\\s+nathi|(?:हाज़?िर|आया|आयी|आई|आए)\\s+नहीं|ગેર\\s?હાજર|ger\\s?ha+j[ae]r|absent|રજા(?:\\s+(?:પર|ઉપર))?|raja+(?:\\s+(?:par|upar))?|छुट्टी\\s+पर|on\\s+leave|(?:નથી|ન|ના|નહોત[ોી]|nathi|no|na|nahi|nai)\\s+(?:આવ્ય[ોા]|આવી|aa?v(?:yo|iyo|ya|i))|did\\s?n[o\']?t\\s+come|not\\s+come|नहीं\\s+आ(?:या|यी|ई|ए)|गैर\\s?हाज़?िर)' + IS],
+      ['mark', 'P', 'plain', '(?:હાજર|ha+j[ae]r|present|આવ્ય[ોા]|આવી|aa?v(?:yo|iyo|ya|i)|came|हाज़?िर|हाज़िर|आया|आयी|आई|आए)' + IS],
+      ['mark', 'P', 'word', 'ચાલુ|કામ\\s?પર|કામે|on(?:\\s+duty)?|ha+|હા|yes|(?:મોડ[ોીા]|લેટ)(?:\\s+આવ્ય[ોા]|\\s+આવી)?|(?:came\\s+)?late'],
+      ['mark', 'A', 'shift', 'ખાડો\\s+પાડ્ય[ોા]|khado\\s+pa+dyo'],
+      ['mark', 'A', 'word', '(?:off|ઓફ|leave|રજામાં|છુટ્ટી(?:\\s+પર)?|બીમાર|bimar|માંદ[ોીા]|mand[oi]|sick|ill|ઘરે|ઘેર|gh[ae]re|gher|ગામડે(?:\\s+ગય[ોા]|\\s+ગઈ)?|ગામ\\s+(?:ગય[ોા]|ગઈ)|ga+m(?:de)?\\s+ga(?:y[oa]|i)|બહારગામ|ખાડો|khado|ના|નહીં|નહિ|નઈ|નથી|no|na+|nahi|nai|nathi|नहीं|नही|छुट्टी(?:\\s+पर)?|बीमार)' + IS],
+      ['mark', 'H', 'plain', '(?:અડધ[ોી]|adadh?[oi]|aadh[aoi]|half|હાફ|आध[ाी])' + IS],
+      ['mark', 1.5, 'dbl', 'દોઢ|dodh|dedh|डे(?:ढ़|ढ़|ढ)'],
+      ['rest', 1, '', '(?:બાકી|baki|बाकी)(?:ના|ની|નાં|na|ni)?(?:\\s+(?:બધા?[ંય]*|બધી|સૌ|badha|सब))?|(?:the\\s+)?rest|others|બીજા(?:\\s+બધા)?|bija(?:\\s+badha)?'],
+      ['all', 1, '', '(?:for\\s+)?(?:બં(?:ન્)?નેય?|બન્નેય?|બેઉ|બેય|ત્રણેય?|ચારેય?|પાંચેય?|બધા|બધાં|બધાય|સૌ|દરેક|both(?:\\s+of\\s+them)?|all(?:\\s+of\\s+them)?|each|every(?:one|body)|bann?ey?|beu|badhay?|badhany|sau|darek|दोनों|दोनो|तीनों|सब|सभी)(?:નો|ની|ના|નું|ને|એ|\\s?(?:no|na|ni|nu|ne|का|की|के|को)' + Z + ')?'],
+      ['count', 1, '', '(?:ગણ(?:વ[ોીાું]+|જો|જે|ો|ી|તા)?|ganv[aiou]|ganj[oe]|gano|count(?:ed)?(?:\\s+(?:it|them|as))*|गिन(?:ना|ो|े)?|રેટ(?:થી|ે|નો)?|rate)(?:\\s+(?:છે|દેજો|દે|લો|લેજો|ch?he|है))?'],
+      ['fill', 1, '', 'છે|હત[ોીા]|ch?he|hat[oia]|है|(?:ભર|લખ|નોંધ)(?:ો|જો|ી\\s+દેજો|ી\\s+લો|ી\\s+દો)|(?:bhar|lakh|nondh)(?:o|jo|i\\s+dejo)|भरो|लिखो|થયો|કર્ય[ોાું]|કરેલ[ોી]?|kary[ou]|karel[oi]?|did|किया|પણ|also'],
+      ['day', 1, '', 'આજ(?:ે|\\s?(?:નો|ની|ના|નું))?|ગઈ\\s?કાલ(?:ે|\\s?(?:નો|ની|ના|નું))?|કાલ(?:ે|\\s?(?:નો|ની|ના|નું))|પરમ\\s?દિવસે?|a+j(?:e|\\s?(?:ni|no|na|nu))?|gai\\s?ka+l(?:e|\\s?(?:ni|no|na|nu))?|ka+l(?:e|\\s?(?:ni|no|na|nu))|today(?:[\'’]?s)?|yesterday(?:[\'’]?s)?|आज(?:\\s+की)?|(?:સોમ|મંગળ|બુધ|ગુરુ|ગુરૂ|શુક્ર|શનિ|રવિ)વાર(?:ે|ના|ની)?'],
+      ['none', 1, '', 's(?:r|l)?\\.?\\s*no\\.?|name|naam|નામ|ક્રમ|remarks?|નોંધ'],
+      ['head', 1, '', 'હાજરી(?:\\s+(?:પત્રક|લિસ્ટ))?|ha+j[ae]?ri|attendance|हाजिरी|हाजरी'],
+      ['and', 1, '', 'અને|તથા|ને|ane|ne|and|और|एवं'],
+    ].map(([k, v, how, x]) => ({ k, v, how, re: rx(x) }));
+    return {
+      X,
+      say: {
+        gu: { 0: 'ગેરહાજર', 0.5: 'અડધો દિવસ', 1: 'હાજર', 1.5: 'દોઢ હાજરી', 2: 'ડબલ હાજરી', men: 'માણસ', h: 'કલાક OT', wh: 'કલાક હાજર', ot: 'OT', x1: 'સિંગલ', 'x1.5': 'દોઢી', x2: 'ડબલ', 'x2.5': 'અઢી ગણી', x3: 'ત્રણ ગણી', f1: 'આખી હાજરી ગણવી', 'f0.5': 'અડધી હાજરી ગણવી' },
+        ro: { 0: 'gerhajar', 0.5: 'adadho divas', 1: 'hajar', 1.5: 'dodh hajri', 2: 'double hajri', men: 'manas', h: 'kalak ot', wh: 'kalak hajar', ot: 'ot', x1: 'single', 'x1.5': 'dodhi', x2: 'double', 'x2.5': '2.5x', x3: '3x', f1: 'આખી હાજરી ગણવી', 'f0.5': 'અડધી હાજરી ગણવી' },
+        en: { 0: 'absent', 0.5: 'half day', 1: 'present', 1.5: 'one and a half attendance', 2: 'double attendance', men: 'men', h: 'hours OT', wh: 'kalak hajar', ot: 'OT', x1: 'single', 'x1.5': 'one and a half', x2: 'double', 'x2.5': '2.5x', x3: '3x', f1: 'આખી હાજરી ગણવી', 'f0.5': 'અડધી હાજરી ગણવી' },
+        hi: { 0: 'गैरहाजिर', 0.5: 'आधा दिन', 1: 'हाजिर', 1.5: 'डेढ़ हाजिरी', 2: 'डबल हाजिरी', men: 'आदमी', h: 'घंटे ओटी', wh: 'घंटे हाजिर', ot: 'ओटी', x1: 'सिंगल', 'x1.5': 'डेढ़ गुना', x2: 'डबल', 'x2.5': 'ढाई गुना', x3: 'तीन गुना', f1: 'આખી હાજરી ગણવી', 'f0.5': 'અડધી હાજરી ગણવી' },
+      },
+      hr: rx(HR),
+      ot: rx(OT),
+      more: rx('વધારે(?:\\s+કામ)?|વધારાના|વધુ(?:\\s+કામ)?|એક્સ્ટ્રા|એકસ્ટ્રા|extra|vadh[ua]re(?:\\s+kam)?|vadharana|ज़्यादा|ज़्यादा|ज्यादा|एक्स्ट्रा'), // "2 કલાક વધારે": overtime by another word
+      tot: /(?:કુલ|ટોટલ|total|kul|कुल|टोटल)(?:\s+(?:હાજરી|હાજર|મજૂર|માણસ|ha+j[ae]?ri|present|men|manas|हाजिरी))?\s*[:=\-–—]?\s*(\d{1,3}(?:\.5)?)(?!,?\d|\.\d)(?:\s+(?:હાજરી|હાજર|મજૂર|માણસ|ha+j[ae]?r[i]?|present|men|manas|हाजिरी|हाजिर))?(?=\s*(?:$|[,.;\n]))/iy,
+      nw: NW.map(([v, x]) => [v, new RegExp('(?:' + x + ')(?=\\s*(?:' + HR + '|' + OT + ')' + Z + ')', 'iy')]),
+      num: /\d{1,2}(?:\.\d{1,2})?(?![\d%/:]|,\d|\.\d|\s?[-–]\s?\d)/y,
+      no: /^(?:ઓછ|વધ|એમાં|જેમાં|તેમાં|આમાં|ફક્ત|ખાલી|માત્ર|e?ma(?:thi)?$|jema|tema|ochh|vadh|less|more|fewer|only|khali|matra|સુધાર|બદલ|ભૂલ|ખોટ|ફેરફાર|sudhar|badal|bhul|correct|change|wrong|edit|सिर्फ|केवल|कम|इनमें|उनमें)/i, // never a man's name
+      half: /1\s?½|1\s1\/2|½|1\/2(?!\/)|\.5/y,
+      date: /(?:તા(?:રીખ)?\.?\s*|date\s*|dt\.?\s*|tarikh\s*)?(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}\.\d{1,2}\.\d{2,4}|\d{1,2}\/\d{1,2}|\d{1,2}\s?(?:જાન્યુ|ફેબ્રુ|માર્ચ|એપ્રિલ|મે|જૂન|જુલાઈ|ઓગસ્ટ|ઑગસ્ટ|સપ્ટે|ઓક્ટો|ઑક્ટો|નવે|ડિસે|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z\u0A80-\u0AFF]*(?:\s\d{4})?)(?![\d])/iy,
+      let: /(?:(p|pr|pres|✓|✔\uFE0F?|✅|☑\uFE0F?|√)|(a|ab|abs|✗|✘|❌|✖\uFE0F?|x|×)|(h|hd|½))(?![a-z\d\u0900-\u097F\u0A80-\u0AFF])\.?/iy,
+      word: /[a-z\u0900-\u097F\u0A80-\u0AFF][a-z\u0900-\u097F\u0A80-\u0AFF'’]*/iy,
+      hon: rx('bha[iy]|bhen|ben|kaka|dada|ભાઈ|ભાઇ|બેન|બહેન|કાકા|દાદા|भाई|बहन|दादा'),
+      of: rx('નો|ની|ના|નું|ને|એ|no|na|ni|nu|ne|ae|e|का|की|के|को|ने'),
+      ppl: rx('મજૂરો?|મજુરો?|માણસો?|જણા?|કારીગરો?|કડિયા|કડીયા|મિસ્ત્રી|મેસ્ત્રી|બાઈ(?:ઓ)?|બાઇ|હેલ્પરો?|લેબર|majuro?|manas|jan[a]?|karigaro?|kadiya|mistr[iy]|bai|helpers?|labou?rs?|men|मजदूर|कारीगर|औरत|आदमी'),
+      money: /ઉપાડ|ખર્ચ|એડવાન્સ|ચ[ુૂ]કવ|આપ્ય|આપી|દીધ|₹|રૂપિ|હજાર|હિસાબ|ભાડ|ભાવ|બિલ|upad|kharch|advance|paid|payment|aa?py|₹|(?<![a-z])rs(?![a-z])|rupee|rupiya|bill|hisab|उपाड़|एडवांस|दिए|दिया|रुप/i,
+    };
+  })();
+  /**
+   * "Hira P, Ramila A, Jivan ½", "હીરા 1 + 2 OT", "OT: હીરા 2, રમીલા 3", "હીરા 2 કલાક, રમીલા 3 કલાક OT", "…, બંનેનો OT ડબલ", "હાજર હીરા, રમીલા, ગેરહાજર
+   * સંજય": a short mark, a heading and a word told once for several men are written out at each man, in words the reader knows. Only a stretch that tells
+   * of nothing but men and their day is touched, and only when it has such a thing in it; all else stays as it was typed.
+   */
+  function lnRoll(text, P) {
+    if (text.length > 6000) return text;
+    // "બધા P": all are there
+    text = text.replace(/((?:^|[\n,.;])\s*(?:[^\n,.;]*?(?:સિવાય(?:ના)?|sivay(?:\s+na)?)\s+)?(?:બાકી(?:ના|ની)?\s+|baki\s+(?:na\s+)?)?(બધા[ંય]?|બધી|badha|all|everyone|सब)\s*[-:=]?\s*)(?:p|✓|✔\uFE0F?|✅)(?=\s*(?:$|[\n,.;]))/gi, (m, a, w) => a + (/[\u0A80-\u0AFF]/.test(w) ? 'હાજર' : /[\u0900-\u097F]/.test(w) ? 'हाजिर' : /^b/i.test(w) ? 'hajar' : 'present'));
+    const memo = new Map(),
+      seen = new Map();
+    // what a word is as a man: {t: 'l' a man of the list, 'c' a crew counted by heads, 'g' another crew, 'u' a name in no list, '' none}
+    const man = (w0) => {
+      if (seen.has(w0)) return seen.get(w0);
+      let w = w0.toLowerCase();
+      if (/[\u0900-\u097F]/.test(w)) w = String(tongue(w)).trim();
+      const o = { t: '', ids: [] };
+      seen.set(w0, o);
+      if (!w || /\s/.test(w) || w.length < 2 || ROLL.no.test(w0)) return o;
+      const X = word1(w, P, memo),
+        E = P.filter((e) => X.ids.has(e.id)),
+        labs = E.filter((e) => e.kind === 'l'),
+        gangs = E.filter((e) => e.kind === 'g');
+      if (X.num || X.item || X.cat || X.unit || X.small || X.ppl) return o;
+      if (X.name === 'l' || (X.part && labs.length)) Object.assign(o, { t: 'l', ids: labs.map((e) => e.id) });
+      else if (X.name === 'g') Object.assign(o, labs.length ? { t: 'l', ids: labs.map((e) => e.id) } : { t: gangs.every((e) => (gangOf(e.id) || {}).md === 'count') ? 'c' : 'g', ids: gangs.map((e) => e.id) });
+      else if (!X.name && !X.part && !X.work && !X.tags.length && bareName(w).length >= 3 && !NOMAN.test(w) && !NOTNAME.test(w) && !VERB.test(w) && !NOGOOD.test(w) && !OPENW.test(w) && !LINKW.test(w)) o.t = 'u';
+      else if (X.name === 'u') o.t = 'u';
+      return o;
+    };
+    /* ---------- its words, one by one ---------- */
+    const T = [],
+      ser = new Set();
+    {
+      let k = 0;
+      const L = text.split('\n').map((l) => {
+        const m = /^(\s*)(\d{1,2})\s+(?=[a-z\u0900-\u097F\u0A80-\u0AFF])/i.exec(l),
+          o = m ? { n: Number(m[2]), at: k + m[1].length } : null;
+        k += l.length + 1;
+        return o;
+      });
+      const N = L.filter(Boolean);
+      if (N.length > 1 && N.every((x, j) => x.n === j + 1)) for (const x of N) ser.add(x.at);
+    }
+    let i = 0;
+    const at = (re, k) => {
+      re.lastIndex = k;
+      return re.exec(text);
+    };
+    const put = (k, v, n, how) => {
+      T.push({ k, v, how: how || '', i, j: i + n, raw: text.slice(i, i + n) });
+      i += n;
+    };
+    const gap = (k) => {
+      while (/[^\S\n]/.test(text[k] || '')) k++;
+      return k;
+    };
+    const last = (n) => T[T.length - n] || { k: 'sep', v: 'n' };
+    while (i < text.length) {
+      const c = text[i];
+      if (c === '\n') put('sep', 'n', 1);
+      else if (/\s/.test(c)) i++;
+      else if (/[,;|।]/.test(c) || (c === '.' && !/\d/.test(text[i + 1] || ''))) put('sep', ',', 1);
+      else if (/[:=()\-–—*•_"“”]/.test(c)) put('p', c, 1);
+      else if (c === '+') put('plus', 1, 1);
+      else if (c === '&') put('and', 1, 1);
+      else {
+        let pv = last(1);
+        for (let n = 1; pv.k === 'p'; n++) pv = last(n + 1);
+        const nm = ['name', 'hon', 'of'].includes(pv.k);
+        const no = last(1).k === 'sep' && last(1).v === 'n' && /\d{1,2}\s?[.)]\s+(?=[^\s\d])/y;
+        let m = null;
+        if (no && (m = at(no, i))) put('p', '#', m[0].length); // "1. Hira P"
+        else if (ser.has(i)) put('p', '#', /^\d+/.exec(text.slice(i, i + 3))[0].length);
+        else if (c === '/' && nm) put('p', '/', 1); // "Hira/P"
+        else if ((m = at(ROLL.tot, i))) put('tot', Number(m[1]), m[0].length);
+        else if (nm && (m = at(ROLL.half, i))) {
+          const v = /^1/.test(m[0]) && !/^1\/2/.test(m[0]) ? 1.5 : 0.5;
+          put('num', v, m[0].length);
+        } else if ((m = at(ROLL.date, i))) put('day', 2, m[0].length);
+        else {
+          const w = (at(ROLL.word, i) || [''])[0],
+            M = w ? man(w) : null;
+          const nw = ROLL.nw.map(([v, re]) => [v, at(re, i)]).find((x) => x[1]);
+          const of = nm && at(ROLL.of, i),
+            z = of ? gap(i + of[0].length) : 0;
+          if (nw) {
+            put('num', nw[0], nw[1][0].length);
+          } else if (M && 'lcg'.includes(M.t) && M.t) put('name', M, w.length);
+          else if (of && (/\d/.test(text[z] || '') || at(ROLL.ot, z) || ROLL.nw.some((x) => at(x[1], z)))) put('of', 1, of[0].length);
+          else if (of && /^(?:ને|ne|એ|ae|e|ने)$/i.test(of[0]) && (!/^(?:ને|ne)$/i.test(of[0]) || !'lcg'.includes((man((at(ROLL.word, z) || ['-'])[0]) || {}).t || '-'))) put('of', 1, of[0].length); // "હીરા ને …": to him; "હીરા ને રમીલા": and
+          else if (nm && last(1).k !== 'p' && (m = at(ROLL.hon, i))) put('hon', 1, m[0].length);
+          else {
+            const x = ROLL.X.find((y) => (m = at(y.re, i)) && m[0]);
+            if (x) put(x.k, x.v, m[0].length, x.how);
+            else if ((m = at(ROLL.ot, i))) put('ot', 1, m[0].length);
+            else if ((m = at(ROLL.more, i)) && /^\s*\d/.test(text.slice(i + m[0].length))) put('ot', 1, m[0].length, 'x');
+            else if ((m = at(ROLL.num, i))) put('num', Number(m[0]), m[0].length);
+            else if ((m = at(ROLL.let, i)) && (nm || /^[:=\-–—]/.test(text.slice(gap(i + m[0].length))))) put('mark', m[1] ? 'P' : m[2] ? 'A' : 'H', m[0].length, 'let');
+            else if (M && M.t === 'u') put('name', M, w.length);
+            else put('x', 0, Math.max(1, w.length || (/^\S+/.exec(text.slice(i)) || ['x'])[0].length));
+          }
+          // a figure: hours, heads, or a bare one
+          const t = last(1);
+          if (t.k === 'num' && t.j === i) {
+            const k = gap(i),
+              h = at(ROLL.hr, k),
+              p = Number.isInteger(t.v) && at(ROLL.ppl, k);
+            if (h) {
+              i = k;
+              Object.assign(t, { k: 'hrs', j: k + h[0].length, how: /^h\b/i.test(h[0]) ? 'h' : '' });
+              i = t.j;
+              const g = gap(i),
+                x = at(ROLL.more, g);
+              if (x) {
+                i = g;
+                put('ot', 1, x[0].length, 'x');
+              }
+            } else if (p) {
+              Object.assign(t, { k: 'crew', j: k + p[0].length });
+              t.raw = text.slice(t.i, t.j);
+              i = t.j;
+            } else if (at(ROLL.ot, k)) Object.assign(t, { k: 'hrs', how: 'h' });
+          }
+        }
+      }
+    }
+    if (!T.some((t) => t.k === 'name' && t.v.t !== 'u')) return text;
+    /* ---------- stretches that tell of nothing else ---------- */
+    const segs = [];
+    let sg = { t: [], b: 'n' },
+      line = 0;
+    const end = (b) => {
+      if (sg.t.length) segs.push(Object.assign(sg, { line }));
+      sg = { t: [], b: sg.t.length ? b : b === 'n' || sg.b === 'n' ? 'n' : b };
+    };
+    for (const t of T) {
+      if (t.k === 'sep' || t.k === 'and') {
+        end(t.k === 'and' ? '&' : t.v);
+        if (t.v === 'n' && t.k === 'sep') line++;
+      } else sg.t.push(t);
+    }
+    end('n');
+    const good = (s) => !s.t.some((t, k) => t.k === 'x' || (t.k === 'mark' && t.how === 'word' && !s.t.slice(0, k).some((y) => y.k === 'name')));
+    // "ઉપાડ" on a line of its own: the figures under it are money, not days
+    const hasMoney = segs.some((s) => {
+      const r = text.slice(s.t[0].i, s.t[s.t.length - 1].j);
+      return !good(s) && ROLL.money.test(r) && !/\d{2}/.test(r);
+    });
+    const out = [];
+    let pos = 0;
+    for (let a = 0; a < segs.length; a++) {
+      if (!good(segs[a])) continue;
+      let z = a;
+      while (z + 1 < segs.length && good(segs[z + 1])) z++;
+      const run = segs.slice(a, z + 1),
+        s = rollOut(run, text, hasMoney);
+      const f = run[0].t[0].i,
+        l = run[run.length - 1].t,
+        e = l[l.length - 1].j;
+      if (s !== null) {
+        out.push(text.slice(pos, f), s);
+        pos = e;
+      }
+      a = z;
+    }
+    return pos ? out.concat(text.slice(pos)).join('') : text;
+  }
+  /** One such stretch written out, each man with his own words; null: nothing in it needs that, or it does not add up. */
+  function rollOut(run, text, money) {
+    const DAY = { P: 1, A: 0, H: 0.5 };
+    const val = (v) => (typeof v === 'number' ? v : DAY[v]);
+    let need = run.length > 1 && run.some((s) => s.t.some((t) => t.v === '#')); // "1. Hira …": its number is no figure
+    /* its parts in order: N a name, M what is told of him, H a heading, D a day, R "the rest", A "for all of them" */
+    const I = [];
+    let tot = null;
+    for (let si = 0; si < run.length; si++) {
+      const sg = run[si],
+        ts = sg.t,
+        names = ts.some((t) => t.k === 'name');
+      if (ts.some((t) => t.k === 'none')) {
+        if (names || I.length) return null;
+        need = true; // "Sr No Name Attendance"
+        continue;
+      }
+      if (ts.some((t) => t.k === 'tot')) {
+        if (ts.length > 1 || tot || si < run.length - 1) return null;
+        tot = ts[0];
+        need = true;
+        continue;
+      }
+      if (ts.some((t) => t.k === 'rest') || (!names && ts.some((t) => t.k === 'all') && ts.some((t) => t.k === 'mark' && t.how === 'plain'))) {
+        if (names) return null;
+        I.push({ k: 'R', raw: text.slice(ts[0].i, ts[ts.length - 1].j), line: sg.line });
+        continue;
+      }
+      let M = null,
+        before = !names;
+      const all = !names && ts.some((t) => t.k === 'all');
+      const open = () => {
+        if (!M) {
+          M = { k: 'M', line: sg.line, si, b: sg.b };
+          I.push(M);
+        }
+        return M;
+      };
+      for (let k = 0; k < ts.length; k++) {
+        const t = ts[k];
+        if (t.k === 'name') {
+          const p = I[I.length - 1],
+            pt = ts[k - 1] || {};
+          if (p && p.k === 'N' && p.si === si && (pt.k === 'name' || pt.k === 'hon') && (t.v.t === 'u' ? p.n < 3 : p.t !== 'u' && t.v.ids.some((x) => p.ids.includes(x)))) {
+            p.raw = text.slice(p.i, t.j);
+            p.n++;
+            if (t.v.t !== 'u') p.ids = p.ids.filter((x) => t.v.ids.includes(x));
+          } else {
+            if (p && p.k === 'M' && p.si === si && I.some((x) => x.k === 'N' && x.si === si)) {
+              // men with no comma between them; a word in no list may be anything there, but behind a short mark
+              if (t.v.t === 'u' && p.how !== 'let' && p.dig === undefined) return null;
+              need = true;
+            }
+            I.push({ k: 'N', t: t.v.t, ids: t.v.ids, raw: t.raw, i: t.i, n: 1, si, line: sg.line, to: /(?:ને|(?<=[a-z]{2})ne)$/i.test(t.raw) && bareName(t.raw.toLowerCase()) !== t.raw.toLowerCase() });
+          }
+          M = null;
+          before = true;
+        } else if (t.k === 'hon') {
+          const p = I[I.length - 1];
+          if (p && p.k === 'N') p.raw = text.slice(p.i, t.j);
+        } else if (t.k === 'day') {
+          if (I.some((x) => x.k === 'N' && x.si === si)) {
+            if (I.some((x) => x.k !== 'N')) return null;
+            I.unshift({ k: 'D', raw: t.raw, line: sg.line, si }); // "હીરા આજે ડબલ": the day before the man
+          } else I.push({ k: 'D', raw: t.raw, line: sg.line, si });
+          M = null;
+        } else if (t.k === 'all' && names && M && ts.slice(k + 1).some((x) => ['hrs', 'way', 'dbl'].includes(x.k)) && !ts.slice(k + 1).some((x) => x.k === 'name')) {
+          // "… 3 કલાક OT બંનેનો ડબલ", in one breath: for all that were told
+          M = { k: 'A', line: sg.line, si, b: sg.b };
+          I.push(M);
+          need = true;
+        } else if (['p', 'fill', 'of', 'all'].includes(t.k)) {
+          if (t.k === 'of' && /^(?:ને|ne|को)$/i.test(t.raw) && I.length && I[I.length - 1].k === 'N') I[I.length - 1].to = true;
+        } else {
+          const m = open();
+          if (t.k === 'mark') {
+            if (m.d !== undefined) return null;
+            m.d = val(t.v);
+            m.how = t.how;
+          } else if (t.k === 'dbl') {
+            if (m.dbl && m.way) return null;
+            if (m.dbl) m.way = { x: t.v }; // "double + 2 hrs OT double"
+            else Object.assign(m, { dbl: t.v, dbl1: !m.plus }); // before a plus sign: the day
+          } else if (t.k === 'head') {
+            if (before && names && I.some((x) => x.k === 'N' && x.si === si) && m.d === undefined) Object.assign(m, { d: 1, how: 'plain' });
+            else m.g = true;
+          } else if (t.k === 'num') {
+            if (m.h === undefined && ((m.ot && m.dig === undefined) || (m.plus && (m.d !== undefined || m.dig !== undefined)))) Object.assign(m, { h: t.v, order: !m.plus });
+            else if (m.dig === undefined && m.d === undefined && m.h === undefined) m.dig = t.v;
+            else return null;
+          } else if (t.k === 'hrs') {
+            if (m.h !== undefined) {
+              // "8 કલાક + 2 OT": a whole day and its overtime
+              if (!m.plus || m.ot || m.d !== undefined || m.dig !== undefined || ![hpd(), hpd() / 2].includes(m.h)) return null;
+              Object.assign(m, { d: m.h === hpd() ? 1 : 0.5, how: 'shift' });
+            }
+            m.h = t.v;
+            if (t.how) need = true;
+          } else if (t.k === 'crew') {
+            m.crew = (m.crew ? m.crew + ' ' : '') + t.raw;
+          } else if (t.k === 'way') {
+            if (m.way) return null;
+            m.way = t.v;
+          } else {
+            m[t.k] = true; // ot, plus, count
+            if (t.how === 'x') need = true;
+          }
+        }
+      }
+      if (all) {
+        const m = I[I.length - 1];
+        if (m && m.k === 'M' && m.si === si) m.k = 'A';
+        else return null;
+      }
+    }
+    if (!I.some((x) => x.k === 'N')) return null;
+    for (const m of I)
+      if ((m.k === 'M' || m.k === 'A') && m.dbl) {
+        if (m.plus && m.dbl1 && m.k === 'M' && m.d === undefined && m.dig === undefined) Object.assign(m, { d: m.dbl, how: 'dbl' });
+        else if (m.ot || m.h !== undefined || m.k === 'A' || m.count || m.dig !== undefined) m.way = m.way || { x: m.dbl }; // "હીરા 2 ડબલ", under a heading of overtime
+        else if (m.d === undefined && m.dig === undefined) Object.assign(m, { d: m.dbl, how: 'dbl' });
+        else return null;
+      }
+    // a heading, or the way for all that were told: "OT:", "OT ડબલ ગણવો"
+    const N1 = (k) => I.slice(k + 1).some((x) => x.k === 'N');
+    I.forEach((m, k) => {
+      if (m.k !== 'M' || m.h !== undefined || m.d !== undefined || m.dig !== undefined || m.crew) return;
+      const own = I.slice(0, k).reverse().find((x) => x.si === m.si && x.k === 'N');
+      if (own) return;
+      if (m.g || (m.ot && !m.count && N1(k))) m.k = 'H';
+      else if (m.way) m.k = 'A';
+    });
+    /* each man with what is his */
+    const out = [];
+    let blk = [],
+      day = null,
+      head = {},
+      sub = [];
+    const flat = () => {
+      const L = sub;
+      sub = [];
+      if (!L.length) return true;
+      // "હીરા હાજર, 2 કલાક OT": more of the same men
+      const S = [];
+      for (const x of L) {
+        const p = S[S.length - 1];
+        if (x.k === 'M' && p && p.k === 'M') {
+          if (x.d !== undefined || x.dig !== undefined || x.crew || (x.h !== undefined && p.h !== undefined) || (x.way && p.way)) return false;
+          for (const f of ['h', 'ot', 'way', 'plus']) if (x[f] !== undefined) p[f] = x[f];
+        } else S.push(x);
+      }
+      const first = S[0].k === 'M',
+        fin = S[S.length - 1].k === 'M';
+      if (first === fin) return false;
+      const put = (n, m) => blk.push(Object.assign({}, { nm: n.raw, i: n.i, to: n.to, t: n.t, ids: n.ids, line: n.line, gd: !!head.g, hd: !!head.ot }, { d: m.d, how: m.how, dig: m.dig, h: m.h, ot: !!(m.ot || m.plus || (head.ot && (m.h !== undefined || m.dig !== undefined))), way: m.way || (head.ot ? head.way : undefined), crew: m.crew, plus: m.plus, order: m.order, m }));
+      let row = [];
+      if (fin)
+        for (const x of S)
+          if (x.k === 'N') row.push(x);
+          else {
+            if (row.some((n) => n.line !== x.line) && row.length > 1) return false;
+            if (row.length > 1 && day && !blk.length) need = true; // "ગઈકાલે હીરા, રમીલા, જીવણ આવ્યા"
+            for (const n of row) put(n, x);
+            row = [];
+          }
+      else {
+        let m = null;
+        const G = S.filter((x) => x.k === 'M').length;
+        for (const x of S)
+          if (x.k === 'M') m = x;
+          else put(x, m);
+        if (G > 1 || S[0].h !== undefined || S[0].how === 'let' || S[0].how === 'shift') need = true;
+      }
+      return true;
+    };
+    const close = () => {
+      if (!flat()) return false;
+      const R = blk;
+      blk = [];
+      const recs = R.filter((r) => r.nm);
+      // a figure alone: hours under a heading of overtime, heads of a crew, else the day's worth
+      const known = recs.some((r) => r.t !== 'u'),
+        told = recs.filter((r) => r.d !== undefined || (r.dig !== undefined && !r.hd) || r.crew).length;
+      recs.forEach((r, k) => {
+        if (r.dig === undefined || r.hd || r.gd || r.h !== undefined || r.d !== undefined) return;
+        let j = k;
+        while (j < recs.length && recs[j].dig !== undefined && recs[j].h === undefined && recs[j].d === undefined && recs[j].line === r.line) j++;
+        const q = recs[j];
+        if (q && q.line === r.line && q.h !== undefined && q.ot && q.d === undefined && q.dig === undefined && !q.crew && recs.slice(k, j).concat(recs.slice(0, k).filter((x) => x.asH)).some((x) => x.asH || ![0, 0.5, 1].includes(x.dig))) Object.assign(r, { h: r.dig, dig: undefined, asH: true, order: true });
+        // "હીરા 2 કલાક OT, રમીલા 3": the word was told with the first
+        const b = recs[k - 1];
+        if (r.dig !== undefined && b && b.line === r.line && b.h !== undefined && (b.ot || b.asH) && b.d === undefined && !b.crew && ![0, 0.5, 1].includes(r.dig)) Object.assign(r, { h: r.dig, dig: undefined, asH: true, order: true });
+      });
+      // "હીરાને દોઢ", "હીરાને 2": given to him, not his day
+      if (recs.some((r) => r.to && r.h === undefined && ((r.dig !== undefined && !r.hd) || r.how === 'dbl'))) return false;
+      if (recs.some((r) => (r.crew && r.t === 'u') || (r.crew && r.dig !== undefined))) return false; // heads are told of a crew
+      for (const r of recs) {
+        if (r.dig !== undefined && r.hd) {
+          if (r.h !== undefined || r.d !== undefined) return false;
+          Object.assign(r, { h: r.dig, dig: undefined });
+          need = true;
+        } else if (r.dig !== undefined) {
+          if (r.way && r.h === undefined) return false;
+          if (r.t === 'c') {
+            if (!Number.isInteger(r.dig) || r.dig < 1 || (!r.gd && r.h === undefined && (money || told < 2))) return false; // "કાળુ 12" alone is asked
+            r.crew = r.dig + ' men';
+          } else {
+            if (![0, 0.5, 1, 1.5, 2].includes(r.dig) || r.t === 'g' || !known || (!r.gd && r.h === undefined && (money || told < 2))) return false;
+            r.d = r.dig;
+          }
+          need = true;
+        } else if (r.how && r.how !== 'plain') {
+          if ((r.how === 'word' && told < 2 && !r.gd) || (['let', 'dbl', 'full', 'word'].includes(r.how) && r.t === 'u' && told < 2) || (r.how === 'let' && !known)) return false;
+          need = true;
+        }
+        if (r.plus || r.order) need = true;
+        if (r.h !== undefined && (!(r.h > 0 && r.h <= 16) || r.d === 0)) return false;
+      }
+      // "હીરા 2 કલાક, રમીલા 3 કલાક OT": the word that is told once is for the hours beside it too
+      recs.forEach((r, k) => {
+        if (r.h === undefined || r.ot) return;
+        let q = null;
+        for (let j = k + 1; j < recs.length && recs[j].h !== undefined && !q; j++) if (recs[j].ot) q = recs[j];
+        for (let j = k - 1; j >= 0 && recs[j].h !== undefined && !q; j--) if (recs[j].ot && !recs[j].got) q = recs[j];
+        if (!q) return;
+        Object.assign(r, { got: true, way: r.way || q.way });
+        need = true;
+      });
+      for (const r of recs) if (r.got) r.ot = true;
+      for (const r of recs)
+        if (r.h !== undefined && !r.ot) {
+          // "હીરા 10 કલાક": hours at work, which the card asks about
+          if (r.d !== undefined || r.way || r.crew || !known || !(recs.length > 1 || r.gd)) return false;
+          r.wh = need = true;
+        }
+      if (tot) {
+        const men = recs.reduce((n, r) => n + (r.crew ? (r.crew.match(/\d+/g) || []).reduce((x, y) => x + Number(y), 0) : r.nm && (r.d === undefined ? r.h !== undefined : r.d > 0) ? 1 : 0), 0),
+          sum = recs.reduce((n, r) => n + (r.crew ? (r.crew.match(/\d+/g) || []).reduce((x, y) => x + Number(y), 0) : r.d === undefined ? (r.h !== undefined ? 1 : 0) : r.d), 0);
+        if (![men, sum, recs.filter((r) => r.nm).length].some((x) => Math.abs(x - tot.v) < 0.01)) LN.tot = { said: tot.v, men, raw: tot.raw };
+      }
+      // the same man told twice: his day, and his overtime under its own heading
+      for (let k = recs.length - 1; k > 0; k--) {
+        const r = recs[k],
+          p = recs.slice(0, k).find((x) => (r.ids.length === 1 && x.ids.length === 1 ? x.ids[0] === r.ids[0] : x.nm.toLowerCase() === r.nm.toLowerCase()));
+        if (!p) continue;
+        if (r.d !== undefined || r.crew || p.h !== undefined || r.h === undefined || p.d === 0) return false;
+        Object.assign(p, { h: r.h, ot: true, way: r.way });
+        r.nm = '';
+        need = true;
+      }
+      // written in the tongue of the line it stands in, so that the rest of that line is read as before
+      const say = (r) => {
+        const a = text.lastIndexOf('\n', r.i - 1) + 1,
+          b = text.indexOf('\n', r.i),
+          l = text.slice(a, b < 0 ? text.length : b);
+        const w = ROLL.say[/[\u0A80-\u0AFF]/.test(l) ? 'gu' : /[\u0900-\u097F]/.test(l) ? 'hi' : (tgInit(), tgVote(l)) === 'en' ? 'en' : 'ro'];
+        const way = (x) => (x ? ' ' + (x.f ? w['f' + x.f] : w['x' + x.x]) : '');
+        return [r.nm, r.crew ? (/^\d+ men$/.test(r.crew) ? parseInt(r.crew, 10) + ' ' + w.men : r.crew) + ' ' + w[1] : r.d === undefined ? '' : w[r.d], r.wh ? num(r.h) + ' ' + w.wh : r.h !== undefined ? num(r.h) + ' ' + w.h + way(r.way) : r.ot ? w.ot + way(r.way) : ''].filter(Boolean).join(' ');
+      };
+      let ln = -1;
+      const L = [];
+      for (const r of R) {
+        const s = r.raw !== undefined ? r.raw : r.nm ? say(r) : '';
+        if (!s) continue;
+        L.push((L.length ? (r.line === ln ? ', ' : '\n') : '') + s);
+        ln = r.line;
+      }
+      if (L.length || day) out.push((day ? day + (L.length ? ' ' : '') : '') + L.join(''));
+      day = null;
+      return true;
+    };
+    for (let k = 0; k < I.length; k++) {
+      const x = I[k];
+      if (x.k === 'N' || x.k === 'M') sub.push(x);
+      else if (x.k === 'H') {
+        if (!flat()) return null;
+        head = x;
+        if (x.ot) need = true;
+      } else if (x.k === 'D') {
+        if (sub.length || blk.length) {
+          if (!close()) return null;
+          head = {};
+        }
+        // "આજની હાજરી", "today's attendance": the day itself
+        day = (day ? day + ' ' : '') + x.raw.replace(/^આજ\s?(?:નો|ની|ના|નું)$/, 'આજે').replace(/^(?:ગઈ\s?)?કાલ\s?(?:નો|ની|ના|નું)$/, 'ગઈકાલે').replace(/^a+j\s?n[iaou]$/i, 'aaje').replace(/^(?:gai\s?)?ka+l\s?n[iaou]$/i, 'gai kale').replace(/['’]?s$/i, '').replace(/^आज\s+की$/, 'आज');
+      } else if (x.k === 'R') {
+        if (!flat()) return null;
+        blk.push({ raw: x.raw, line: x.line });
+      } else {
+        // "બંનેનો OT ડબલ", "બધાનો 2 કલાક OT", "OT ડબલ ગણવો"
+        if (x.d !== undefined || x.dig !== undefined || x.crew) return null;
+        if (sub.length && sub[sub.length - 1].k === 'N') {
+          if (x.h === undefined) return null;
+          sub.push(Object.assign({}, x, { k: 'M', ot: true })); // "હીરા, રમીલા, બંનેને 2 કલાક OT"
+          continue;
+        }
+        if (!flat()) return null;
+        const to = blk.filter((r) => r.nm && (x.h !== undefined ? r.h === undefined && (r.crew || r.d > 0 || r.dig > 0) : (r.h !== undefined || r.ot) && !r.way));
+        if (!to.length || (x.h === undefined && !x.way) || blk.some((r) => r.raw !== undefined)) return null;
+        for (const r of to) Object.assign(r, x.h !== undefined ? { h: x.h, ot: true, way: x.way } : { way: x.way });
+        if (x.h === undefined && x.ot) for (const r of to) r.ot = true;
+        need = true;
+      }
+    }
+    if (!close() || !need) return null;
+    return out.join('\n');
+  }
   function lnPre(text) {
-    let s = lnParts(lnRefs(text));
+    // "hira double hajri", "Hira double attendance", "one and a half shift": his day's worth in English letters
+    text = text
+      .replace(/(^|[^\S\n]|[,.;\n])(?:d(?:ou|[aou])b+[aeu]*l[ei]?|(?:be|bey|do)(?=\s+ha))[^\S\n]+(?:ha+j[aeiou]*ri|ha+zi+ri|attendances?|shifts?|pa+li|dut(?:y|ies)|roj)(?![a-z])/gi, '$12 hajri')
+      .replace(/(^|[^\S\n]|[,.;\n])(?:1\.5|one\s+and\s+(?:a\s+)?half|1\s+and\s+(?:a\s+)?half|dedh)[^\S\n]+(?:ha+j[aeiou]*ri|ha+zi+ri|attendances?|shifts?|pa+li|dut(?:y|ies)|days?|roj)(?![a-z])/gi, '$1dodh hajri');
+    // "Hira hajar 2 કલાક OT", both scripts in one line: "hajar" is present, and a thousand only behind a number or before rupees
+    text = text
+      .split('\n')
+      .map((ln) =>
+        !/[\u0A80-\u0AFF]/.test(ln)
+          ? ln
+          : ln.replace(/((?:^|\s)\S+\s+)?(?<![a-z])ha+j+a+r(?![a-z])/gi, (m, pv, i, all) => {
+              const w = String(pv || '').trim().toLowerCase(),
+                aft = all.slice(i + m.length);
+              const n = /\d$/.test(w) || !!numWord(w) || /^(?:ek|be|tr[ae]n|char|pa+n?ch|chh?a?|sa+t|aa?th|nav|da[sh]+|agiyar|ba+r|pandar|vi+s|pachi+s|tri+s|chali+s|pacha+s|dodh|adhi|sava|sad[ai]|pona)$/.test(w);
+              return (pv || '') + (n || /^\s*(?:રૂપિયા|રૂ(?![\u0A80-\u0AFF])|₹|rs(?![a-z])|rupi|આપ્ય|આપી|ઉપાડ|ચ[ુૂ]કવ|ખર્ચી|upad|aa?p[yi]|kharchi)/i.test(aft) ? 'હજાર' : 'હાજર');
+            }),
+      )
+      .join('\n');
+    // a bill told in Hindi: by its Gujarati, when that is one of the shapes below
+    if (/[\u0900-\u097F]/.test(text))
+      text = text
+        .split('\n')
+        .map((ln) => {
+          if (!/[\u0900-\u097F]/.test(ln) || !/बिल|आर\s?ए(?![\u0900-\u097F])|टी\s?डी\s?एस|रिटें?ें?शन/.test(ln)) return ln;
+          const t = tongue(ln),
+            z = lnParts(lnRaNo(t));
+          return z === t ? ln : z;
+        })
+        .join('\n');
+    let s = lnParts(calm(lnBillQ, calm(lnRaNo, lnRefs(text))));
     // "2 લાખ પ્લસ GST", "1840000 plus gst 18%", "1500000 plus 18% gst"
     if (/gst|જી\.?\s?એસ\.?\s?ટી/i.test(s)) {
       s = s.replace(/(\d+(?:\.\d+)?)\s*(લાખ|હજાર|lakhs?|lacs?|hajar|hazar|thousand)\s*(?=(?:\+|plus|પ્લસ|વત્તા)\s*(?:\d{1,2}(?:\.\d+)?\s*(?:%|ટકા)\s*)?(?:gst|જી\.?\s?એસ))/gi, (m, a, b) => r2(Number(a) * (/^(?:લાખ|la)/i.test(b) ? 1e5 : 1000)) + ' ');
@@ -25186,6 +26157,8 @@ const MU = (() => {
     const E = '(?=\\s|$|[,.])',
       N = '(\\d[\\d,]*(?:\\.\\d+)?(?:\\s*(?:હજાર|લાખ))?)';
     const R = (x) => new RegExp(x, 'gi');
+    // "2 ટન સળિયા આવ્યા 1,16,000 ના": the sum belongs to them ("સળિયા" is a gang's name too, and its men come)
+    s = s.replace(/((?:સળિયા|સળીયા|સરિયા|સ્ટીલ|લોખંડ|tmt)\s+)(આવ(?:ી|્ય[ાોું]+))\s+((?:₹\s*)?\d[\d,]*(?:\.\d+)?(?:\s*(?:હજાર|લાખ))?(?:\s*રૂપિયા)?\s*(?:માં|ના|નું|નુ|નો|ની))(?=\s*(?:$|[,.;\n]))/gi, '$1$3 $2');
     s = s.replace(/(^|\s)compound\s*(?:wall|vol|val)(?=\s|$|ની|ના|માં)/gi, '$1કમ્પાઉન્ડ વોલ');
     // the words of an exception, whichever way it is said: "X સિવાય બધા હાજર"
     if (/બધ[ાીું]|બધાં|હાજર|આવ્યા|ગેંગ.*(?:આવી|આખી|પૂરી)/.test(s) && !/₹|રૂપિયા|આપ્ય|ચૂકવ|TDS|GST|ટીડીએસ/i.test(s)) {
@@ -25393,18 +26366,20 @@ const MU = (() => {
   function units(text, P) {
     text = String(text || '').replace(/[૦-૯]/g, (c) => GD.indexOf(c));
     text = text.replace(/(^|\n)(\s*(?:should|shall|can|could|may|must|did|do|does|have|has)\s+(?:i|we|he|she|they)\s[^\n?]*)(?=\n|$)/gi, '$1$2?'); // "should I pay 5000 to Kalu" asks
-    text = lnPct(lnPre(text));
+    text = calm((x) => lnRoll(x, P), text);
+    text = calm(lnOt, lnPct(lnPre(text)));
     text = text.replace(/((?:^|[\n,.])\s*[\u0A80-\u0AFFa-z]{2,}(?<!ને)\s+દોઢ)(?=\s*,[^\d\n.]*બાકી[^\d\n.]*હાજર)/gi, '$1 હાજરી'); // "હીરા દોઢ, બાકી બધા હાજર"
     // "ડીઝલ -500": no separator (a gap before the sign, none after it), and no range
     if (!LNQW.test(text)) for (const m of text.matchAll(/(^|[^\d\s]\s+|\n\s*)([-–−]\s?(?=\d)|(?:માઈનસ|માઇનસ|minus)\s+)(\d[\d,]*(?:\.\d+)?)(\s*(?:હજાર|લાખ|સો)(?![\u0A80-\u0AFF]{3}))?(?![\d\/-])/gi))
       if (!/^[-–]\s/.test(m[2]) && !LNNO.test(text.slice(0, m.index + m[1].length))) LN.m.set(r2(Number(m[3].replace(/,/g, '')) * (m[4] ? lnMul(m[4].trim()) || 1 : 1)), one1(m[2] + m[3] + (m[4] || '')));
     text = text.replace(/(^|\s)(?:માઈનસ|માઇનસ|minus)\s+(?=\d)/gi, '$1');
-    text = numPre(tongue(numPre(text)), /[a-z\u0900-\u097F]/i.test(text)).replace(/(\d[\d,]*\s*(?:નું|નુ|નો|ના|ની)\s+[\u0A80-\u0AFF]+)\s+(?:અને|ને)\s+((?:[\u0A80-\u0AFFA-Za-z]+\s+){0,2}[\u0A80-\u0AFF]+(?:ની|નો|ના)\s+(?:ગાડી|ટ્રક|ટ્રેક્ટર|ડમ્પર|ટ્રીપ)\s+આવ)/g, '$1. $2').replace(/(?:ઓવર\s?ટા[ઈઇ]મ|ઓટી|ઓ\.ટી\.?)\s+(\d+(?:\.\d+)?)\s*કલાક/g, '$1 કલાક ઓવરટાઈમ');
+    const ots = (x) => (LN.p.some((z) => z.ot) ? x.replace(new RegExp(LNSIGN, 'g'), (c) => ((lnP(c)[0] || {}).ot ? ' ' + lnP(c)[0].ot + ' ' : c)) : x); // see lnOt
+    text = ots(numPre(tongue(numPre(text)), /[a-z\u0900-\u097F]/i.test(text))).replace(/(\d[\d,]*\s*(?:નું|નુ|નો|ના|ની)\s+[\u0A80-\u0AFF]+)\s+(?:અને|ને)\s+((?:[\u0A80-\u0AFFA-Za-z]+\s+){0,2}[\u0A80-\u0AFF]+(?:ની|નો|ના)\s+(?:ગાડી|ટ્રક|ટ્રેક્ટર|ડમ્પર|ટ્રીપ)\s+આવ)/g, '$1. $2').replace(/(?:ઓવર\s?ટા[ઈઇ]મ|ઓટી|ઓ\.ટી\.?)\s+(\d+(?:\.\d+)?)\s*કલાક/g, '$1 કલાક ઓવરટાઈમ');
     text = text.replace(/((?:rmc|આરએમસી|આર\.?\s?એમ\.?\s?સી\.?|રેડી\s*મિક્સ)[^.;\n]*?)\s+(?:કોંક્રિટ|કોન્ક્રિટ|કોંક્રીટ|કોન્ક્રીટ|કોંક્રેટ|કોન્ક્રેટ)(?=\s+(?:આવ્યું|આવ્યુ|આવી|આવ્યો|\d))/gi, '$1');
     // "… Vijay અડધો બાકી બધા હાજર": the rest is another statement; "અડધા રોકડા બાકીના UPI": the other half
     text = text.replace(/(અડધ[ોીાું]ં?(?:\s+(?:દિવસ|રોજ))?|હાજર|આવ્ય[ોા]|આવી|રજા(?:\s+(?:પર|છે))?)\s+(?=(?:અને\s+|ને\s+)?બાકી(?:ના|નાં|ની)?\s+(?:બધ|બીજ))/g, '$1, ').replace(/(હાજર|અડધ[ોીા](?:\s+(?:દિવસ|રોજ))?)\s+(?:અને|ને)\s+(?=બાકી(?:ના|નાં|ની)?\s+[^,.\n\d]*ગેંગ[^,.\n\d]*હાજર)/g, '$1, ').replace(/(અડધ[ાીોું]ં?\s+[\u0A80-\u0AFFa-z]+(?:\s+(?:પે|pay))?(?:થી)?)\s*,?\s+(?:અને\s+|ને\s+)?બાકીન[ાીોું]ં?(?=\s+(?:રોકડ|કેશ|બેંક|બેન્ક|ચેક|upi|cash|bank|યુ|ફોન|ગ[ુૂ]ગલ|ઓનલા))/gi, '$1 અડધા');
     LN.txt = text;
-    text = breath(parted(pauses(lnHajri(lnPlain(text), P))), P);
+    text = breath(calm((x) => lulls(x, P), parted(pauses(lnHajri(lnPlain(text), P)))), P);
     const ps = cut(
       READY(
         String(text || '')
@@ -25860,6 +26835,7 @@ const MU = (() => {
       nt = LN.txt || '';
     LN.wb0 = LN.wb;
     LN.refs0 = LN.refs || [];
+    LN.net0 = LN.net || [];
     if (od.cards.length) res.answers = od.cards.concat(res.answers);
     try {
       // two shapes that used to be read wrongly without a word: they are read again in the form the reader knows
@@ -26344,8 +27320,24 @@ const MU = (() => {
     LN.txt = '';
     LN.wb = null;
     LN.parts = false;
+    LN.net = [];
     LN.refs = [];
+    LN.tot = null;
+    LN.bq = [];
     const U = units(text, P);
+    if (LN.tot) res.notes.push({ src: LN.tot.raw, why: 'કુલ ' + num(LN.tot.said) + ' કહ્યા, પણ ઉપરની હાજરીમાં ' + num(LN.tot.men) + ' માણસ થાય છે. કોઈ રહી ગયું?' });
+    // "RA-4 બિલ મૂક્યું 850000, TDS 17000 કપાશે": handed in or passed, and nothing came. No entry, whatever is told of its cuts
+    if (!U.some((u) => !u.q && u.t.some((t) => !t.used && (has(t, 'int', 'came') || has(t, 'int', 'got')))))
+      for (let i = 0; i < U.length; i++) {
+        if (U[i].q || !billOnly(U[i].t) || U[i].k.lab || U[i].k.vend) continue;
+        let j = i;
+        const cutsIn = (u) => !!u && !u.q && !u.k.lab && !u.k.vend && !u.k.item.length && u.t.some((t, z) => cutName(u.t, z));
+        while (cutsIn(U[j + 1])) j++;
+        if (j === i && !cutsIn(U[i])) continue; // the plain one is answered where it is read
+        const u = U[i];
+        U.splice(i--, j - i + 1);
+        res.notes.push({ src: u.src, why: BILLNOTE });
+      }
     billTalk(U, P);
     // "બે ટેન્કર મંગાવ્યા, 600 આપ્યા", "હાઇડ્રા મંગાવી હતી": called for and it came; only "મંગાવ્યા" alone may still be on the way
     U.forEach((u, i) => {
@@ -26544,6 +27536,7 @@ const MU = (() => {
         }
       }
       const nx = U[i + 1] && U[i + 1].first ? U[i + 1] : null;
+      if (!b.q && b.k.bare) b.nxt = U.slice(i + 1).find((x) => x.q || !x.k.bare); // see joins
       // "ભાડું 900, મહેસાણાથી સામાન લાવ્યા એનું": why the money went; it goes to the note
       if (a && !a.q && !b.q && a.k.whole && a.k.num && !b.k.num && WHYW.test(b.src.trim()) && b.src.trim().split(/\s+/).length > 1) {
         a.why = [a.why, b.src.trim().replace(WHYW, '').trim()].filter(Boolean).join(', ');
@@ -26749,10 +27742,10 @@ const MU = (() => {
         if (Math.abs(said - total) > 1) res.notes.push({ src: u.src, why: 'ઉપરની entry નો સરવાળો ' + money(total) + ' થાય છે, ' + money(said) + ' નહીં. કંઈ રહી ગયું?' });
         return;
       }
-      if (!c.head && c.amt && prev && !ownMoney(u) && !k.unk.length && !c.t.some((t) => (has(t, 'ppl') && /ને$/.test(t.w || '')) || /^(?:બધા|બધાને|બધાંને|દરેકને|સૌને)$/.test(t.w || '')) && !c.t.some((t) => t.open && !t.tags.length && !(t.ids && t.ids.size) && /(?:ના|નો|ની|નું)$/.test(t.w) && bareName(t.w) !== t.w)) Object.assign(c, { t: prev.concat(SEP(), c.t), inh: true });
+      if (!c.head && c.amt && prev && !ownMoney(u) && !k.unk.length && !newMan(c.t) && !c.t.some((t) => (has(t, 'ppl') && /ને$/.test(t.w || '')) || /^(?:બધા|બધાને|બધાંને|દરેકને|સૌને)$/.test(t.w || '')) && !c.t.some((t) => t.open && !t.tags.length && !(t.ids && t.ids.size) && /(?:ના|નો|ની|નું)$/.test(t.w) && bareName(t.w) !== t.w)) Object.assign(c, { t: prev.concat(SEP(), c.t), inh: true });
       const pg = gi && !G[gi - 1].q ? G[gi - 1] : null; // "ગઈકાલે કાળુના 8 મજૂર હતા અને આજે 9 મજૂર છે"
       if (!c.head && c.ppl && !c.amt && !k.gw && !k.who.size && prev && pg && pg.c.ppl && !pg.c.amt && u.day && pg.day && u.day !== pg.day && lineOf(u) === lineOf(pg)) Object.assign(c, { t: prev.concat(SEP(), c.t), inh: true });
-      if (!c.head && c.qty && !c.amt && mat) Object.assign(c, { t: mat.concat(SEP(), c.t), inh: true }); // "અંબુજા 200 થેલી … અને 150 થેલી"
+      if (!c.head && c.qty && !c.amt && mat && !I.has('ot') && !k.qty.every((x) => x === 'કલાક')) Object.assign(c, { t: mat.concat(SEP(), c.t), inh: true }); // "અંબુજા 200 થેલી … અને 150 થેલી"
       const nm = c.t.filter((t) => t.open && t.name && !has(t, 'cat') && !has(t, 'item'));
       prev = c.head && !c.qty && nm.length && !c.heads.some((h) => ['item', 'cat', 'work'].includes(h)) ? nm : c.head ? null : prev;
       if (c.head && !c.inh) mat = c.qty ? c.t.filter((t) => t.open && (t.name === 'pt' || has(t, 'item'))) : null;
@@ -27247,7 +28240,7 @@ const MU = (() => {
     out.sort((a, b) => a.lv - b.lv);
     return all ? out : out.filter((x) => !x.off);
   }
-  return { tongue, odd: tgOdd, near: tgNear, nameLike: (w) => protName(w), whenNext, orders, INKIND, DEDK, kinOf, manyOn, breath: (x) => breath(String(x || ''), people()), word1: (w) => { const o = word1(w, people(), new Map()); return Object.assign({}, o, { ids: [...o.ids.keys()] }); }, numIn, unit2, toBill, blank, fill, carry, hints, attRows, attRecs, setAttHand, perOf, snapOf, allItems, everyone, vendorsFor, KINDS, parse, choose, review, toRec, check, account, attendance: (v) => attOf(Object.assign({}, S.rec.get(v.split('|')[1]), { kind: v[0], name: nameOf(v.split('|')[1]) }), { f: todayISO(), t: todayISO(), l: 'આજે' }), learn, words, readLine: (x) => read(READY(x), people()), marks: READY, _: { rom, sim, fold, stems, readNum, people, whoIs, lookup, units, joins, snd, sFar, healOne, healKnown, healSplit, healVote, tgWords, tgVote, lk, healNames, healVoc, tgHealAll, healCond, protName, rateBook, cashAhead, payFirst, idleDays, kharchiAhead } };
+  return { tongue, odd: tgOdd, near: tgNear, nameLike: (w) => protName(w), whenNext, orders, INKIND, DEDK, kinOf, manyOn, breath: (x) => breath(String(x || ''), people()), roll: (x) => lnRoll(String(x || ''), people()), word1: (w) => { const o = word1(w, people(), new Map()); return Object.assign({}, o, { ids: [...o.ids.keys()] }); }, numIn, unit2, toBill, blank, fill, carry, hints, attRows, attRecs, setAttHand, perOf, snapOf, allItems, everyone, vendorsFor, KINDS, parse, choose, review, toRec, check, account, attendance: (v) => attOf(Object.assign({}, S.rec.get(v.split('|')[1]), { kind: v[0], name: nameOf(v.split('|')[1]) }), { f: todayISO(), t: todayISO(), l: 'આજે' }), learn, words, readLine: (x) => read(READY(x), people()), marks: READY, _: { rom, sim, fold, stems, readNum, people, whoIs, lookup, units, joins, snd, sFar, healOne, healKnown, healSplit, healVote, tgWords, tgVote, lk, healNames, healVoc, tgHealAll, healCond, protName, rateBook, cashAhead, payFirst, idleDays, kharchiAhead } };
 })();
 
 /* ---------- મુનિમજી on the screen ---------- */

@@ -221,8 +221,7 @@ def main(p):
     save(L, [dict(t='inc', a=850000, dd={'tds': 17000, 'ret': 42500}, n='2% TDS 5% રીટેન્શન')])
     L = 'GETCO એ 850000 આપ્યા 2% TDS કાપીને'
     box(L)
-    press('ના, તેમની પાસેથી આવ્યા')
-    chk('it came in after all: now the TDS is asked', not ready() and CUTQ in pg.inner_text('#mu-r'), pg.inner_text('#mu-r')[:500])
+    chk('the client gave, so it came (1.6.4): the TDS is asked at once', not ready() and CUTQ in pg.inner_text('#mu-r'), pg.inner_text('#mu-r')[:500])
     put('dd_tds', '17000')
     save(L, [dict(t='inc', a=850000, dd={'tds': 17000})])
     L = 'કાળુને 5000 ઉપાડ 2% કપાત'
