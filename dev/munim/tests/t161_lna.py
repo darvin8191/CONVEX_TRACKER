@@ -106,7 +106,7 @@ with sync_playwright() as p:
         ok(len(D) == n and z['t'] == t and (a is None or (z['a'] or 0) == a) and (not d or z['d'] == d) and z['ready'] == ready and (not q or any(q in w for w in z['ask'])), x, D)
     ok(ev(PARSE, 'અંબુજાને 5000 રોકડા ના UPI')[0]['m'] == 'upi', 'the later mode counts')
     D = ev(PARSE, '25/12/2026 ડીઝલ 2000'); ok(len(D) == 1 and D[0]['ready'] and any('હજી આવી નથી' in w for w in D[0]['warn']), 'the year was said: warned as before', D)
-    A = ev("MU.parse('29 Dec થી 4 Jan').answers.map(a => a.title)"); ok(A == ['ખર્ચ: 29 Dec થી 04 Jan'], 'days alone are days that have been', A)
+    A = ev("MU.parse('29 Dec થી 4 Jan').answers.map(a => a.title)"); ok(A == ['ખર્ચ: 29 Dec 2025 થી 04 Jan 2026'], 'days alone are days that have been', A)
     for i, (x, tap, want) in enumerate(T):
         ev('closeAllSheets()'); pg.wait_for_timeout(250)
         ev("window._b = new Map([...S.rec].map(([k, r]) => [k, r.u])); sheetMunim('')"); pg.wait_for_timeout(400); pg.fill('#mu-t', x); pg.wait_for_timeout(600)

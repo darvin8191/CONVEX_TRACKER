@@ -596,7 +596,7 @@ const MU = (() => {
     [/(?:રનિંગ|રનીંગ|\brunning)\s*(?:ફૂટ|ફુટ|ફીટ|ફિટ|feet|foot|ft)|\brft\b/g, ' rft '],
     [/(?:રનિંગ|રનીંગ|\brunning)\s*(?:મીટર|મિટર|met(?:er|re)s?|mt)/g, ' rmt '],
     [/(?:ઘન|ક્યુબિક|ક્યૂબિક|\bcubic|\bcu)\s*\.?\s*(?:ફૂટ|ફુટ|ફીટ|ફિટ|feet|foot|ft)|\bcuft\b/g, ' cft '],
-    [/(?:લા[ઇઈ]ટ|વીજળી|વિજળી)\s*(?:નું|નુ)?\s*બ[િી]લ/g, ' લાઇટબિલ '],
+    [/(?<![\u0A80-\u0AFF])(?:લા[ઇઈ]ટ|વીજળી|વિજળી|વીજ|વિજ|(?:યુ\.?\s?જી\.?\s?વી\.?\s?સી\.?\s?એલ\.?))\s*(?:નું|નુ)?\s*બ[િી]લ/g, ' લાઇટબિલ '],
     [/(મોબા[ઇઈ]લ|ફોન|નેટ|\bwi-?fi|વા[ઇઈ]\s?ફા[ઇઈ]|[ઇઈ]ન્ટરનેટ|\binternet|\bbroadband)\s*(?:નું|નુ|nu)?\s*(?:બ[િી]લ|bill|રિચાર્જ|recharge)/gi, ' મોબાઇલ '],
     [/(?:બેંક|બેન્ક|\bbank)\s*(?:નો|ના|no|na)?\s*(?:ચાર્જ[\u0A80-\u0AFF]*|charges?)/g, ' બેંકથી બેંકચાર્જ '],
     [/(?<![a-z\u0A80-\u0AFF])(?:sbi|hdfc|icici|axis|bob|pnb|kotak|indusind|yes|એસ\s?બી\s?[આઆ][ઈઇ]|એચ\s?ડી\s?એફ\s?સી|[આઆ][ઈઇ]\s?સી\s?[આઆ][ઈઇ]\s?સી\s?[આઆ][ઈઇ]|એક્સિસ|એક્સીસ)\s*(?:bank|બેંક|બેન્ક)?\s*(માંથી|માથી|માં|થી)(?![\u0A80-\u0AFF])/g, ' બેંક$1 '],
@@ -605,10 +605,10 @@ const MU = (() => {
     [/આવતી\s*કાલ(ે|નો|ની|ના|નું)?/g, ' આવતીકાલે '],
     [/(?:ગયા|ગયો|ગત|પાછલા|છેલ્લા)\s*મહિન(?:ે|ો|ાનો|ાની|ાના|ાનું|ામાં)/g, ' ગયામહિને '],
     [/(?:આ|ચાલુ)\s*મહિન(?:ે|ો|ાનો|ાની|ાના|ાનું|ામાં)/g, ' આમહિને '],
-    [/(?:ગયા|ગયું|પાછલા|છેલ્લા)\s*અઠવાડિય(?:ે|ું|ાનો|ાની|ાના|ામાં)/g, ' ગયાઅઠવાડિયે '],
+    [/(?:ગયા|ગયું|ગત|પાછલા|છેલ્લા)\s*અઠવાડિય(?:ે|ું|ાનો|ાની|ાના|ાનું|ાનુ|ામાં)/g, ' ગયાઅઠવાડિયે '],
     [/(?:ગયા|ગયું|ગત|પાછલા)\s*વર્ષ(?:ે|નો|ની|ના|નું|માં)?(?![\u0A80-\u0AFF])/g, ' ગયાવર્ષે '],
     [/(?:આ|ચાલુ)\s*વર્ષ(?:ે|નો|ની|ના|નું|માં)?(?![\u0A80-\u0AFF])/g, ' આવર્ષે '],
-    [/(?:આ|ચાલુ)\s*અઠવાડિય(?:ે|ું|ાનો|ાની|ાના|ામાં)/g, ' આઅઠવાડિયે '],
+    [/(?<![\u0A80-\u0AFF])(?:આ|ચાલુ)\s*અઠવાડિય(?:ે|ું|ાનો|ાની|ાના|ાનું|ાનુ|ામાં)/g, ' આઅઠવાડિયે '],
     [/(?:આજ|આજદિન|હજી|હજુ)\s*(?:સુધી|લગી)(?:માં|નો|ની)?/g, ' અત્યારસુધી '],
     [/અત્યાર\s*સુધી(?:માં|નો|ની)?|શરૂઆત\s*થી/g, ' અત્યારસુધી '],
     [/હાથ\s*ઉછીન/g, ' ઉછીન'],
@@ -842,7 +842,7 @@ const MU = (() => {
       .replace(/(^|[.\n]\s*)(?:અત્યારે|હમણાં)\s*,\s*/g, '$1')
       .replace(/,\s*(?:અત્યારે|હમણાં)\s*(?=[.\n]|$)/g, '')
       // "કાલની એન્ટ્રી બાકી છે, ચા પાણીના 180 થયા", "કાલનું લખ: …": the day of what follows
-      .replace(DAYHEAD, (m, pre, day, thing, todo, say, end, off, all) => (!thing && /^\s*(?:છે)?\s*$/.test(todo || '') && off > 0 && /ની(?:\s+છે)?\s*[,.:\n]?\s*$/.test(m) && /(?:આવી|આવ્ય|ગાડી|ટ્રીપ|ડમ્પર|ચલણ|ચલાણ|થેલી|ટન)/.test(all.slice(Math.max(0, off - 60), off)) ? m : /[,.:\n]/.test(end) || (thing && todo) || (todo && /\S/.test(todo)) || say ? pre + day + 'નો હિસાબ, ' : m))
+      .replace(DAYHEAD, (m, pre, day, thing, todo, say, end, off, all) => (/^\s*કેટલ/.test(all.slice(off + m.length)) ? m : !thing && /^\s*(?:છે)?\s*$/.test(todo || '') && off > 0 && /ની(?:\s+છે)?\s*[,.:\n]?\s*$/.test(m) && /(?:આવી|આવ્ય|ગાડી|ટ્રીપ|ડમ્પર|ચલણ|ચલાણ|થેલી|ટન)/.test(all.slice(Math.max(0, off - 60), off)) ? m : /[,.:\n]/.test(end) || (thing && todo) || (todo && /\S/.test(todo)) || say ? pre + day + 'નો હિસાબ, ' : m))
       .replace(/(\S+)\s+દિવસ\s+પહેલા(?:ં)?(?:નો|ની|નું|ના)\s+(?:હિસાબ|એન્ટ્રી|ખર્ચ|ખર્ચો)?\s*[,.:\n]?\s*(?=\S)/g, '$1 દિવસ પહેલા, ')
       // "18-12: ચા 180": a date at the head of a line, not "8-10 મજૂર"
       .replace(/(^|\n)\s*(\d{1,2})\s*-\s*(\d{1,2})(?=\s*[:,.\n]|\s+([\u0A80-\u0AFFa-z]+))/g, (m, a, d, mo, nx) => (Number(d) <= 31 && Number(mo) <= 12 && Number(mo) >= 1 && !(nx && (numWord(nx) || lookup(nx).tags.some((t) => ['unit', 'ppl', 'cur', 'dim'].includes(t.k)))) ? a + d + '/' + mo : m))
@@ -2445,6 +2445,331 @@ const MU = (() => {
   /** What else has a shape of its own (bill and RA number, grade, date) is marked in its place too: ⟦k:value⟧. */
   const ORD = { પહેલી: 1, પ્રથમ: 1, બીજી: 2, ત્રીજી: 3, ચોથી: 4, છઠ્ઠી: 6, છઠી: 6 };
   const MONRE = MONW.flatMap((w) => w.split('|')).sort((a, b) => b.length - a.length).join('|');
+  /* ---------- the stretch of days a question is about ----------
+   * "1 થી 31 ડિસેમ્બર", "15 તારીખ સુધી", "નવેમ્બરથી", "1 એપ્રિલ થી 31 માર્ચ", "2026-27 માં", "છેલ્લા 2 મહિનામાં": worked out in one place and written as
+   * its first and its last day, ⟦d:…⟧ થી ⟦d:…⟧, which every answer reads. Told without a year, the beginning is the last such day that has been, and the end is
+   * the first one after it. (Each day taken back by itself made "1 થી 31 ડિસેમ્બર", asked on the 25th, eleven months long.) "સુધી" counts from the first
+   * entry, or from the 1st where no month is told ("15 તારીખ સુધી"); "થી" and "પછી" alone run up to today. A day alone is read in shapes(). */
+  const PERQ = new RegExp('\\d\\s*[\\/-]|તારીખ|વાર|સોમ|મંગળ|બુધ|ગુર|શુક્ર|શનિ|રવિ|કાલે|દિવસ|મહિન|માસ|અઠવાડિય|વર્ષ|વરસ|સાલ|20\\d\\d|' + MONRE);
+  // what is still to be done, or owed ("5 તારીખ સુધી ભરવાનું છે?", "… સુધી કેટલા બાકી?"), is no stretch of days to add up
+  const PERPLAN = /(?:બાકી|વાન(?:ું|ુ|ા|ી|ો|ાં)|આવતા|આવતી|આવતાં|આવનાર[\u0A80-\u0AFF]*|યાદ|થશે|જોઈશે|જોઇશે|પડશે|આવશે|મળશે|હશે|જશે|રહેશે|ચાલશે|આપીશ|કરીશ|ભરીશ|ભવિષ્ય)(?![\u0A80-\u0AFF])/;
+  let PER; // the patterns, made once
+  function perPat() {
+    if (PER) return PER;
+    const END = '(?![\\u0A80-\\u0AFFa-z])',
+      BEG = '(?<![\\u0A80-\\u0AFFa-z])',
+      NB = '(?<![\\d.,:\\/-])',
+      CASE = '(?:ે|એ|ની|ના|નો|નું|નાં|માં)?',
+      ORDS = '(?:\\s*(?:મી|લી|જી|ઠ્ઠી|ઠી|st|nd|rd|th)' + END + ')?',
+      STOP = '(?=(?:થી|માંથી|પાસેથી|સુધી|પછી|પહેલા)|[^\\u0A80-\\u0AFFa-z]|$)', // a month's name ends here, or its postposition begins ("મે" is not "મેં")
+      MN = '(?<mon>' + MONRE + ')' + CASE + STOP,
+      YR = '(?:\\s*,?\\s*(?<y>20\\d\\d)(?![\\d\\/-]))?',
+      MAS = '(?:\\s*(?:મહિન(?:ો|ે|ા)|માસ)' + CASE + STOP + ')?',
+      TAR = 'તારીખ' + CASE + STOP,
+      WD = 'સોમ|મંગળ|બુધ|ગુરુ|ગુરૂ|શુક્ર|શનિ|રવિ',
+      THIW = '(?:થી|પાસેથી|thi|to|-|–)',
+      NUMS = '\\d{1,3}|એક|બે|ત્રણ|ચાર|પાંચ|છ|સાત|આઠ|નવ|દસ|બાર|પંદર|વીસ|દોઢ|અઢી',
+      HEAD = '(?<!\\d(?:\\s*(?:મી|લી|જી))?\\s*)તારીખ(?:ે)?';
+    const pre = (x) => new RegExp(x, 'g');
+    PER = {
+      // each kind of time, the longest first
+      pt: [
+        [NB + '(?<y>20\\d\\d)-(?<m>\\d\\d)-(?<d>\\d\\d)(?![\\d-])', 'dmy'],
+        [NB + '(?<d>\\d{1,2})[\\s.\\/-]+(?<m>\\d{1,2})[\\s.\\/-]+(?<y>20\\d\\d)(?!\\d)', 'dmy'],
+        [NB + '(?<d>\\d{1,2})[\\/-](?<m>\\d{1,2})[\\/-](?<yy>\\d\\d)(?![\\d.\\/-])', 'dmy'],
+        [NB + '(?<d>\\d{1,2})' + ORDS + '\\s*' + MN + YR, 'dm'],
+        [NB + '(?<d>\\d{1,2})\\/(?<m>\\d{1,2})(?![\\d.\\/-]|\\s*(?:ઇંચ|ઈંચ|inch|ફૂટ|ફુટ|mm))', 'dm'],
+        ['(?:' + BEG + '(?:(?<rel>આમહિને|ગયામહિને)|' + MN + YR + ')' + MAS + '\\s*)?' + NB + '(?<d>\\d{1,2})' + ORDS + '\\s*' + TAR, 'd'],
+        [NB + '(?:(?:નાણાકીય|નાણાંકીય|financial)\\s*)?(?:(?:વર્ષ|વરસ|સાલ|year|fy)\\s*)?(?<fy>20\\d\\d)\\s*[-–\\/]\\s*(?:20)?(?<fy2>\\d\\d)(?![\\d\\/-])(?:\\s*' + CASE + '\\s*(?:વર્ષ|વરસ|સાલ)' + CASE + ')?', 'fy'],
+        [BEG + '(?:(?<rel>આમહિને|ગયામહિને|(?:(?:આ|ગયા|ગત)\\s*)?મહિના(?:ના|ની)?)|' + MN + YR + MAS + ')\\s*(?:(?<ord>પહેલા|પહેલાં|પ્રથમ|શરૂઆતના|શરૂના|બીજા|ત્રીજા|ચોથા|છેલ્લા|છેલ્લાં)\\s*(?:(?<n>' + NUMS + ')\\s*(?<what>દિવસ)|(?<fort>પખવાડિય|અઠવાડિય)(?:ા|ે|ું))|(?<lw>ગયાઅઠવાડિયે))' + CASE + STOP, 'part'],
+        [BEG + '(?<y>20[2-3]\\d)\\s*(?:ના|ની|નો|નું)\\s*' + MN + MAS, 'm'],
+        [BEG + '(?<pre>(?:ગયા|ગત|પાછલા)\\s+)?' + MN + YR + MAS, 'm'],
+        [BEG + '(?:વર્ષ|વરસ|સાલ|year)\\s*(?<y>20[2-3]\\d)(?![\\d.\\/-])', 'y'],
+        [NB + '(?<y>20[2-3]\\d)(?![\\d.\\/-])(?:\\s*' + CASE + '\\s*(?:વર્ષ|વરસ|સાલ)' + CASE + STOP + '|(?=\\s*(?:માં|સુધી|લગી)' + END + '|\\s*થી\\s*(?:20[2-3]\\d|અત્યાર|હમણ|હાલ)))', 'y'],
+        [BEG + '(?:(?<rel>આમહિને|ગયામહિને|આઅઠવાડિયે|ગયાઅઠવાડિયે|આવર્ષે|ગયાવર્ષે)|(?<was>આ|ચાલુ|ગયા|ગત|પાછલા)\\s*(?<what>મહિન|માસ|અઠવાડિય|વર્ષ|વરસ)(?:ા|ે)?' + STOP + ')', 'rel'],
+        [BEG + '(?:છેલ્લ(?:ા|ાં|ો|ી|ે)|પાછલ(?:ા|ાં|ે))\\s+(?<n>' + NUMS + ')\\s*(?<what>મહિન|માસ|અઠવાડિય|વર્ષ|વરસ)(?:ા|ે|ું|ો)?' + CASE + STOP, 'last'],
+        [BEG + '(?<wd>' + WD + ')વાર' + CASE + STOP, 'wd'],
+        [BEG + '(?<day>ગઈકાલ|પરમદિવસ|આજ)(?:ે|ના|ની)?(?:\\s*(?:દિવસ(?:ે|ના)?|તારીખ))?' + STOP, 'day'],
+      ].map(([rx, k]) => [pre(rx), k]),
+      word: [
+        pre(BEG + '([\\u0A80-\\u0AFF]+)(\\s+)(?=(?:' + MONRE + ')(?:માં)?(?:થી|સુધી|પછી))'), // "સાત માર્ચથી"
+        pre(BEG + '([\\u0A80-\\u0AFF]+?)(\\s*(?:થી|અને|-|–)\\s*)(?=\\d{1,2}' + ORDS + '\\s*(?:તારીખ|' + MONRE + '))'), // "પાંચ થી 15 તારીખ"
+      ],
+      // "10 થી 20 તારીખ", "1 થી 31 ડિસેમ્બર", "તારીખ 10 થી 20", "સોમ થી શનિ": the first figure is a day as well
+      fix: [
+        [pre(HEAD + '\\s*' + NB + '(\\d{1,2})' + ORDS + '\\s*(' + THIW + '|અને)\\s*(\\d{1,2})(?!\\d|' + ORDS + '\\s*(?:તારીખ|[\\/.-]\\s*\\d|' + MONRE + '))(?!\\s*(?:લાખ|હજાર|સો|રૂ|₹|કલાક|વાગ|મિનિટ|થેલી|ગાડી|ટ્રીપ|ટન|કિલો|નંગ|મજૂર|માણસ|જણ|દિવસ|ટકા|%))'), '$1 તારીખ $2 $3 તારીખ'],
+        [pre(HEAD + '\\s*' + NB + '(\\d{1,2})(?=' + ORDS + '\\s*(?:થી|સુધી|લગી|પછી|બાદ|પહેલા|પહેલાં|અગાઉ)' + END + ')'), '$1 તારીખ'],
+        [pre(NB + '(\\d{1,2})' + ORDS + '\\s*' + THIW + '\\s*(?=\\d{1,2}' + ORDS + '\\s*તારીખ)'), '$1 તારીખ થી '],
+        [pre(NB + '(\\d{1,2})' + ORDS + '\\s*અને\\s*(?=\\d{1,2}' + ORDS + '\\s*તારીખ[^\\n]*વચ્ચે)'), '$1 તારીખ અને '],
+        [pre(BEG + '(' + WD + ')\\s*(?:થી|-|–)\\s*(' + WD + ')' + STOP), '$1વાર થી $2વાર'],
+        [pre('(' + MONRE + ')(' + CASE + ')\\s*' + THIW + '\\s*(\\d{1,2})-(0?[1-9]|1[0-2])(?![\\d.\\/-])'), '$1$2 થી $3/$4'],
+      ],
+      twoM: pre(NB + '(\\d{1,2})' + ORDS + '\\s*(' + THIW + '|અને(?=[^\\n]*વચ્ચે))\\s*(\\d{1,2})' + ORDS + '\\s*(' + MONRE + ')(' + CASE + ')' + STOP + '(?:\\s*,?\\s*(20\\d\\d)(?![\\d\\/-]))?'),
+      dash2: pre(NB + '(\\d{1,2})-(\\d{1,2})\\s*(થી|પાસેથી|to|–)\\s*(\\d{1,2})-(\\d{1,2})(?![\\d.\\/-])'),
+      thi: new RegExp('^\\s*(?:' + CASE + '\\s*(?:થી|પાસેથી|માંથી|thi|to)' + END + '(?:\\s*(?:લઈ|લઇ|માંડી|શરૂ\\s*કરી)(?:ને)?' + END + ')?|[-–])\\s*'),
+      dash: /^\s*[-–]/,
+      now: new RegExp('^\\s*(?:અત્યારસુધી|(?:અત્યારે?|હમણાં|હમણા|હાલ|હવે|આજની\\s*તારીખ|આજના\\s*દિવસ|આજે?)\\s*(?:સુધી|લગી|sudhi|tak))(?:માં|નો|ની|ના|નું|નાં)?' + END),
+      till: new RegExp('^\\s*' + CASE + '\\s*(?:સુધી|લગી|sudhi|tak)(?:માં|નો|ની|ના|નું|નાં|નુ)?' + END),
+      after: new RegExp('^\\s*(?:થી|પાસેથી|ે|ના|ની)?\\s*(?:પછી|બાદ|પછીથી|baad)(?:નો|ની|ના|નું|નાં)?' + END),
+      before: new RegExp('^\\s*(?:થી|પાસેથી|ે|ના|ની)?\\s*(?:(?:પહેલા|પહેલાં|પહેલે|પહલે|અગાઉ|પૂર્વે|pahela|pehle|pahle)(?:નો|ની|ના|નું|નાં)?(?!\\s*(?:(?:' + NUMS + ')\\s*દિવસ|પખવાડિય|અઠવાડિય))|પેલ(?:ા|ાં)(?=\\s*(?:કેટલ|કોણ|કોને|શું|ખર્ચ|$)))' + END),
+      and: /^\s*(?:અને|ને|and)\s*/,
+      nil: /^\s+(?:હતી\s+)?/, // "thi" of a line taken for Hindi
+      mid: new RegExp('^\\s*(?:ની|ના)?\\s*(?:વચ્ચે|દરમિયાન|દરમ્યાન)(?:નો|ની|ના|નું|નાં)?' + END),
+      turn: pre('(?<![\\u0A80-\\u0AFFa-z\\d])(?<!(?<![\\d.,])(?:0?[1-9]|[12]\\d|3[01])\\s*(?:મી|લી|જી|st|nd|rd|th)?\\s*)(' + MONRE + ')\\s*,?\\s+(\\d{1,2})(?:\\s*(?:મી|લી|જી)' + END + ')?(?:\\s*(?:થી|-|–)\\s*(\\d{1,2}))?(?![\\d\\/-]|[.,:]\\d)(?!\\s*(?:મી\\s*)?(?:તારીખ|થી|સુધી|થેલી|બોરી|ગાડી|ટ્રીપ|ફેરા|ફેરો|નંગ|કિલો|કિગ્રા|ટન|લિટર|લીટર|કલાક|ટેન્કર|ટ્રેક્ટર|ટ્રક|ડમ્પર|બ્રાસ|બંડલ|ફૂટ|ફુટ|મીટર|ઘન|મજ[ૂુ]ર|કારીગર|કડિયા|મિસ્ત્રી|બાઈ|બાયું|હેલ્પર|જણ|માણસ|હાજરી|દિવસ|વાગ|મિનિટ|હજાર|લાખ|સો(?![\\u0A80-\\u0AFF])|ટકા|રૂપિયા|રૂ|mm|kg|bag|એમએમ|ઇંચ|ઈંચ|x(?![a-z])|[%₹×+*]|\\/-))(?:\\s*,\\s*(?=20\\d\\d(?!\\d)))?'),
+      glue: pre('(?<!\\d)(?<!\\d[.,:\\/-])(\\d{1,2}' + ORDS + '\\s*(?:' + MONRE + ')(?:\\s*,?\\s*20\\d\\d)?)(?=(?:થી|વાળ(?:ો|ી|ા|ું|ુ))' + END + ')'),
+      bare: pre('\\d{1,2}\\s*(?:\\/\\s*\\d{1,2}(?:\\/(?:20)?\\d\\d(?!\\d))?|(?:મી|લી|જી|થી|st|nd|rd|th)?\\s*(?:' + MONRE + ')(?:' + CASE + '\\s*,?\\s*20\\d\\d(?!\\d))?)|(?:' + MONRE + ')\\s+\\d{1,2}(?!\\d)|(?:\\d{1,2}\\s*(?:થી|-|–|અને)\\s*)?\\d{1,2}\\s*(?:મી|લી|જી)?\\s*તારીખ'),
+      more: /^\s*(?:(?:કેટલ[\u0A80-\u0AFF]*\s+)?(?:વધારે|વધુ|ઓછ|વધ્ય|ઘટ્ય|ઉપર|મોટ|નીચે))/, // "ગયા મહિનાથી વધારે": compared with, not since
+    };
+    return PER;
+  }
+  /** "15 ડિસેમ્બરથી હીરાને 500": the postposition stands on the month's name. Apart from it the day is read as a day (it was taken for ₹15). */
+  const perGlue = (s) => s.replace(perPat().glue, '$1 ');
+  /** "ઓક્ટોબર 19: ડીઝલ 2000", "ડિસેમ્બર 5 થી 9": the month told first (the day was taken for ₹19). Only where another figure tells the money, or none is spoken of. */
+  const perTurn = (s) =>
+    s.replace(perPat().turn, (m, w, a, b, i, all) => {
+      const after = all.slice(i + m.length),
+        z = (all.slice(0, i) + ' ' + after).replace(/⟦[^⟧]*⟧/g, ' ');
+      if (!(a >= 1 && a <= 31) || (b && !(b >= 1 && b <= 31))) return m;
+      const more = /\d/.test(z) || z.split(/\s+/).some((x) => x && numWord(x));
+      if (!more && (w === 'મે' ? !/^\s*(?:$|[:,;)])/.test(after) : /(?:આપ્ય|આપી|ઉપાડ|ચ[ુૂ]કવ|ખર્ચી|લીધ|રૂપિયા|₹|જમા|ઉધાર)/.test(z))) return m;
+      return a + ' ' + w + (b ? ' થી ' + b + ' ' + w : '') + (/,\s*$/.test(m) ? ' ' : '');
+    });
+  /** "3/4 ઇંચ પાઇપ", "8/10 mm સળિયા", "1/2 ટન", "1/2 હાજર": a size, a part of a unit and half a day are no dates. */
+  const perSize = (s) =>
+    s.includes('/')
+      ? s
+          .replace(/(?<![\d.\/⟦:-])(\d{1,2}\/\d{1,2})\s*(ઇંચ|ઈંચ|ઇન્ચ|inch|"|″|mm|એમ\s?\.?એમ\.?|મીમી|સૂતર|સુતર)(?:ની|નો|ના|નું)?(?![\u0A80-\u0AFFa-z])/gi, (m) => ' ⟦n:' + m.trim().replace('/', '\u2044') + '⟧ ')
+          .replace(/(?<![\d.\/⟦:-])(\d{1,2}\/\d{1,2})(?=\s*(?:નો|ની|ના|નું)\s+(?:સળિય|સળીય|પાઇપ|પાઈપ|પ્લેટ|પટ્ટ|વાયર|વાયરિંગ|કેબલ|એંગલ|ચેનલ|પતર|ખીલ|સ્ક્રૂ|સ્ક્રુ|બોલ્ટ|નળ|એલ્બો))/g, (m) => ' ⟦n:' + m.replace('/', '\u2044') + '⟧ ')
+          .replace(/(?<![\d.\/⟦:-])1\/2\s*(?=(?:હાજર|હાજરી|દિવસ|રોજ|દાડો|દહાડો)(?![\u0A80-\u0AFF]))/g, 'અડધો ')
+          .replace(/(?<![\d.\/⟦:-])([13])\/([24])(?=\s*(?:ટન|બ્રાસ|કિલો|લિટર|લીટર|થેલી|બોરી|ગાડી|ટ્રીપ|ફૂટ|ફુટ|કલાક|ઘન|મીટર|ટેન્કર|ટ્રેક્ટર|ton|brass|kg)(?![\u0A80-\u0AFFa-z]))/gi, (m, x, y) => String(x / y))
+      : s;
+  // a sentence that says what was done or is so ("સોમવારથી શનિવાર JCB ચાલ્યું"): days beside it are those of an entry
+  const PERDONE = /(?:^|\s)(?:ચાલ(?:્ય[\u0A80-\u0AFF]*|ી|ે|ુ|ુઁ|ું|તું)|ભર(?:્ય[\u0A80-\u0AFF]*|ી|ાઈ|ાવ્ય[\u0A80-\u0AFF]*|ેલ[\u0A80-\u0AFF]*)|ખાલી|ખલાસ|ઉતાર[\u0A80-\u0AFF]*|ઉતર[\u0A80-\u0AFF]*|નાખ[\u0A80-\u0AFF]*|નાંખ[\u0A80-\u0AFF]*|લી(?:ધ[\u0A80-\u0AFF]*)|મોકલ[\u0A80-\u0AFF]*|મંગાવ[\u0A80-\u0AFF]*|લાવ(?:્ય[\u0A80-\u0AFF]*|ી)|કર(?:્ય[\u0A80-\u0AFF]*|ી|ાવ[\u0A80-\u0AFF]*|ેલ[\u0A80-\u0AFF]*)|થ(?:ય[\u0A80-\u0AFF]*|ઈ|ઇ|યેલ[\u0A80-\u0AFF]*)|પૂર[ુોીા]ં?|પુર[ુોીા]ં?|શરૂ|શરુ|બંધ|ગઈ|ગયો|ગયેલ[\u0A80-\u0AFF]*|નથી|નહીં|નહિ|છે|હત(?:ું|ો|ી|ા|ાં)|ગોઠવ[\u0A80-\u0AFF]*|બાંધ[\u0A80-\u0AFF]*|તોડ[\u0A80-\u0AFF]*|ખોદ(?:્ય[\u0A80-\u0AFF]*|ી|ાવ્ય[\u0A80-\u0AFF]*)|વાપર[\u0A80-\u0AFF]*|રહ્ય[\u0A80-\u0AFF]*|મૂક[\u0A80-\u0AFF]*|મુક[\u0A80-\u0AFF]*)(?=\s|$|[.,;!।])/;
+  /** `done`: an entry. Only from - to is read there, and only days that have been. */
+  function perRead(s, dayW = () => 0, done = false) {
+    if (!PERQ.test(s)) return s;
+    const X = perPat(),
+      T = todayISO(),
+      Y = Number(T.slice(0, 4)),
+      YM = T.slice(0, 7),
+      p2 = (n) => String(n).padStart(2, '0'),
+      ld = (y, m) => new Date(y, m, 0).getDate(),
+      at = (y, m, d) => y + '-' + p2(m) + '-' + p2(Math.min(d, ld(y, m))),
+      mon = (w) => MONW.findIndex((x) => x.split('|').includes(w)) + 1,
+      ymd = (ym, k) => addMonths(ym, k).split('-').map(Number),
+      dow = (d) => new Date(d + 'T12:00:00').getDay(),
+      days = (x, y) => Math.round((new Date(y + 'T12:00:00') - new Date(x + 'T12:00:00')) / 864e5),
+      month = (y, m) => ({ f: at(y, m, 1), t: at(y, m, 31) }),
+      s0 = s,
+      plan = done || PERPLAN.test(s);
+    for (const rx of X.word) s = s.replace(rx, (m, w, j) => (dayW(w) ? dayW(w) + j : m));
+    for (const [rx, w] of X.fix) s = s.replace(rx, w);
+    s = s.replace(X.twoM, (m, a, j, b, w, c, y) => {
+      if (!(a >= 1 && a <= 31 && b >= 1 && b <= 31)) return m;
+      const q = mon(w),
+        p = Number(a) > Number(b) ? ((q + 10) % 12) + 1 : q;
+      return a + ' ' + MONW[p - 1].split('|')[0] + (y ? ' ' + (p > q ? y - 1 : y) : '') + (j === 'અને' ? ' અને ' : ' થી ') + b + ' ' + w + c + (y ? ' ' + y : '');
+    });
+    s = s.replace(X.dash2, (m, a, b, j, c, d) => (a >= 1 && a <= 31 && b >= 1 && b <= 12 && c >= 1 && c <= 31 && d >= 1 && d <= 12 ? a + '/' + b + ' ' + j + ' ' + c + '/' + d : m));
+    /* ---- the times told, in their order ---- */
+    const P = [];
+    for (const [rx, k] of X.pt) {
+      rx.lastIndex = 0;
+      for (let m; (m = rx.exec(s)); ) {
+        const i = m.index,
+          j = i + m[0].length;
+        if (P.some((p) => i < p.j && j > p.i)) continue;
+        const g = m.groups,
+          d = Number(g.d || 0),
+          mo = g.mon ? mon(g.mon) : Number(g.m || 0),
+          p = { i, j, k: k === 'dmy' ? 'dm' : k, d, m: mo, y: Number(g.y || 0) || (g.yy ? 2000 + Number(g.yy) : 0) };
+        if (['d', 'dm'].includes(p.k) && !(d >= 1 && d <= 31)) continue;
+        if (p.k === 'dm' && !(mo >= 1 && mo <= 12)) continue;
+        if (k === 'd') {
+          p.rel = g.rel === 'આમહિને' ? 0 : g.rel ? -1 : null;
+          p.free = !mo && p.rel === null; // no month told with it
+        }
+        if (k === 'm') {
+          p.pre = !!g.pre;
+          p.may = /^મે$/.test(m[0]); // "મેથી" is a vegetable as well
+        }
+        if (k === 'fy') {
+          if ((Number(g.fy) + 1) % 100 !== Number(g.fy2)) continue;
+          p.y = Number(g.fy);
+        }
+        if (k === 'rel') {
+          const w = g.rel || (/^(?:આ|ચાલુ)$/.test(g.was) ? 'આ' : 'ગયા') + (/^(?:મહિન|માસ)$/.test(g.what) ? 'મહિને' : g.what === 'અઠવાડિય' ? 'અઠવાડિયે' : 'વર્ષે');
+          p.back = w.startsWith('ગયા') ? 1 : 0;
+          p.u = /મહિને$/.test(w) ? 'm' : /અઠવાડિયે$/.test(w) ? 'w' : 'y';
+        }
+        const count = () => Number(g.n) || { એક: 1, બે: 2, ત્રણ: 3, ચાર: 4, પાંચ: 5, છ: 6, સાત: 7, આઠ: 8, નવ: 9, દસ: 10, બાર: 12, પંદર: 15, વીસ: 20, દોઢ: 1.5, અઢી: 2.5 }[g.n];
+        if (k === 'part') {
+          // "ડિસેમ્બરના પહેલા 15 દિવસ", "મહિનાના છેલ્લા અઠવાડિયામાં": days from the month's beginning, or (negative) from its end
+          const no = { બીજા: 2, ત્રીજા: 3, ચોથા: 4 }[g.ord] || 1,
+            len = g.lw || g.fort === 'અઠવાડિય' ? 7 : g.fort ? 15 : count(),
+            end = !!g.lw || /^છેલ્લા/.test(g.ord || '');
+          if (!(len >= 1 && len <= 31) || (g.n && no > 1) || (g.fort === 'પખવાડિય' && no > 2)) continue;
+          p.rel = g.rel ? (/^(?:ગયા|ગત)/.test(g.rel) ? -1 : 0) : null;
+          p.cut = (y, m) => (end || (g.fort === 'પખવાડિય' && no === 2) ? { f: at(y, m, g.fort === 'પખવાડિય' ? 16 : Math.max(1, ld(y, m) - len + 1)), t: at(y, m, 31) } : { f: at(y, m, len * (no - 1) + 1), t: at(y, m, len * no) });
+        }
+        if (k === 'last') {
+          p.n = count();
+          p.u = /^(?:મહિન|માસ)$/.test(g.what) ? 'm' : g.what === 'અઠવાડિય' ? 'w' : 'y';
+        }
+        if (k === 'wd') p.w = ['રવિ', 'સોમ', 'મંગળ', 'બુધ', 'ગુરુ', 'શુક્ર', 'શનિ'].indexOf(g.wd === 'ગુરૂ' ? 'ગુરુ' : g.wd);
+        if (k === 'day') p.n = { ગઈકાલ: -1, પરમદિવસ: -2, આજ: 0 }[g.day];
+        P.push(p);
+      }
+    }
+    if (!P.length) return s0;
+    P.sort((a, b) => a.i - b.i);
+    /* ---- which days a time can be: all its turns, the earliest first ---- */
+    const turns = (p) => {
+      const o = [];
+      const one = (d) => o.push({ f: d, t: d });
+      if (p.k === 'dm') for (let y = p.y || Y - 3; y <= (p.y || Y + 1); y++) one(at(y, p.m, p.d));
+      if (p.k === 'd') {
+        if (p.rel !== null) one(at(...ymd(YM, p.rel), p.d));
+        else if (p.m) for (let y = p.y || Y - 3; y <= (p.y || Y + 1); y++) one(at(y, p.m, p.d));
+        else for (let k = -14; k <= 2; k++) one(at(...ymd(YM, k), p.d));
+      }
+      if (p.k === 'm') for (let y = p.y || Y - 3; y <= (p.y || Y + 1); y++) o.push(month(y, p.m));
+      if (p.k === 'part') {
+        if (p.rel !== null) o.push(p.cut(...ymd(YM, p.rel)));
+        else for (let y = p.y || Y - 3; y <= (p.y || Y + 1); y++) o.push(p.cut(y, p.m));
+      }
+      if (p.k === 'y') o.push({ f: p.y + '-01-01', t: p.y + '-12-31' });
+      if (p.k === 'fy') o.push({ f: p.y + '-04-01', t: p.y + 1 + '-03-31' });
+      if (p.k === 'wd') for (let k = -14; k <= 13; k++) if (dow(addDays(T, k)) === p.w && (!p.wk || (addDays(T, k) >= p.wk && addDays(T, k) <= addDays(p.wk, 6)))) one(addDays(T, k));
+      if (p.k === 'day') one(addDays(T, p.n));
+      if (p.k === 'rel') {
+        if (p.u === 'm') o.push(month(...ymd(YM, -p.back)));
+        if (p.u === 'w') {
+          const f = addDays(T, -((dow(T) + 6) % 7) - 7 * p.back); // the week starts on Monday
+          o.push({ f, t: addDays(f, 6) });
+        }
+        if (p.u === 'y') {
+          const y = Y - (Number(T.slice(5, 7)) < 4 ? 1 : 0) - p.back;
+          o.push({ f: y + '-04-01', t: y + 1 + '-03-31' });
+        }
+      }
+      if (p.k === 'last') {
+        const w = Math.floor(p.n),
+          back = (k) => at(...ymd(YM, -k), Number(T.slice(8)));
+        o.push({ f: addDays(p.u === 'w' ? addDays(T, -Math.round(7 * p.n)) : p.u === 'y' ? back(Math.round(12 * p.n)) : addDays(back(w), p.n > w ? -15 : 0), 1), t: T });
+      }
+      return o;
+    };
+    /** The day has to be one of its month where it begins a stretch ("31 થી 5 તારીખ" does not begin on 30 November). */
+    const real = (p, x) => !(p.k === 'd' && p.free) || Number(x.f.slice(8)) === p.d;
+    const past = (p) => {
+      const o = turns(p).filter((x) => real(p, x));
+      return o.filter((x) => (p.pre ? x.t < YM + '-01' : x.f <= T)).pop() || o[0];
+    };
+    const next = (p, d) => turns(p).find((x) => x.f >= d) || turns(p).find((x) => x.t >= d);
+    /** "31 તારીખ સુધી" asked on the 25th is the 31st of this month; on the 5th it is the one that has been. */
+    const near = (p) => {
+      const o = turns(p),
+        a = o.filter((x) => x.f <= T).pop(),
+        b = ['d', 'dm'].includes(p.k) ? o.find((x) => x.f > T && x.f.slice(0, 7) === YM) : null;
+      return !a || (b && (!p.free || days(T, b.f) < days(a.f, T))) ? b || o[0] : a;
+    };
+    const first = () => {
+      let d = '';
+      for (const r of S.rec.values()) if (!r.x && r.d && (r.t === 'att' || TYPES[r.t]) && (!d || r.d < d)) d = r.d;
+      return d;
+    };
+    const put = (f, t) => ' ⟦d:' + f + '⟧ ' + (!t ? 'થી અત્યારસુધી ' : t !== f ? 'થી ⟦d:' + t + '⟧ ' : '');
+    const upto = (p, d) => {
+      const a = p.k === 'd' ? d.slice(0, 8) + '01' : first();
+      return put(a && a < d ? a : d, d);
+    };
+    const since = (p, d) => {
+      const end = p.k === 'd' && !p.free ? at(...d.slice(0, 7).split('-').map(Number), 31) : ''; // "નવેમ્બરમાં 15 તારીખ પછી": to the end of that month
+      return d > T ? put(d, d) : end && end < T ? put(d, end) : put(d);
+    };
+    const gap = (p, q, rx) => {
+      const m = rx.exec(s.slice(p.j, q.i + 1));
+      return !!m && p.j + m[0].length === q.i;
+    };
+    /* ---- "આ મહિને … 1 થી 15 તારીખ": the month may stand elsewhere in the question ---- */
+    const tied = (p, n) => X.till.test(s.slice(p.j)) || X.after.test(s.slice(p.j)) || X.before.test(s.slice(p.j)) || (!X.dash.test(s.slice(p.j)) && X.thi.test(s.slice(p.j))) || (n > 0 && (gap(P[n - 1], p, X.thi) || (P[n - 1].k === p.k && gap(P[n - 1], p, X.nil))));
+    const mm = P.filter((p) => p.k === 'm' || (p.k === 'rel' && p.u === 'm'));
+    const c = mm.length === 1 && !mm[0].pre && !tied(mm[0], P.indexOf(mm[0])) ? mm[0] : null,
+      fd = c && P.find((p) => p.k === 'd' && p.free);
+    if (fd) Object.assign(fd, c.k === 'm' ? { m: c.m, y: c.y } : { rel: -c.back }, { free: false, far: true });
+    const drop = new Set(fd ? [c] : []);
+    const rw = P.find((p) => p.k === 'rel' && p.u === 'w'),
+      ry = P.find((p) => p.k === 'rel' && p.u === 'y');
+    if (rw && !tied(rw, P.indexOf(rw)) && P.some((p) => p.k === 'wd')) {
+      P.forEach((p) => p.k === 'wd' && (p.wk = turns(rw)[0].f));
+      drop.add(rw);
+    }
+    if (ry && !tied(ry, P.indexOf(ry)) && P.some((p) => ['m', 'dm'].includes(p.k) && !p.y)) {
+      const p = P.find((x) => ['m', 'dm'].includes(x.k) && !x.y),
+        y = Y - ry.back;
+      if ((p.k === 'm' ? month(y, p.m).f : at(y, p.m, p.d)) <= T) p.y = y;
+      p.far = p.k === 'dm';
+      drop.add(ry);
+    }
+    /* ---- how they stand to each other ---- */
+    let out = '',
+      e = 0;
+    for (let n = 0; n < P.length; n++) {
+      const p = P[n];
+      if (p.i < e) continue;
+      if (drop.has(p)) {
+        out += s.slice(e, p.i) + ' ';
+        e = p.j;
+        continue;
+      }
+      const rest = s.slice(p.j),
+        q = P[n + 1] && !drop.has(P[n + 1]) ? P[n + 1] : null;
+      let w = null,
+        j = p.j;
+      const eat = (rx) => {
+        const m = rx.exec(s.slice(j));
+        if (m) j += m[0].length;
+        return !!m;
+      };
+      const both = (tail) => {
+        let a = past(p);
+        if (q.y && !p.y && ['dm', 'm', 'd'].includes(p.k)) a = turns(p).filter((x) => real(p, x) && x.f <= turns(q)[0].t).pop() || a;
+        let b = a && next(q, a.f);
+        if (p.free && b && a.f === T && b.t > T) {
+          const a1 = turns(p).filter((x) => real(p, x) && x.f < T).pop(), // begins today: the one that is over is meant, if there was one
+            b1 = a1 && next(q, a1.f);
+          if (b1 && Number(b1.t.slice(8)) === q.d) [a, b] = [a1, b1];
+        }
+        if (!a || !b || b.t < a.f) return;
+        if (done && b.t > T) {
+          if (p.k !== 'wd' || q.k !== 'wd') return;
+          [a, b] = [a, b].map((x) => ({ f: addDays(x.f, -7), t: addDays(x.t, -7) })); // Monday to Saturday, told on a Friday: last week's
+        }
+        j = q.j;
+        tail.some(eat);
+        w = q.k === 'day' && q.n === 0 ? since(p, a.f) : put(a.f, b.t); // "… થી આજ (સુધી)"
+      };
+      if (q && (gap(p, q, X.thi) || (p.k === q.k && ['dm', 'd', 'm'].includes(p.k) && !p.pre && !q.pre && gap(p, q, X.nil))) && !X.more.test(s.slice(q.j))) both([X.till, X.mid]); // from - to ("to" itself may be lost on the way from English)
+      else if (q && gap(p, q, X.and) && ((X.mid.test(s.slice(q.j)) && (p.k === q.k || (p.k === 'd' && q.k === 'dm'))) || (p.k === 'm' && q.k === 'm' && !p.pre && q.m === (p.m % 12) + 1))) both([X.mid]); // "1 અને 15 ડિસેમ્બર વચ્ચે", "નવેમ્બર અને ડિસેમ્બરમાં"
+      else if (!plan && eat(X.till)) w = upto(p, near(p).t);
+      else if (!plan && eat(X.after)) w = since(p, addDays(past(p).t, 1));
+      else if (!plan && eat(X.before)) w = upto(p, addDays(past(p).f, -1));
+      else if (!plan && !X.dash.test(rest) && !(p.may && /^થી/.test(rest)) && eat(X.thi) && !/^\d/.test(s.slice(j)) && !X.more.test(s.slice(j))) {
+        eat(X.now);
+        w = since(p, past(p).f);
+      } else {
+        j = p.j;
+        if (done) continue;
+        if (['y', 'fy', 'last', 'part'].includes(p.k) || (p.k === 'm' && (p.y || p.pre))) w = put(past(p).f, past(p).t);
+        else if (p.far) w = put(past(p).f, past(p).f);
+      }
+      if (w === null) continue;
+      out += s.slice(e, p.i) + w;
+      e = j;
+    }
+    return e ? out + s.slice(e) : s0;
+  }
   function shapes(s) {
     const put1 = (k, v) => ' ⟦' + k + ':' + v + '⟧ ';
     if (LN.p.length) s = s.replace(new RegExp(LNSIGN, 'g'), (c) => (lnP(c)[0] && lnP(c)[0].ra ? put1('a', lnP(c)[0].say) : put1('n', c))); // see lnPct
@@ -2480,7 +2805,7 @@ const MU = (() => {
     // "2025-26 નું ભાડું 5000", "2025 નું ભાડું 5000": the year
     if (!LNQW.test(s)) {
       s = s.replace(/(?:(?<![\u0A80-\u0AFF])(?:વર્ષ|સાલ)\s+)?(?<![\d.\/-])(20\d\d)\s*[-–\/]\s*(?:20)?(\d\d)(?![\d\/-])(?:\s*(?:ના|ની|નો|નું|નુ)(?![\u0A80-\u0AFF]))?/g, (m, a, b) => ((Number(a) + 1) % 100 === Number(b) ? put1('n', a + '-' + b) : m));
-      s = s.replace(/(?<![\d.\/-])(20[2-3]\d)\s*(?:ના|ની|નો|નું|નુ)\s+(?=(?:ભાડ|વ્યાજ|વેર|ટેક્સ|વીમ|હપ્ત|પ્રીમિયમ))/g, (m, a, i, all) => (/\d|હજાર|લાખ|સો(?:\s|$)/.test(all.slice(0, i) + all.slice(i + m.length)) ? put1('n', a) : m));
+      s = s.replace(/(?<![\d.\/-])(20[2-3]\d)\s*(?:માં(?![\u0A80-\u0AFF])|(?:ના|ની|નો|નું|નુ)\s+(?=(?:ભાડ|વ્યાજ|વેર|ટેક્સ|વીમ|હપ્ત|પ્રીમિયમ|gst|tds|જીએસટી|ટીડીએસ|પગાર|હિસાબ|રિટર્ન|ઓડિટ|લાઇટબિલ)))/g, (m, a, i, all) => (/\d|હજાર|લાખ|સો(?:\s|$)/.test(all.slice(0, i) + all.slice(i + m.length)) && !new RegExp('(?:' + MONRE + ')\\s*$').test(all.slice(0, i)) ? put1('n', a) : m));
     }
     const T = todayISO();
     const real = (y, m, d) => {
@@ -2492,8 +2817,12 @@ const MU = (() => {
       Mo = Number(T.slice(5, 7));
     const past = LNQW.test(s);
     // in a question, and where nothing but a day is told ("29 Dec થી 4 Jan"), the day is one that has been
+    s = perTurn(perGlue(perSize(s)));
     const bare1 = s.replace(/⟦[^⟧]*⟧/g, ' ').replace(new RegExp('\\d{1,2}\\s*(?:\\/\\s*\\d{1,2}|(?:મી|લી|જી|થી|st|nd|rd|th)?\\s*(?:' + MONRE + '))|(?:' + MONRE + ')\\s+\\d{1,2}(?!\\d)', 'g'), ' ');
     const back = past || !(/\d|હાજર|આવ્ય|આવી|રજા|અડધ|આપ્ય|ચૂકવ/.test(bare1) || bare1.split(/\s+/).some((w) => w && numWord(w)));
+    const bare2 = s.replace(/⟦[^⟧]*⟧/g, ' ').replace(perPat().bare, ' ');
+    const told = !past && PERDONE.test(bare2);
+    const asked = !(/\d|હાજર|આવ્ય|આવી|રજા|અડધ|આપ્ય|ચૂકવ/.test(bare2) || bare2.split(/\s+/).some((w) => w && numWord(w)));
     const two2 = (d) => String(Number(d));
     /** A day and a month told without a year. A day of the next 31 days stays where it was said; one further ahead is last year's. */
     const noY = (d, mo, say) => {
@@ -2514,6 +2843,13 @@ const MU = (() => {
       else if (iso < addDays(T, -200)) LN.d.set(iso, { k: 'old', o: [nx && nx <= addDays(T, 31) ? nx : '', T].filter(Boolean) });
       return iso;
     };
+    /** Is the figure behind a day its year, or the money ("હીરાને 17 ડિસેમ્બરે 2000 આપ્યા" gave the year 2000 and no amount)? */
+    const yearIs = (y, all, m, iso) => {
+      if (Number(y) < Y - 7 || Number(y) > Y + 1) return false;
+      const z = all.replace(m, ' ').replace(/⟦[^⟧]*⟧/g, ' ');
+      if (!/[\u0A80-\u0AFFa-z]/i.test(z) || /(?<![\u0A80-\u0AFF])(?:જુઓ|જોવ|બતાવ|દેખાડ|ખોલ|કેટલ|શું|કોણ|કોને)/.test(z)) return true; // the day alone, or asked about
+      return /\d/.test(z) || z.split(/\s+/).some((w) => w && numWord(w)) || (iso <= addDays(T, 31) && !/(?:(?<![\u0A80-\u0AFF])(?:આપ્ય|આપી|ઉપાડ|ચ[ુૂ]કવ|ખર્ચી|લીધ|રૂપિયા|રૂ\.|જમા|ઉધાર|રોકડ|કેશ|બેંક|ભર્ય|થયા|ગયા|મોકલ)|₹|\/-|upi)/i.test(z));
+    };
     const fut = (t) => {
       LN.d.set(t, lnFut(t));
       return t;
@@ -2526,11 +2862,20 @@ const MU = (() => {
     };
     s = s.replace(new RegExp('([\\u0A80-\\u0AFF]+)(\\s+)(?=(?:' + MONRE + ')(?:ે|એ|ની|ના|નો|નું|માં)?(?![\\u0A80-\\u0AFFa-z])|તારીખ)', 'g'), (m, w, sp) => (dayW(w) ? dayW(w) + sp : m));
     s = s.replace(/(તારીખ(?:ે)?\s+)([\u0A80-\u0AFF]+)/g, (m, a, w) => (dayW(w) ? a + dayW(w) : m));
-    s = s.replace(/(?:તારીખ(?:ે)?\s*)?(?<![\d.])(\d{1,2})[\s.\/-]+(\d{1,2})[\s.\/-]+(20\d\d)(?!\d)/g, (m, d, mo, y) => {
-      const iso = real(Number(y), Number(mo), Number(d));
-      return iso ? put1('d', iso) : m;
-    });
+    if (back || asked)
+      try {
+        s = perRead(s, dayW, told); // a question: from - to, since, up to, before, after
+      } catch (e) {
+        console.error('munim', e); // the rest of the sentence is still read
+      }
     s = s.replace(/(?<![\d.:\/-])(20\d\d)-(\d\d)-(\d\d)(?![\d-])/g, (m, y, mo, d) => (real(Number(y), Number(mo), Number(d)) ? put1('d', m) : m)); // "2026-12-22"
+    s = s.replace(/(?:તારીખ(?:ે)?\s*)?(?<![\d.])(\d{1,2})([\s.\/-]+)(\d{1,2})([\s.\/-]+)(20\d\d)(?!\d)/g, (m, d, j1, mo, j2, y, at0, all) => {
+      const iso = real(Number(y), Number(mo), Number(d));
+      if (!iso) return m;
+      if (/[.\/-]/.test(j2) || yearIs(y, all, m, iso)) return put1('d', iso);
+      const t = /[.\/-]/.test(j1) ? noY(d, Number(mo), Number(d) + '/' + Number(mo)) : '';
+      return t ? put1('d', t) + y : m;
+    });
     // "12 12 ડીઝલ 2000": the day and the month, as far as one can tell
     s = s.replace(/^(\s*)(\d{1,2}) (\d{1,2})(?=\s+([\u0A80-\u0AFFa-z]+)[^\n]*(?:\d{2}|હજાર|સો))/, (m, sp, d, mo, w) => {
       const iso = back || Number(mo) > 12 || numWord(w) || lookup0(w) || /^(?:mm|એમએમ|મી|ના|ની|નું|નો)$/.test(w) ? '' : noY(d, Number(mo), d + ' ' + mo);
@@ -2547,7 +2892,7 @@ const MU = (() => {
       let iso = real(Y, Mo, Number(d));
       if (!iso || iso > T) {
         const p = addMonths(T.slice(0, 7), -1).split('-').map(Number);
-        iso = real(p[0], p[1], Number(d));
+        iso = real(p[0], p[1], Number(d)) || (back && Number(d) > 28 && Number(d) < 32 ? real(...addMonths(T.slice(0, 7), -2).split('-').map(Number), Number(d)) : '');
         const nx = real(Y, Mo, Number(d));
         if (iso && nx && !back) LN.d.set(iso, { k: 'old', o: [nx, T] }); // of last month, or has he the coming one in mind?
       }
@@ -2569,19 +2914,20 @@ const MU = (() => {
       const iso = noY(d, mo, w === 'આમહિને' ? 'આ મહિનાની ' + two2(d) + ' તારીખ' : two2(d) + ' ' + MONTHS_GU[mo - 1]);
       return iso ? put1('d', iso) : m;
     });
-    if (!back) s = s.replace(new RegExp('(?<![\\d.])(\\d{1,2})\\s*(?:મી\\s*)?(?:થી|-|–)\\s*(?=\\d{1,2}\\s*(?:મી\\s*)?(' + MONRE + ')(?![\\u0A80-\\u0AFFa-z]{3}))', 'g'), '$1 $2 થી '); // "10 થી 15 ડિસેમ્બર"
+    if (!back) s = s.replace(new RegExp('(?<![\\d.])(\\d{1,2})\\s*(?:મી\\s*)?(?:થી|-|–)\\s*(?=\\d{1,2}\\s*(?:મી\\s*)?(' + MONRE + ')(?!(?!(?:નું|નુ|નાં|માં|સુધી[\\u0A80-\\u0AFF]*)(?![\\u0A80-\\u0AFF]))[\\u0A80-\\u0AFFa-z]{3}))', 'g'), '$1 $2 થી '); // "10 થી 15 ડિસેમ્બર"
     for (let i = 0; i < 12; i++) {
       const w = MONW[i].split('|').sort((a, b) => b.length - a.length).join('|');
-      s = s.replace(new RegExp('(\\d{1,2})\\s*(?:મી|લી|જી|થી|st|nd|rd|th)?\\s*(?:' + w + ')(?:ે|એ|ની|ના|નો|નું|માં)?(?:\\s*(20\\d\\d)(?!\\d))?(?![\\u0A80-\\u0AFFa-z])', 'g'), (m, d, y) => {
-        const iso = y ? real(Number(y), i + 1, Number(d)) : noY(d, i + 1, two2(d) + ' ' + MONTHS_GU[i]);
-        return iso ? put1('d', iso) : m;
+      s = s.replace(new RegExp('(?<!\\d)(?<!\\d[.,])(\\d{1,2})\\s*(?:મી|લી|જી|થી|st|nd|rd|th)?\\s*(?:' + w + ')(?:ે|એ|ની|ના|નો|નું|માં)?(?:\\s*(20\\d\\d)(?!\\d))?(?![\\u0A80-\\u0AFFa-z])', 'g'), (m, d, y, at0, all) => {
+        const money = y && !yearIs(y, all, m, real(Number(y), i + 1, Number(d))),
+          iso = y && !money ? real(Number(y), i + 1, Number(d)) : noY(d, i + 1, two2(d) + ' ' + MONTHS_GU[i]);
+        return iso ? put1('d', iso) + (money ? y : '') : m;
       });
     }
     s = s.replace(/(?<![\d.])(\d{1,2})\s*(થી|અને|કે|-)\s*(?=\d{1,2}\s*(?:મી\s*)?તારીખ)/g, (m, a, j) => (Number(a) >= 1 && Number(a) <= 31 ? a + ' તારીખ ' + (j === '-' ? 'થી' : j) + ' ' : m));
     // "12મીએ", "પહેલીએ", "બારમીએ"
     s = s.replace(/(?<![\u0A80-\u0AFF])([\u0A80-\u0AFF]+(?:મી|લી|જી|થી))એ(?![\u0A80-\u0AFF])/g, (m, w) => (dayW(w) ? dayW(w) + ' તારીખે' : m));
     s = s.replace(/(?<![\d.,\/-])(\d{1,2})\s*(?:મી|લી|જી|થી|ઠ્ઠી|ઠી)એ(?![\u0A80-\u0AFF])/g, '$1 તારીખે');
-    s = s.replace(/(?<!\d)(\d{1,2})\s*(?:મી\s*)?(?:તારીખ(?:ે|નો|ની|ના|નું)?|tarikh)|(?:તારીખ|tarikh)\s*(\d{1,2})(?!\d)/g, (m, a, b) => {
+    s = s.replace(/(?<!\d)(?!(?:3[2-9]|[4-9]\d)\s*તારીખ(?:ે)?\s*\d{1,2}(?!\d)|\d{1,2}\s*તારીખ(?:ે)?\s*⟦d:)(\d{1,2})\s*(?:મી\s*)?(?:તારીખ(?:ે|નો|ની|ના|નું)?|tarikh)|(?:તારીખ|tarikh)\s*(\d{1,2})(?!\d)/g, (m, a, b) => {
       let iso = day(a || b);
       if (!iso && !past) {
         // "31 તારીખે" after a month of 30 days: the number is still a day, never money
@@ -2595,7 +2941,7 @@ const MU = (() => {
     });
     // "10 થી 15 તારીખ કાળુ 9 મજૂર": a card is of one day
     const rest = s.replace(/⟦[^⟧]*⟧/g, ' ');
-    if (!back && (/\d|હાજર|આવ્ય|આવી|રજા|અડધ|આપ્ય|ચૂકવ/.test(rest) || rest.split(/\s+/).some((w) => w && numWord(w))))
+    if (told || (!back && (/\d|હાજર|આવ્ય|આવી|રજા|અડધ|આપ્ય|ચૂકવ/.test(rest) || rest.split(/\s+/).some((w) => w && numWord(w))))) {
       s = s.replace(/⟦d:([\d-]+)⟧\s*(?:થી|-|–)\s*⟦d:([\d-]+)⟧(?:\s*(?:સુધી|લગી))?/g, (m, a, b) => {
         if (!(a < b)) return m;
         const o = [];
@@ -2603,6 +2949,11 @@ const MU = (() => {
         LN.d.set(b, { k: 'rng', say: fmtD(a) + ' થી ' + fmtD(b), o: o.length > 7 ? [a, b <= T ? b : T] : o.length ? o : [T] });
         return put1('d', b);
       });
+      s.replace(/⟦d:([\d-]+)⟧\s*થી(?![\u0A80-\u0AFF])(?!\s*(?:⟦d:|અત્યારસુધી))/g, (m, a) => {
+        if (a < T && !LN.d.has(a)) LN.d.set(a, { k: 'rng', say: fmtD(a) + ' થી', o: [a, T] });
+        return m;
+      });
+    }
     return s;
   }
   const TOK = /⟦[^⟧]*⟧|₹|\d[\d,]*(?:\.\d+)?(?:\s*[+*×]\s*\d[\d,]*(?:\.\d+)?)*|[a-z]+|[\u0A80-\u0AFF]+|\?|@/g;
@@ -2930,7 +3281,7 @@ const MU = (() => {
         continue;
       }
       if (W[i].w[0] === '⟦') {
-        el.push({ w: '', ph: W[i].w[1], val: W[i].w.slice(3, -1), tags: [], st: [] });
+        el.push({ w: '', ph: W[i].w[1], val: W[i].w.slice(3, -1).replace(/\u2044/g, '/'), tags: [], st: [] }); // the stroke of a size: see perSize
         i++;
         continue;
       }
@@ -2955,6 +3306,7 @@ const MU = (() => {
       return false;
     });
     const isN = (t) => !!t && t.num !== undefined;
+    const mach = el.some((t) => !isN(t) && has(t, 'cat', 'mach'));
     el.forEach((t, i) => {
       if (!has(t, 'neg') || !has(el[i - 1], 'mode') || !has(el[i + 1], 'mode')) return;
       t.used = true;
@@ -3020,7 +3372,7 @@ const MU = (() => {
         t.dim = nx.base;
         t.txt = num(t.num) + (nx.w === 'mm' ? '' : ' ') + nx.w;
         nx.used = true;
-      } else if (has(nx, 'unit') && t.num <= (LIM[val(nx, 'unit')] || 1e5)) {
+      } else if (has(nx, 'unit') && t.num <= (val(nx, 'unit') === 'કલાક' && mach ? 300 : LIM[val(nx, 'unit')] || 1e5)) {
         t.role = 'qty';
         t.unit = val(nx, 'unit');
         nx.used = true;
@@ -3031,7 +3383,7 @@ const MU = (() => {
       } else if (has(nx, 'q', 'baki') && /બાકી|baki/.test(nx.w)) {
         t.role = 'left';
         nx.used = true;
-      } else if (has(pv, 'unit') && !pv.used && t.num <= (val(pv, 'unit') === 'નંગ' && !/^(નંગ|પીસ|pcs|nang|piece)/.test(pv.w) ? 20 : LIM[val(pv, 'unit')] || 100)) {
+      } else if (has(pv, 'unit') && !pv.used && t.num <= (val(pv, 'unit') === 'નંગ' && !/^(નંગ|પીસ|pcs|nang|piece)/.test(pv.w) ? 20 : val(pv, 'unit') === 'કલાક' && mach ? 300 : LIM[val(pv, 'unit')] || 100)) {
         t.role = 'qty';
         t.unit = val(pv, 'unit');
         pv.used = true;
@@ -5371,7 +5723,9 @@ const MU = (() => {
       const P1 = perOf(D);
       const per = (r) => (!(r.a > 0) ? 0 : J.steel ? (r.wn > 0 ? r.a / (r.wn / 1000) : 0) : r.qu2 === P1.u && r.q2 > 0 ? r.a / r.q2 : r.qu === P1.u && r.q > 0 ? r.a / r.q : 0);
       const last = party.find((r) => per(r) > 0);
-      if (last) o.rt = { v: r2(per(last)), u: P1.u, d: last.d };
+      const hr1 = D.c === 'mach' && D.pt && P1.u === HR_U ? hourLastRate(D.pt) : 0; // the price told (₹1,200), not ₹10,000 ÷ 8.33 = ₹1,200.48
+      if (hr1 > 0) o.rt = { v: hr1, u: P1.u, d: last ? last.d : '' };
+      else if (last) o.rt = { v: r2(per(last)), u: P1.u, d: last.d };
     }
     return o;
   }
@@ -7296,6 +7650,7 @@ const MU = (() => {
       else D.stop = hourErr(D);
       const w = hourOddText(D) || hourYet(D);
       if (w) D.warn.push(w);
+      if (!hourList(D).length && hourH(D) > 24) D.info.push(num(hourH(D)) + ' કલાક એક દિવસના ન હોય: ઘણા દિવસનું ભેગું ગણ્યું છે.');
       if (D.hr.two) D.warn.push('એકથી વધારે મશીન કહ્યાં: આ એક મશીનના કલાક છે. બીજાની અલગ entry કરો.');
     }
     if (D.t === 'bill') {
@@ -7383,6 +7738,15 @@ const MU = (() => {
   }
 
   /* ---------- questions ---------- */
+  /** A stretch of days by its name: a month, whole months, or its two days (with the year where it is not this one). */
+  function spanOf(f, t) {
+    const Y = todayISO().slice(0, 4),
+      a = f.slice(0, 7),
+      b = t.slice(0, 7);
+    if (f.slice(8) === '01' && Number(t.slice(8)) === daysInMonth(b)) return a === b ? { f, t: a + '-31', l: fmtYM(a), ym: a } : { f, t: b + '-31', l: fmtYM(a) + ' થી ' + fmtYM(b) };
+    const o = { year: f.slice(0, 4) !== Y || t.slice(0, 4) !== Y };
+    return { f, t, l: fmtD(f, o) + (f === t ? '' : ' થી ' + fmtD(t, o)) };
+  }
   function rangeOf(R) {
     const T = todayISO();
     let o = null;
@@ -7423,10 +7787,10 @@ const MU = (() => {
     }
     if (o && o.all) o = { f: o.f, t: o.t, l: o.l, all: true };
     const i0 = R.el.findIndex((t) => t.ph === 'd' || has(t, 'wd'));
-    if (o && o.all && i0 >= 0 && R.el.filter((t) => t.ph === 'd').length < 2 && /^(?:થી|thi)$/.test((R.el[i0 + 1] || {}).w || '')) return { f: isoOf(R.el[i0]), t: T, l: fmtD(isoOf(R.el[i0])) + ' થી આજ સુધી' };
-    const weak = !o || o.all;
+    if (o && o.all && i0 >= 0 && R.el.filter((t) => t.ph === 'd').length < 2 && /^(?:થી|thi)$/.test((R.el[i0 + 1] || {}).w || '')) return { f: isoOf(R.el[i0]), t: T, l: spanOf(isoOf(R.el[i0]), isoOf(R.el[i0])).l + ' થી આજ સુધી' };
     const dd = R.el.filter((t) => t.ph === 'd').map((t) => t.val).sort();
-    if (weak && dd.length) o = dd.length > 1 ? { f: dd[0], t: dd[dd.length - 1], l: fmtD(dd[0]) + ' થી ' + fmtD(dd[dd.length - 1]) } : { f: dd[0], l: fmtD(dd[0]) };
+    const weak = !o || o.all || (dd.length > 0 && o.t !== undefined && o.t > o.f && dd[0] >= o.f && dd[dd.length - 1] <= o.t); // "આ મહિને … 1 થી 15 તારીખ": the days, not the month
+    if (weak && dd.length) o = spanOf(dd[0], dd[dd.length - 1]);
     const nd = R.el.find((t) => t.num > 1 && t.role === 'skip' && /^દિવસ/.test(t.dim || ''));
     if (weak && nd && !dd.length) o = { f: addDays(T, 1 - Math.min(400, Math.round(nd.num))), t: T, l: 'છેલ્લા ' + num(nd.num) + ' દિવસ' };
     const wd = R.el.find((t) => has(t, 'wd'));
@@ -7463,6 +7827,23 @@ const MU = (() => {
   let ODD = [],
     NAMED = 0; // what it named: 2 a person, an item or a paper, 1 only a head or a kind of work, 0 nothing
   /** The owner's question → its answer, from the app's own figures. What was asked about must be what is answered: else null ("not understood"). */
+  let ONLY = null; // the one of several names that was tapped, and the others
+  /** What a tap on one of several names shows: the same question, of him alone. */
+  function tapped(a, v, how) {
+    const id = String(v).split('|')[1];
+    let r = null;
+    ONLY = { id, not: ((a && a.pick) || []).map((o) => String(o.v).split('|')[1]).filter((x) => x !== id) };
+    try {
+      const P = people();
+      r = a && a.src ? answer(read(READY(a.src), P), P) : null;
+    } catch (e) {
+      console.error('munim', e);
+    } finally {
+      ONLY = null;
+    }
+    if (r && !r.pick && !r.lost) return Object.assign(r, { src: a.src });
+    return how === 'att' ? MU.attendance(v) : account(v, null);
+  }
   function answer(R, P) {
     machQ = machOf(R.el.map((t) => t.w || '').join(' '));
     ODD = [];
@@ -7487,6 +7868,8 @@ const MU = (() => {
       console.error('munim', e); // one question it trips over must not stop the rest
       return null;
     }
+    if (a && a.pick) for (const o of a.pick) Object.defineProperty(o, 'of', { value: a, configurable: true });
+    if (ONLY) ODD = []; // the other name is known
     const wide = a && !NAMED;
     const odd = ODD.map(bareName);
     if (!odd.length || (a && (a.pick || a.lost))) return passedOver(R.el, a, rangeOf(R));
@@ -7526,6 +7909,10 @@ const MU = (() => {
     const w = (re) => (el.find((t) => t.w && t.num === undefined && re.test(t.w)) || {}).w;
     const out = [];
     if (rg && rg.f && rg.l !== 'આજે' && !txt.includes(rg.l)) out.push(rg.l);
+    else if (rg && rg.f) {
+      const at = el.map((t, i) => (t.ph === 'd' ? i : -1)).filter((i) => i >= 0);
+      if (at.slice(1).some((i, k) => !el.slice(at[k] + 1, i).some((t) => /^(?:થી|thi|to)$/.test(t.w || '')) && el[i].val !== el[at[k]].val)) return Object.assign(a, { warn: 'આમાં ' + rg.l + ' ના વચ્ચેના બધા દિવસ ગણ્યા છે. અલગ જોઈએ તો એક પછી એક પૂછો.' });
+    }
     if (w(/^(?:સરેરાશ|એવરેજ|average)/) && !/સરેરાશ/.test(txt)) out.push('સરેરાશ');
     if (w(/^જૂન[ાીુંો]/) && !/જૂન/.test(txt)) out.push(w(/^જૂન/));
     if (w(/^ક[્ ]?યારે/) && !/\d{1,2} [A-Z][a-z]{2}/.test(txt) && !(a.list || []).length) out.push('ક્યારે');
@@ -7571,6 +7958,7 @@ const MU = (() => {
       if (t.num === undefined && !t.ph && !t.sep && t.tags && !t.tags.some((x) => PASS.includes(x.k))) idx.push(i);
     });
     let C = whoIs(el, idx, P);
+    if (ONLY) C = C.filter((h) => h.e.id === ONLY.id || !ONLY.not.includes(h.e.id));
     const site0 = C.find((h) => h.e.kind === 's' && h.sc >= 0.8);
     C = C.filter((h) => h.e.kind !== 's' && !(site0 && h.at.every((i) => site0.at.includes(i)) && /માં$|ના$|નો$|ની$/.test(el[h.at[0]].w)));
     const items = [],
@@ -7603,6 +7991,7 @@ const MU = (() => {
     const mat = cats.includes('mat');
     const heads = cats.filter((c) => c !== 'mat' && !works.includes(c) && !(c === 'dsl' && items.includes('dsl')));
     // how it is asked
+    const daysQ = el.some((t, i) => /^દિવસ/.test(t.w || '') && !((el[i - 1] || {}).num > 0)); // "કેટલા દિવસ", not "છેલ્લા 10 દિવસ"
     const owing = w(/^(?:આપવાન|ચૂકવવાન|ચુકવવાન|દેવાન)[ાીોું]/); // "કેટલા ચૂકવવાના છે"
     const stay = w(/^રહી(?:ગ|જ)/) || (w(/^રહી$/) && w(/^ગ[યઈઇ]|^જાય/)); // "… આપવાના રહી ગયા છે"
     const due = stay && (owing || w(/^(?:પેમેન્ટ|payment|ચુકવણી|ચૂકવણી|લેવાન)/) || tag('depo') || w(/^(?:રિટેન્શન|રીટેન્શન|રિટેન્સન|retention)/) || (w(/^કરવાન/) && w(/^(?:પગાર|મજૂરી|હિસાબ|રોજ)/)) || (w(/^(?:ભરવાન|કરાવવાન)/) && heads.length && !tag('int', 'hajar')));
@@ -7748,20 +8137,21 @@ const MU = (() => {
     if (tag('int', 'hisab') && !pers.length && !rg0 && !paid && !came && !items.length && !heads.filter((c) => c !== 'lab').length && !works.length && w(/^(?:ગેંગ|મજૂર|મજુર|કારીગર|લેબર|પાર્ટી|વેપારી|દુકાન|સપ્લાયર)/) && only('ppl', 'cat')) return owed(w(/^(?:પાર્ટી|વેપારી|દુકાન|સપ્લાયર)/) ? 'pt' : 'lab', sid);
     /* attendance */
     const man = pers.find((h) => h.e.kind === 'g' || h.e.kind === 'l');
+    if (ppl && !man && rg0 && w(/^પગાર/) && !baki && !paid && !hajar && !came && only('ppl', 'work')) return labour(rg0, sid, works); // "મજૂરોનો નવેમ્બરનો પગાર": what it came to, not the price of a day
     if (ppl && !man && (w(/^(?:રોજ|રોજી|દાડી|દહાડી|પગાર)$/) || tag('rate', '1')) && !baki && !paid && !hajar && !came && only('ppl', 'rate', 'work')) return wages(val(el.find((t) => has(t, 'ppl')), 'ppl'), works, sid);
     if ((ppl || w(/^ગેંગ/)) && w(/^કેટલ/) && w(/^(?:છે|ચાલે|ચાલુ|કુલ|ટોટલ)$/) && !rg0 && !man && !came && !hajar && !paid && !baki && !rs && only('ppl', 'work')) return force(sid, works);
     const gone = !fill && (w(/^(?:ગેરહાજર|રજા)/) || ((came || hajar || w(/^કામ/)) && absent));
     if (hajar && !gone && (baki || neg || fill || (absent && fill)) && only('hajar', 'who', 'ppl', 'fill', 'work')) return needAtt(rg, sid, man ? man.e : null, works);
     if (gone && (whom || ppl || hajar) && !mat && !items.length && only('hajar', 'who', 'ppl') && !man) return notHere(rg || day0, sid);
-    if (man && (hajar || (w(/^ગેંગમાં$/) && w(/^કેટલ/) && w(/^(?:હતા|હતી|હતો|છે)$/) && !rs && !w(/^(?:બિલ|પૈસા)/)) || (w(/^કોણ$/) && w(/^(?:હતું|હતા|હતો|હતી|છે)$/) && w(/^ગેંગ/)) || (came && !items.length && !truck && !mat) || (ppl && !rs && !tag('rate') && !tag('q', 'spend')) || (w(/^દિવસ/) && w(/^કેટલ/))) && !paid && !baki && only('hajar', 'who', 'ppl')) {
+    if (man && (hajar || (w(/^ગેંગમાં$/) && w(/^કેટલ/) && w(/^(?:હતા|હતી|હતો|છે)$/) && !rs && !w(/^(?:બિલ|પૈસા)/)) || (w(/^કોણ$/) && w(/^(?:હતું|હતા|હતો|હતી|છે)$/) && w(/^ગેંગ/)) || (came && !items.length && !truck && !mat) || (ppl && !rs && !tag('rate') && !tag('q', 'spend')) || (daysQ && w(/^કેટલ/))) && !paid && !baki && only('hajar', 'who', 'ppl')) {
       let two = pers.filter((h) => (h.e.kind === 'g' || h.e.kind === 'l') && h.sc > man.sc - 0.03);
       if (two.length > 1 && w(/^ગેંગ/) && two.filter((h) => h.e.kind === 'g').length === 1) two = two.filter((h) => h.e.kind === 'g');
       if (two.length === 1 && came && !hajar && !ppl && (last || when)) return cameLast(two[0].e);
       if (two.length > 1) return { title: 'કોની હાજરી?', pick: two.slice(0, 6).map((h) => ({ v: h.e.kind + '|' + h.e.id, l: h.e.name, how: 'att' })), rg };
-      if (gone && w(/^દિવસ/) && w(/^કેટલ/)) return away(two[0].e, rg0);
+      if (gone && daysQ && w(/^કેટલ/)) return away(two[0].e, rg0);
       return attOf(two[0].e, rg || (gone ? lastDay(two[0].e) : hajar || w(/^દિવસ/) ? null : ppl ? lastDay(two[0].e) : day0));
     }
-    if (w(/^દિવસ/) && w(/^કેટલ/) && w(/^કામ/) && only()) return workDays(rg, sid);
+    if (daysQ && w(/^કેટલ/) && w(/^કામ/) && only()) return workDays(rg, sid);
     if (w(/^કામે?$/) && w(/^(?:કોણ|કેટલા|કેટલાં)$/) && (came || w(/^(?:હતું|હતા|હતાં|છે)$/)) && !pers.length && !rs && !paid && !baki && !items.length && !truck && !bill && !heads.length && only('hajar', 'ppl', 'work')) return crew(rg || day0, works, sid, '');
     // "કાલે મુકેશ હતો?", "મુકેશ કામ પર હતો?"
     if (man && w(/^(?:હતો|હતી|હતા|હતાં|હતું)$/) && !w(/^(?:કેટલ|શું|શુ|ક્યારે|કયારે|બિલ|હિસાબ)/) && !rs && !paid && !baki && !came && !tag('q', 'money') && !tag('int', 'hisab') && !tag('int', 'upad') && !tag('rate', '1') && only('who')) {
@@ -7770,7 +8160,7 @@ const MU = (() => {
     }
     // "મુકેશના કેટલા રોજ થયા": days of work
     if (man && w(/^રોજ$/) && w(/^કેટલા$/) && w(/^(?:થય|ભરા|ભર્ય|કર્ય|છે$)/) && !paid && !baki && !rs && only('who')) return attOf(man.e, rg);
-    if (man && (w(/^(?:રોજ|રોજી|દાડી|દહાડી|દાડિયું|પગાર)/) || tag('rate', '1')) && !w(/^(?:થયો|થયું|થયા|બન્યો|ચડ્યો|ચઢ્યો|નીકળ)/) && !hajar && !paid && !baki && !when && only('who', 'rate', 'ppl')) {
+    if (man && !(w(/^પગાર/) && rg0 && (rg0.t || rg0.f) > rg0.f) && (w(/^(?:રોજ|રોજી|દાડી|દહાડી|દાડિયું|પગાર)/) || tag('rate', '1')) && !w(/^(?:થયો|થયું|થયા|બન્યો|ચડ્યો|ચઢ્યો|નીકળ)/) && !hajar && !paid && !baki && !when && only('who', 'rate', 'ppl')) {
       // "ગોવિંદનો રોજ": the man of that name before the gang that is called after him; several of the name: each with his rate
       const near = w(/^ગેંગ/) ? [] : pers.filter((h) => (h.e.kind === 'g' || h.e.kind === 'l') && h.sc >= man.sc - 0.1);
       const ls = near.filter((h) => h.e.kind === 'l'),
@@ -7783,7 +8173,7 @@ const MU = (() => {
       if (g) return wage(g);
     }
     if (works.length && !paid && !baki && !rs && !came && !tag('q', 'spend') && !tag('rate') && !tag('int', 'hisab') && el.some((t) => /વાળ[ાીોું]/.test(t.w || '')) && w(/^(?:કેટલ|કોણ)/) && w(/^(?:હતા|હતી|હતો|છે|હાજર)$/) && only('item', 'work')) return crew(rg || day0, works, sid);
-    if (works.length && w(/^દિવસ/) && w(/^કેટલ/) && !paid && !baki && !rs && only('work', 'item')) {
+    if (works.length && daysQ && w(/^કેટલ/) && !paid && !baki && !rs && only('work', 'item')) {
       const g = gangsAll().filter((x) => works.includes(x.wk) && (!sid || x.s === sid));
       return g.length === 1 ? attOf({ kind: 'g', id: g[0].id, name: g[0].n }, rg) : crew(rg || mon0(), works, sid);
     }
@@ -7841,6 +8231,7 @@ const MU = (() => {
       if ((paid || tag('int', 'upad') || tag('int', 'got')) && !baki && list[0].e.kind !== 'p' && only('who', 'upad', 'mode', 'item', 'cat')) return paidTo(v, rg, when || last, tag('int', 'upad') && !tag('int', 'hisab') ? 'upad' : tag('int', 'got') ? 'got' : '');
       if (one && one.k === 'client' && (baki || tag('q', 'take'))) return stillDue(one.id);
       if (one && (one.kind === 'g' || one.kind === 'l') && when && tag('int', 'hisab')) return paidTo(v, rg, true, 'settle');
+      if (one && (one.kind === 'g' || one.kind === 'l') && rgAny(rg) && !baki && !when && !tag('int', 'hisab') && w(/^(?:પગાર|કમાણી|મજ[ૂુ]રી|pagar|kamani|majuri|majoori)/i)) return earnedIn(v, rg);
       return account(v, rg);
     }
     /* a name that is not in the lists */
@@ -7923,7 +8314,7 @@ const MU = (() => {
     const whose = !works.length && !ppl && el.find((t) => /^[\u0A80-\u0AFF]{2,}વાળ[ાીોું]/.test(t.w || '') && !/^(?:માલ|પાર્ટી|ગેંગ|દુકાન|બિલ|ઉધાર)વાળ/.test(t.w) && t.tags && !t.tags.some((x) => x.k === 'cat' || x.k === 'item'));
     if (whose && baki) return { lost: true, title: '“' + bareName(whose.w) + '” નામ યાદીમાં નથી', big: '', cls: 'mut', rows: [], note: 'પાર્ટીનું જે નામ લખ્યું છે એ કહો.' }; // "ટ્રેક્ટરવાળાના કેટલા બાકી છે"
     if (baki && only('ppl', 'cat', 'where') && !(heads.length && heads[0] !== 'lab')) {
-      const a = owed(crewW || heads.includes('lab') ? 'lab' : bill || mat || w(/^પાર્ટી|^વેપારી|^દુકાન/) ? 'pt' : w(/^ગેંગ/) ? 'lab' : '', sid);
+      const a = owed(crewW || heads.includes('lab') || w(/^(?:પગાર|મજ[ૂુ]રી|દાડી|દહાડી)/) ? 'lab' : bill || mat || w(/^પાર્ટી|^વેપારી|^દુકાન/) ? 'pt' : w(/^ગેંગ/) ? 'lab' : '', sid);
       if (w(/^સૌથી$/) && (a.rows || []).length) Object.assign(a, { title: 'સૌથી વધારે આપવાના', note: '', big: a.rows[0][0] + ': ' + a.rows[0][1] });
       return a;
     }
@@ -7946,8 +8337,8 @@ const MU = (() => {
     if (heads.length && tag('rate', '1') && only('cat', 'rate')) return unitPrice(heads[0]);
     const hw = heads.length ? el.filter((t) => has(t, 'cat', heads[0])) : [];
     const labQ = heads.length === 1 && heads[0] === 'lab' && !w(/^(?:છૂટક|છુટક|ઉતર|ઉતાર|હમાલ|ચ[ડઢ]ાવ|લોડ|અનલોડ)/) && only('cat', 'work', 'ppl');
-    if (labQ && w(/^દિવસ/) && w(/^કેટલ/)) return workDays(rg, sid);
-    if (labQ || (!heads.length && !baki && !when && !hajar && ((w(/^પગાર/) && w(/^કેટલ/)) || (tag('q', 'spend') && w(/^(?:મજૂર|મજુર|લેબર|majur|labou?r)/i))) && only('ppl', 'work'))) {
+    if (labQ && daysQ && w(/^કેટલ/)) return workDays(rg, sid);
+    if (labQ || (!heads.length && !baki && !when && !hajar && (w(/^પગાર/) || (tag('q', 'spend') && w(/^(?:મજૂર|મજુર|લેબર|majur|labou?r)/i))) && only('ppl', 'work'))) {
       ODD = ODD.filter((x) => !/^ચ[ડઢ]/.test(x)); // "મજૂરી ચઢી"
       return labour(rg || mon0(), sid, works, paid || (w(/^(?:ગયા|ગઈ)$/) && !w(/^થ/)));
     }
@@ -7959,7 +8350,7 @@ const MU = (() => {
     if (tag('int', 'got') && !tag('q', 'spend') && only()) return month(rg, sid, true);
     if (tag('q', 'spend') && most && (w(/^દિવસે?$/) || (w(/^તારીખ/) && w(/^(?:કઈ|કયી)$/))) && only()) return topDay(rg, sid); // "કયા દિવસે સૌથી વધારે ખર્ચ થયો"
     if (tag('q', 'spend') && most && only()) return byHead(rg, sid);
-    const chat = idx.some((i) => !el[i].tags.length) && !tag('q'); // words I do not know, and no question among them
+    const chat = idx.some((i) => !el[i].tags.length && !(rg0 && /^(?:છેલ્લ|પાછલ|દિવસ|અઠવાડિય|મહિન)/.test(el[i].w || ''))) && !tag('q'); // words I do not know, and no question among them
     if (chat || !only()) return null;
     if (tag('q', 'day') || (rg && rg.f && rg.f === rg.t && !tag('q', 'spend'))) return dayOf(rg && rg.f ? rg : day0, sid);
     if (tag('int', 'ot')) return null;
@@ -8702,6 +9093,36 @@ const MU = (() => {
     return ns.length > 1 && el.some((t, i) => ns.every((n, j) => el[i + j] && el[i + j].st && el[i + j].num === undefined && near1(el[i + j], n) >= 0.93));
   };
   const oweT = (v) => (v < 0 ? 'વધારે ચૂકવ્યા ' + money(-v) : 'આપવાના બાકી ' + money(v));
+  /** His days, his earnings and what he took in a stretch of days: whole months at once, the rest day by day, each by the app's own function. */
+  function statsIn(k, id, rg) {
+    const T = todayISO(),
+      o = { days: 0, earned: 0, paid: 0 };
+    let n = 0;
+    for (let d = rg.f, z = (rg.t || rg.f) > T ? T : rg.t || rg.f; d <= z && n < 400; n++) {
+      const ym = d.slice(0, 7),
+        e = ym + '-' + String(daysInMonth(ym)).padStart(2, '0'),
+        whole = d.slice(8) === '01' && (e <= z || z === T),
+        m = k === 'g' ? gangStats(id, { ym: whole ? ym : d }) : labStats(id, whole ? ym : d);
+      for (const x of ['days', 'earned', 'paid']) o[x] = Math.round((o[x] + m[x]) * 1e6) / 1e6;
+      d = addDays(whole ? e : d, 1);
+    }
+    return o;
+  }
+  const rgAny = (rg) => rg && rg.f && !rg.all; // told, and no "from the beginning"
+  /** What a man or a gang earned in a stretch of days; what is due in all stands below it. */
+  function earnedIn(v, rg) {
+    const [k, id] = v.split('|'),
+      a = account(v, rg);
+    if (!a) return a;
+    const m = statsIn(k, id, rg),
+      own = a.own !== false;
+    return Object.assign(a, {
+      title: a.title + ': ' + rg.l,
+      big: (own ? 'કમાણી ' : 'હાજરીની રકમ ') + money(m.earned),
+      cls: 'upad',
+      rows: [row('હાજરી', num(m.days)), row(own ? 'ચૂકવ્યા (ઉપાડ + હિસાબના)' : 'એને અપાયેલા (ગેંગ ખાતે)', money(m.paid))].concat(own ? [row('આજ સુધીનો કુલ હિસાબ', a.big)] : []),
+    });
+  }
   function account(v, rg) {
     const [k, id] = v.split('|');
     const e = S.rec.get(id);
@@ -8721,8 +9142,8 @@ const MU = (() => {
         note: 'એ “' + g0.n + '” ગેંગમાં છે: એના પૈસા ઠેકેદારને, ગેંગના એક ખાતામાં ગણાય. એનું પોતાનું અલગ બાકી નથી.',
         go: { act: 'lab-detail', l: id },
       };
-      if (rg && rg.ym) {
-        const m = labStats(id, rg.ym);
+      if (rgAny(rg)) {
+        const m = statsIn('l', id, rg);
         o.rows.unshift(row(rg.l + ': હાજરી / રકમ / અપાયેલા', num(m.days) + ' / ' + money(m.earned) + ' / ' + money(m.paid)));
       }
       return o;
@@ -8738,8 +9159,8 @@ const MU = (() => {
         note: last ? 'છેલ્લે ' + fmtD(last.d) + ' એ ' + money(last.a) + ' (' + TYPES[last.t].l + ')' : '',
         go: k === 'g' ? { act: 'hg', g: id, w: e.wk || 'chut' } : { act: 'lab-detail', l: id },
       };
-      if (rg && rg.ym) {
-        const m = k === 'g' ? gangStats(id, { ym: rg.ym }) : labStats(id, rg.ym);
+      if (rgAny(rg)) {
+        const m = statsIn(k, id, rg);
         o.rows.unshift(row(rg.l + ': હાજરી / કમાણી / ચૂકવ્યા', num(m.days) + ' / ' + money(m.earned) + ' / ' + money(m.paid)));
       }
       const c = k === 'g' ? conOf(id) : null,
@@ -9362,6 +9783,9 @@ const MU = (() => {
       'रिपेयरिंग|रिपेयर|रिपेरिंग|रिपेअर|मरम्मत|ripering|ripeyaring|marammat|maramat=>રીપેરીંગ',
       'हाथ|hath|haath=>હાથ',
       'काम|kaam=>કામ',
+      'मजदूरी|मज़दूरी|मज़दूरी|मजूरी|majduri|mazdoori|mazduri|majdoori=>મજૂરી',
+      'आमदनी|aamdani|amdani=>આવક',
+      'कमाई=>કમાણી',
       'वेतन|तनख्वाह|तनखा|पगार|सैलरी|tankha|tankhvah|tankhwah|vetan|selari=>પગાર',
       'कोई नहीं आया|कोई नही आया|कोई भी नहीं आया|कोई नहीं आए|koi nahi aaya|koi nhi aaya|koi bhi nahi aaya|koi nahi aya|koi nahin aaya|koi nahi aaye=>બધા ગેરહાજર',
       'पुराना|पुराने|पुरानी|purana|purane|purani=>જૂના',
@@ -11981,20 +12405,53 @@ const MU = (() => {
     A = mode === 'en' ? tgSov(tgEn(A), mode) : tgSov(A, mode);
     return tgTidy(A);
   }
+  /* ---------- days written in English letters, or with dots ----------
+   * "17th nov", "nov 14", "17/11", "7-7-2026", "21.10.26" anywhere in a line become "17 november" (in a line with Gujarati letters "21 ઓક્ટોબર 2026"), which all
+   * that follows knows. (The month was lost behind "17th", "nov" was heard as "now", and the figures of a day at the end of a line were added to the amount.) */
+  const TG_MON = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const TG_MA = '(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)';
+  const TG_NOD = '(?!\\s*(?:bags?|thel[ai]|gaa?di|trips?|fer[ao]|tons?|tan|kg|kilo|nang|pcs|brass|lit(?:re|er)s?|ltr|maj[ou]r|ma[jz]d(?:oo|u)r|karigar|kadiya|helpers?|bai|jana?|manas|men|labou?rs?|workers?|divas|days?|din|kalak|hours?|hrs?|ghant[ae]|vag\\w*|baje|[ap]m|mm|inch|feet|ft|haja?r|hazar|thousand|lakh|lac|so|sau|hundred|rs|rupees?|rupiya|rupaye|percent|x)(?![a-z])|\\s*[%*×+]|\\s*\\/-)';
+  function tgDays(ln) {
+    const gu = /[\u0A80-\u0AFF]/.test(ln),
+      ok = (d, m) => d >= 1 && d <= 31 && m >= 1 && m <= 12,
+      mno = (w) => TG_MON.findIndex((x) => x.startsWith(w.toLowerCase().slice(0, 3))) + 1,
+      say = (d, m, y) => Number(d) + ' ' + (gu ? MONTHS_GU[m - 1] : TG_MON[m - 1]) + (y ? ' ' + (String(y).length === 2 ? '20' + y : y) : '');
+    ln = ln.replace(/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(20\d\d|[23]\d)(?![\d.]*\d)/g, (m, d, mo, y) => (ok(d, mo) ? say(d, mo, y) : m));
+    if (gu || !/[a-z]/i.test(ln)) return ln;
+    // "1/2 ton", "3/4 inch", "1/2 day", "8/10 mm": parts and sizes are no dates
+    ln = ln
+      .replace(/(?<![\d.\/-])1\/2\s*(?=(?:haa?ja?r|haa?jri|days?|divas|din)(?![a-z]))/gi, 'adadho ')
+      .replace(/(?<![\d.\/-])([13])\/([248])(?=\s*(?:inch|in|"|tons?|tan|brass|kg|kilo|lit(?:re|er)s?|ltr|bags?|thel[ai]|gaa?di|trips?|ft|feet|kalak|hours?)(?![a-z]))/gi, (m, x, y) => String(x / y))
+      .replace(/(?<![\d.\/-])(\d{1,2})\/(\d{1,2})\s*(mm|inch)(?![a-z])/gi, '$1 $3 $2 $3');
+    // "15 jan" is also fifteen men: January only where it can be nothing else
+    const jan = (d, i, j) => {
+      const a = ln.slice(0, i),
+        b = ln.slice(j);
+      return (!a.trim() || !b.trim() || (/(?<![a-z])(?:ne|ko|to)\s*$/i.test(a) && /^\s*(?:rs\.?\s*|₹\s*)?\d{2}/i.test(b))) && (a + ' ' + b).split(/[^\d]+/).some((x) => Number(x) >= 50) && !/^\s*(?:n[eaiou]|ko|k[aei]|aa?vy[aou]|hat[aio]|haa?jar|kaa?m|sathe|mate|present|came)(?![a-z])/i.test(b) && !/(?:kul|total|ma|na|ni)\s*$/i.test(a);
+    };
+    ln = ln.replace(new RegExp('(?<![\\d.,:\\/-])(\\d{1,2})\\s*(st|nd|rd|th)?\\s*(?:of\\s+)?' + TG_MA + '(?![a-z])\\.?', 'gi'), (m, d, th, w, i) => (!ok(d, 1) || (/^jan$/i.test(w) && !th && !/^\s*,?\s*20\d\d(?!\d)/.test(ln.slice(i + m.length)) && !jan(d, i, i + m.length)) ? m : say(d, mno(w))));
+    ln = ln.replace(new RegExp('(?<![a-z\\d])(?<!(?<![\\d.,])(?:0?[1-9]|[12]\\d|3[01])\\s*)' + TG_MA + '\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![a-z\\d\\/-]|[.,:]\\d)' + TG_NOD + '(?:\\s*,?\\s*(20\\d\\d)(?!\\d))?', 'gi'), (m, w, d, y) => (ok(d, 1) ? say(d, mno(w), y) : m));
+    ln = ln.replace(/(?<![\d.\/-])(\d{1,2})-(\d{1,2})-(20\d\d|[23]\d)(?![\d-])/g, (m, d, mo, y) => (ok(d, mo) ? say(d, mo, y) : m));
+    ln = ln.replace(/(?<![\d.\/-])(?<!(?<![a-z])(?:no|num|number|bill|ch|chall?an|inv|invoice|ra|size|pipe|sr)\.?\s*[:#-]?\s*)(\d{1,2})\/(\d{1,2})(?:\/(20\d\d|[23]\d))?(?![\d\/-]|\.\d)(?!\s*(?:inch|in|mm|ft|feet|days?|divas|din|bags?|kg|tons?|brass|hp|x)(?![a-z])|\s*")/gi, (m, d, mo, y) => (!ok(d, mo) || (m === '1/2' && /haa?j[ae]r|haa?jri|half|ada?dh|(?<![a-z])(?:din|divas|day)/i.test(ln)) ? m : say(d, mo, y)));
+    // "17 dec ₹2021 diesel", "17 dec 2,026 diesel": with a sign of money on it, the figure behind the day is no year
+    ln = ln.replace(new RegExp('(' + TG_MON.join('|') + ')\\s+(?:(?:₹|rs\\.?|inr)\\s*(20\\d\\d)|(20\\d\\d)\\s*\\/[-=]|(?:(?:₹|rs\\.?|inr)\\s*)?(2,0\\d\\d))(?![\\d,.]*\\d)', 'gi'), (m, w, a, b, c) => w + ' ' + (a || b || c.replace(',', '')) + ' rupees');
+    return ln.replace(/(?<![a-z])nov(?![a-z])/gi, 'november');
+  }
   function tongue(text) {
     const s = String(text || '');
-    if (!/[A-Za-z\u0900-\u097F]/.test(s) && !/(?:^|\n)\s*\d{1,2}[.\-]\d/.test(s)) return s;
+    if (!/[A-Za-z\u0900-\u097F]/.test(s) && !/(?:^|\n)\s*\d{1,2}[.\-]\d/.test(s) && !/\d\.\d{1,2}\.\d\d/.test(s)) return s;
     return s
       .split('\n')
       .map((ln) => {
         try {
+          ln = tgDays(ln);
           // a date written 15.12 or 15-12 (in English letters also 15/12) at the start of a line
           const gu = /[\u0A80-\u0AFF]/.test(ln);
-          const m = (gu ? /^(\s*)(\d{1,2})(?:\.(\d{2})|-(\d{1,2}))(?:[.\-](?:20)?\d{2})?(?=\s+[^\d\s])/ : /^(\s*)(\d{1,2})(?:\.(\d{2})|[-\/](\d{1,2}))(?:[.\-\/](?:20)?\d{2})?(?=\s+[^\d\s])/).exec(ln);
-          if (m && !/^\s+(?:દિવસ|કલાક|ટન|ફૂટ|ઇંચ|બ્રાસ|કિલો|થેલી|days?|hours?|hrs?|tons?|kg|bags?|ft)(?=\s|$)/i.test(ln.slice(m[0].length))) {
+          const m = (gu ? /^(\s*)(\d{1,2})(?:\.(\d{2})|-(\d{1,2}))(?:[.\-](?:20)?(\d{2}))?(?=\s+(?:[^\d\s]|\d{1,3}\s*(?:મજ[ૂુ]ર|કારીગર|કડિયા|મિસ્ત્રી|બાઈ|બાયું|હેલ્પર|જણ|માણસ)))/ : /^(\s*)(\d{1,2})(?:\.(\d{2})|[-\/](\d{1,2}))(?:[.\-\/](?:20)?(\d{2}))?(?=\s+[^\d\s])/).exec(ln);
+          if (m && !/^\s+(?:દિવસ|કલાક|ટન|ફૂટ|ઇંચ|બ્રાસ|કિલો|થેલી|days?|hours?|hrs?|tons?|kg|bags?|ft|inch|mm|divas|kalak|brass)(?=\s|$)/i.test(ln.slice(m[0].length))) {
             const mo = Number(m[3] || m[4]),
               da = Number(m[2]);
-            if (da >= 1 && da <= 31 && mo >= 1 && mo <= 12) return m[1] + da + ' ' + MONTHS_GU[mo - 1] + ' ' + tongue1(ln.slice(m[0].length).trim());
+            if (da >= 1 && da <= 31 && mo >= 1 && mo <= 12) return m[1] + da + ' ' + MONTHS_GU[mo - 1] + (m[5] >= 20 && m[5] < 40 ? ' 20' + m[5] : '') + ' ' + tongue1(ln.slice(m[0].length).trim());
           }
           return tongue1(ln);
         } catch (e) {
@@ -12640,7 +13097,23 @@ const MU = (() => {
         }
         let m,
           D = [];
-        if ((m = RX('(\\d{1,2})\\s*(?:' + TK + '\\s*)?(?:થી|thi)\\s*(\\d{1,2})\\s*(?:' + TK + '(?:\\s*' + TO + ')?|' + TO + ')' + Z).exec(seg))) D = span(dayOf(m[1]), dayOf(m[2]));
+        const MD = '(\\d{1,2})\\s*(?:(?:મી|લી|જી)\\s*)?(' + MONRE + ')(?:ે|એ|ની|ના|નો|નું|માં)?(?:\\s*,?\\s*(20\\d\\d))?';
+        /** "5 ડિસેમ્બર": the last such day that has been. */
+        const dmOf = (d, w, y, k = 0) => {
+          const mo = ((MONW.findIndex((x) => x.split('|').includes(String(w).toLowerCase())) + 12 + k) % 12) + 1,
+            Y1 = Number(today.slice(0, 4));
+          for (const yy of y ? [Number(y)] : [Y1, Y1 - 1]) {
+            const iso = yy + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+            if (d >= 1 && d <= 31 && toISO(parseISO(iso)) === iso && iso <= today) return iso;
+          }
+          return '';
+        };
+        if ((m = RX('(\\d{1,2})\\s*(?:(?:મી|લી|જી)\\s*)?(?:(' + MONRE + ')(?:\\s*,?\\s*(20\\d\\d))?\\s*)?(?:થી|thi|-|–)\\s*' + MD + '(?:\\s*' + TO + ')?' + Z).exec(seg))) {
+          const a = dmOf(m[1], m[2] || m[5], m[3] || m[6], !m[2] && Number(m[1]) > Number(m[4]) ? -1 : 0),
+            b = dmOf(m[4], m[5], m[6]);
+          D = a && b && a < b ? span(a, b) : [];
+        } else if (OUTW.test(seg) && !/(?:આવે|aave)(?![a-z\u0A80-\u0AFF])/i.test(seg) && (m = RX(MD + '\\s?(?:થી|thi)' + Z).exec(seg))) D = span(dmOf(m[1], m[2], m[3]), today);
+        else if ((m = RX('(\\d{1,2})\\s*(?:' + TK + '\\s*)?(?:થી|thi)\\s*(\\d{1,2})\\s*(?:' + TK + '(?:\\s*' + TO + ')?|' + TO + ')' + Z).exec(seg))) D = span(dayOf(m[1]), dayOf(m[2]));
         else if ((m = RX('(' + W1 + ')\\s?(?:થી|thi)\\s+(' + W1 + ')(?:\\s*' + TO + ')?' + Z).exec(seg))) D = span(dayOf(m[1]), dayOf(m[2]));
         else if ((m = RX('(' + W1 + '(?:' + AND + W1 + '){1,6})(?:\\s+(?:બંને|બેય|ત્રણેય)(?:\\s+દિવસ)?)?' + Z).exec(seg))) D = m[1].match(new RegExp(W1, 'gi')).map(dayOf);
         else if ((m = RX('(\\d{1,2}(?:' + AND + '\\d{1,2}){1,9})\\s*' + TK + Z).exec(seg))) D = m[1].match(/\d{1,2}/g).map(dayOf);
@@ -13185,7 +13658,7 @@ const MU = (() => {
         .map((ln) => (!/(?:ગાડી|ટ્રીપ|ફેરા|ડમ્પર|ટ્રેક્ટર|થેલી|નંગ|બ્રાસ|ટેન્કર|gadi|trip|theli|nang|brass|tanker)(?![\u0A80-\u0AFFa-z])/i.test(ln) || (ln.match(/[a-z\u0A80-\u0AFF]{3,}/gi) || []).some((w) => ['l', 'g', 'c'].includes(asMan(w.replace(/(?:નો|ના|નું|ની|ને|એ)$/, ''), P, memo, seen).t)) ? ln : ln.replace(R('(^|\\s)(\\d[\\d,]*(?:\\.\\d+)?|એક|બે|ત્રણ|ચાર|પાંચ|છ|સાત|આઠ|નવ|દસ|અગિયાર|બાર|સાડા\\s+[\\u0A80-\\u0AFF]+)\\s+\\2(\\s*(?:હજાર|સો|hajar))?(?:\\s?(?:ની|ના|નો|નું|વાળી))?(?=\\s|$|[,.;])'), (m, a, n, k) => (/^\d/.test(n) && Number(n.replace(/,/g, '')) < 100 && !k ? m : a + n + (k || '') + ' ના ભાવે'))))
         .join('\n');
       // "6 ટ્રીપ આવી 2200 એક ટ્રીપના": the price of one
-      s = s.replace(R('(\\d[\\d,]+)\\s*(?:રૂપિયા\\s+)?(?:એક|1)\\s+(?:ટ્રીપ|ગાડી|થેલી|ટન|બ્રાસ|નંગ|કિલો|કલાક|ટેન્કર|ફેરા?|ડમ્પર|લિટર)\\s?(?:ના|નો|ની|નું)' + E), '$1 ના ભાવે');
+      s = s.replace(R('(\\d[\\d,]+)(?:\\s+|\\s*રૂપિયા\\s+)(?:એક|1)\\s+(?:ટ્રીપ|ગાડી|થેલી|ટન|બ્રાસ|નંગ|કિલો|કલાક|ટેન્કર|ફેરા?|ડમ્પર|લિટર)\\s?(?:ના|નો|ની|નું)' + E), '$1 ના ભાવે');
       // "18.5 ટન, 520 ટનના": the price of the ton; "5 ગાડી 1200 પ્રમાણે"
       s = s.replace(R('(\\d(?:\\.\\d+)?\\s*(ટન|બ્રાસ|થેલી|કિલો|નંગ|ગાડી|ટ્રીપ|ફેરા|કલાક|ટેન્કર|લિટર)' + E + '[^\\n]*?[\\s,])((?:₹\\s*)?\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:રૂપિયા\\s+)?\\2\\s?(?:ના|નો|ની|નું|દીઠ)(?=\\s*(?:$|[\\n,.;]|[\\u0A80-\\u0AFF]))'), (m, a, u, n) => (v1(n) < 10 ? m : a.replace(/\s*,\s*$/, ', ') + u + ' દીઠ ' + n));
       s = s.replace(R('(\\d[\\d,]*(?:\\.\\d+)?)\\s*(?:રૂપિયા\\s+)?(?:પ્રમાણે|મુજબ|praman[ie])' + E), (m, n) => n + (/[\u0A80-\u0AFF]/.test(m) ? ' ના ભાવે' : ' na bhave'));
@@ -13222,7 +13695,7 @@ const MU = (() => {
       // "હીરાની 21 અને 22 તારીખની હાજરી ભરો": two days are two statements
       s = s.replace(R('(^|[\\n;]\\s*)([^\\n;,\\d]*?)((?:\\d{1,2}\\s*(?:,|અને|ને|તથા|&|ane|and)\\s*){1,5}\\d{1,2})\\s*(?:મી\\s*)?(?:તારીખ(?:ની|ે|નો|ના)?|tarikh(?:e|ni|na)?)\\s+(?:(?:બંને|બેય|ત્રણેય|બધા)(?:\\s+દિવસ)?\\s+)?([^\\n;,\\d]*?(?:હાજર|આવ્ય[ોા]|આવી|અડધ|દોઢ|ડબલ|રજા|hajar|hajri)[^\\n;,\\d]*)(?=\\s*(?:$|[\\n;]))'), (m, a, w, d, z) => {
         const D2 = d.match(/\d{1,2}/g).map(Number);
-        if (D2.length < 2 || D2.some((x) => x < 1 || x > 31) || new Set(D2).size !== D2.length) return m;
+        if (D2.length < 2 || D2.some((x) => x < 1 || x > 31) || new Set(D2).size !== D2.length || /^\s*(?:વચ્ચે|દરમિયાન|દરમ્યાન)/.test(z)) return m;
         const g = /[\u0A80-\u0AFF]/.test(m),
           who = w.trim().replace(/(?:ની|નો|ના|નું)$/, '');
         const day = z.trim().replace(/^(?:હાજરી|hajri)(?=\s|$)/, g ? 'હાજર' : 'hajar').replace(/\s+(?:ભરો|ભરી|લખો|ગણો|bharo|lakho)\S*$/, '');
@@ -13519,7 +13992,7 @@ const MU = (() => {
       per = (k) => CLK_PER.test(W(k)) || W(k) === '1'; // "1 કલાકના 1200"
     const P = [];
     for (let k = 0; k < T.length; k++) {
-      if (K(k) !== 'big' || T[k].v < 100) continue;
+      if (K(k) !== 'big' || T[k].v < (hr(k + 1) && !T.some((t, z) => z !== k && num1(z) && hr(z + 1) && !T.slice(Math.min(z, k), Math.max(z, k)).some((x) => x.k === 'mach')) ? 300 : 100)) continue; // "JCB 120 કલાક 1200 લેખે": the first are hours
       let i = -1,
         j = -1,
         hour = false,
@@ -13899,7 +14372,7 @@ const MU = (() => {
       }
       o.h = u !== 'min';
       o.mins = u === 'min';
-      if (!(o.min > 0) || o.min > 24 * 60) continue;
+      if (!(o.min > 0) || o.min > (T.some((t) => t.k === 'mach') ? 300 : 24) * 60) continue;
       L.push(o);
       k = o.j - 1;
     }
@@ -14348,7 +14821,8 @@ const MU = (() => {
     // a figure is the price of an hour only when that is said ("1200 લેખે"); any other word: it is of something else
     const clock = clkTimes(T, s).some((x) => x.r && x.ok), // from - to: then whose it is and on which day makes no difference
       who = (w) => (!!O.man && O.man(w)) || (!!O.other && O.other(w));
-    if (!T.length || P.length > 1 || !T.every((t) => OK1.includes(t.k) || CLK_OF.test(t.w) || (clock && (t.k === 'day' || (t.k === 'w' && who(t.w)))))) return null;
+    const isH = (k) => ['hr', 'hrof'].includes((T[k] || {}).k);
+    if (!T.length || P.length > 1 || !T.every((t, k) => OK1.includes(t.k) || (t.k === 'big' && t.v <= 300 && isH(k + 1)) || CLK_OF.test(t.w) || (clock && (t.k === 'day' || (t.k === 'w' && who(t.w)))))) return null;
     const rate = P.length ? P[0].v : 0,
       hours = new RegExp(Q + '\\s*(?:કલાક|kalak|hours?|hrs?|घंटे)', 'i').test(ln); // hours are asked, not money
     const m = CLK_MRX.exec(s);
@@ -14360,6 +14834,7 @@ const MU = (() => {
     T.forEach((t, k) => {
       const u = (T[k + 1] || {}).k;
       if (t.k === 'n' && (u === 'hr' || u === 'hrof')) min += ((t.dec !== undefined ? t.dec : t.h + t.m / 60 + (t.fr || 0)) + (k && T[k - 1].k === 'fr' ? T[k - 1].v : 0)) * 60;
+      else if (['mm', 'big'].includes(t.k) && (u === 'hr' || u === 'hrof')) min += t.v * 60; // "40 કલાક": of many days
       else if (['n', 'mm'].includes(t.k) && u === 'min') min += t.k === 'mm' ? t.v : t.h;
     });
     if (!(min > 0) || (!rate && !m) || T.some((t) => t.k === 'thi' || t.thi || t.k === 'rec')) return null;
@@ -14417,9 +14892,269 @@ const MU = (() => {
     }
     return at ? (out + ln.slice(at)).replace(/\s+([,.;])/g, '$1').trimEnd() : ln;
   }
+  /** A question in English, or in English letters: "between 1 and 15 december", "after 5 dec", "dec 1 to 15", "15 december pachi" → the order it is read in. */
+  function perLatin(text) {
+    if (!/[a-z]{3}/i.test(text)) return text;
+    const M = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])',
+      O = '(?:\\s*(?:st|nd|rd|th)(?![a-z]))?(?:\\s+of(?![a-z]))?',
+      Y = '(?:\\s*,?\\s*20\\d\\d(?!\\d))?',
+      N = '(?<![\\d.,:\\/-])\\d{1,2}(?![\\d.:\\/])' + O,
+      TO = '\\s*(?:to|till|until|upto|-|–)\\s*',
+      DAY = '(?:' + N + '\\s*' + M + Y + '|(?<![\\d.\\/-])\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?(?![\\d\\/])|' + N + '\\s*(?:tari?kh|date)(?![a-z])|' + M + Y + ')';
+    const Q = /(?<![a-z])(?:how|what|who|whom|when|which|total|show|list|report|summary|expenses?|spent|spend|attendance|kitn[aei]|kaun|kisko|ketl[aoiu]\w*|kon|kone|shu|kharch\w*|hajri)(?![a-z])|\?/i;
+    const NOW = Number(todayISO().slice(8)) + ' ' + MONW[Number(todayISO().slice(5, 7)) - 1].split('|').pop();
+    return text
+      .split('\n')
+      .map((ln) => {
+        if (/[\u0A80-\u0AFF\u0900-\u097F]/.test(ln) || !Q.test(ln)) return ln;
+        const by = (rx, w) => (ln = ln.replace(new RegExp('(?<![a-z])' + rx, 'gi'), w));
+        if (/(?<![a-z])(?:to|from|between|after|before|till|until|upto|since|thi|sudhi|pachh?i|pahela|se|tak|ke)(?![a-z])/i.test(ln)) ln = ln.replace(/(?<![\d.\/-])(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|20\d\d))?(?![\d.\/-])/g, (m, d, mo, y) => (d >= 1 && d <= 31 && mo >= 1 && mo <= 12 ? d + ' ' + MONW[mo - 1].split('|').pop() + (y ? ' ' + (y.length === 2 ? '20' + y : y) : '') : m)); // "from 1/12 to 15/12": the stroke does not outlive the change of tongue
+        by('(' + M + ')\\s+(' + N + ')' + TO + '(?:' + M + '\\s+)?(' + N + ')(?!\\s*' + M + ')(' + Y + ')', '$2 $1 to $3 $1$4'); // "december 1 to 15"
+        by('(' + M + ')\\s+(' + N + ')(?!\\s*' + M + ')(' + Y + ')', '$2 $1$3'); // "december 15"
+        by('between\\s+(' + DAY + '|' + N + ')\\s+(?:and|to|&)\\s+(' + DAY + ')', '$1 to $2');
+        by('(?:since\\s+|from\\s+)?(' + DAY + ')\\s*(?:to|till|until|upto)\\s*(?:today|now|date)(?![a-z])', '$1 to ' + NOW);
+        by('from\\s+(?=(?:' + DAY + '|' + N + ')' + TO + '(?:the\\s+)?' + DAY + ')', '');
+        by('after\\s+(?:the\\s+)?(' + DAY + ')', '$1 baad');
+        by('before\\s+(?:the\\s+)?(' + DAY + ')', '$1 pehle');
+        by('(?:till|until|upto|up\\s+to)\\s+(?:the\\s+)?(' + DAY + ')', '$1 sudhi');
+        by('(?:since|from)\\s+(?:the\\s+)?(' + DAY + ')', '$1 to ' + NOW);
+        ln = ln.replace(new RegExp('(' + DAY + ')\\s*(?:pachh?i|paachh?i|pachhee)(?![a-z])', 'gi'), '$1 baad');
+        return ln;
+      })
+      .join('\n');
+  }
   /** A span of days in a question, with its month told once: "1 થી 15 ડિસેમ્બર", "1-15 ડિસેમ્બર", "ડિસેમ્બરની 1 થી 15 તારીખ", "1 ડિસેમ્બરથી
    *  15 તારીખ સુધી" → "1 ડિસેમ્બર થી 15 ડિસેમ્બર", which the reader of dates knows. ("25 થી 5 ડિસેમ્બર": from the month before.) */
+  /** The hours of several days added up in the sentence itself: "8 કલાક + 9 કલાક" → "8+9 કલાક"; "27 કલાક (8+9+10)" → "27 કલાક". Only for a machine. */
+  function hrSums(text) {
+    if (!text.includes('+') || !CLK_MRX.test(text)) return text;
+    const N = '\\d+(?:\\.\\d+)?',
+      U = '(?:કલાક|kalak|hours?|hrs?)(?![\\u0A80-\\u0AFFa-z])';
+    return text
+      .split('\n')
+      .map((ln) => {
+        if (!CLK_MRX.test(ln)) return ln;
+        ln = ln.replace(new RegExp('(?<![\\d.,])(' + N + ')\\s*' + U + '\\s*\\+\\s*(?=' + N + '\\s*' + U + ')', 'gi'), '$1+');
+        return ln.replace(new RegExp('(?<![\\d.,])(' + N + ')(\\s*' + U + ')\\s*\\(\\s*(' + N + '(?:\\s*\\+\\s*' + N + ')+)\\s*(?:' + U + ')?\\s*\\)', 'gi'), (m, t, u, l) => (Math.abs(l.split('+').reduce((a, x) => a + Number(x), 0) - Number(t)) < 0.01 ? t + u : t + u + ' ' + l + ' કલાક'));
+      })
+      .join('\n');
+  }
+  /* ---------- a month or a year told by its figure, and what is asked without a question word ----------
+   * "નવેમ્બર 2026 નું લાઇટબિલ 1450", "ડિસેમ્બર 2026 નો ખર્ચ", "2026 નો કુલ ખર્ચ": the figure behind the name of a month is its year (it made a card of ₹2,026). The line
+   * is read as if the month alone were told; another year than the one the bare name means becomes its days. The note of an entry keeps month and year: see monNote.
+   * "હીરાની નવેમ્બરની હાજરી", "હીરાનો 1 થી 5 ડિસેમ્બરનો OT": the attendance of a whole stretch is asked for, never written (it made a card for today, or one for each day). */
+  const MY_HI = ['जनवरी', 'फ़?रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सित(?:ं|म्)बर', 'अक्[टत]ूबर', 'नव(?:ं|म्)बर', 'दिस(?:ं|म्)बर'];
+  const MY_GU = MONW.map((w) => w.split('|').filter((x) => /[\u0A80-\u0AFF]/.test(x)));
+  const MY_LET = '[\\u0A80-\\u0AFF\\u0900-\\u097Fa-z]';
+  let MYP; // the patterns, made once
+  function myPat() {
+    if (MYP) return MYP;
+    const M = '(?:' + MY_GU.flat().join('|') + '|' + TG_MON.map((x) => x + '|' + x.slice(0, 3)).join('|') + '|sept|' + MY_HI.join('|') + ')',
+      BEG = '(?<!' + MY_LET + ')(?<!(?<![\\d.,])\\d{1,2}(?:\\s*(?:મી|લી|જી|st|nd|rd|th))?\\s*(?:of\\s+)?)', // no day stands before it
+      CASE = '(?:ે|એ|ની|ના|નો|નું|નુ|નાં|માં)?(?!' + MY_LET + ')\\.?',
+      CASE2 = '(?:ે|એ|ની|ના|નો|નું|નુ|નાં|માં|થી)?(?!' + MY_LET + ')\\.?',
+      MAS = "(?:\\s*(?:મહિન[\\u0A80-\\u0AFF]*|month|mahin[a-z]*|महीन[\\u0900-\\u097F]*)(?!" + MY_LET + '))?',
+      Y = '\\s*[,-]?\\s*(20\\d\\d)(?![\\d\\/]|\\s*-\\s*\\d|[.,:]\\d)',
+      THI = '\\s*(?:થી|thi|to|se|से|-|–)\\s*',
+      rx = (x) => new RegExp(x, 'gi');
+    MYP = {
+      quote: rx(BEG + '(' + M + ")\\s*['’‘]\\s?(\\d\\d)(?!\\d)"),
+      num: rx('(?<![\\d.:\\/-])(?<!(?<!(?:લા[ઇઈ]ટ|વીજ|વીજળી|મોબા[ઇઈ]લ|ફોન|ગેસ|light|phone|mobile)\\s?)(?:બિલ|બીલ|ચલણ|ચલન|પાવતી|નંબર|નં|રસીદ|bill|bil|no|num|number|ch|chall?an|inv|invoice|ra|size|sr|बिल|नंबर)(?:નું|નો|ની|ના)?\\.?\\s*[:#-]?\\s*)(0?[1-9]|1[0-2])[\\/-](20\\d\\d)(?![\\d\\/-]|\\.\\d)'),
+      two: rx(BEG + '(' + M + ')' + CASE + '(?:' + Y + ')?' + '(?:ના|ની|નો)?' + THI + '(' + M + ')' + CASE + MAS + Y),
+      rev: rx('(?<![\\d.,:\\/-]|' + MY_LET + ')(20\\d\\d)\\s*(?:ના|ની|નો|નું|na|ni|के|की|का)\\s+(' + M + ')(' + CASE2 + ')'),
+      one: rx(BEG + '(' + M + ')(' + CASE + ')' + MAS + Y),
+      year: rx('(?<![\\d.,:\\/-]|' + MY_LET + ')(?:(વર્ષ|વરસ|સાલ|year|sal|साल|वर्ष)\\s*)?(20\\d\\d)(?![\\d\\/]|\\s*[-–]\\s*\\d|[.,:]\\d)\\s*(ના|ની|નો|નું|નુ|નાં|માં|na|ni|no|nu|ma|ka|ki|ke|mein|का|की|के|में)(?!' + MY_LET + ')'),
+      name: new RegExp('(?<!' + MY_LET + ')' + M + CASE2, 'i'),
+      first: new RegExp('^\\s*' + M + CASE2, 'i'),
+      mon: new RegExp(BEG + M + CASE2, 'i'), // a month with no day before it
+      fromto: new RegExp('(?<![\\d.])\\d{1,2}\\s*[-–]\\s*\\d{1,2}\\s*(?:મી\\s*)?(?:' + M + '|તારીખ|tari?kh|तारीख)', 'i'),
+      day: rx('(?<![\\d.])\\d{1,2}\\s*(?:મી|લી|જી|st|nd|rd|th)?\\s*(?:થી|thi|to|-|–|અને|ને|ane|and|से)\\s*(?=\\d{1,2}\\s*(?:મી|લી|જી|st|nd|rd|th)?\\s*(?:' + M + '|તારીખ|tari?kh|तारीख))|(?<![\\d.])\\d{1,2}\\s*(?:મી|લી|જી|st|nd|rd|th)?\\s*(?:' + M + ')' + CASE2 + '(?:\\s*,?\\s*20\\d\\d)?|\\d{1,2}\\/\\d{1,2}(?:\\/(?:20)?\\d\\d)?|\\d{1,2}([.-])\\d{1,2}\\1(?:20)?\\d\\d(?!\\d)|\\d{1,2}\\s*(?:મી\\s*)?(?:તારીખ|tari?kh|तारीख)|(?:તારીખ|tari?kh|तारीख)\\s*\\d{1,2}|\\d{1,3}\\s*(?:દિવસ|મહિન|અઠવાડિય|વર્ષ|divas|days?|mahin|months?|weeks?|din|दिन|महीन)'),
+    };
+    return MYP;
+  }
+  const myNo = (w) => {
+    const x = String(w).toLowerCase();
+    const g = MY_GU.findIndex((a) => a.includes(x));
+    if (g >= 0) return g + 1;
+    if (/^[a-z]/.test(x)) return TG_MON.findIndex((a) => a.startsWith(x.slice(0, 3))) + 1;
+    return MY_HI.findIndex((a) => new RegExp('^(?:' + a + ')$').test(x)) + 1;
+  };
+  // asked in words, in the three tongues (LNQW knows the Gujarati ones)
+  const MYQ = /(?<![a-z])(?:how|what|who|whom|when|which|kitn[aei]|kaun|kisko|kab|kya|ketl[a-z]*|kon|kone|kyar[a-z]*|shu|shema)(?![a-z])|कितन|कौन|किस|कब|क्या|\?/i;
+  const MYDID = /આપ્ય|આપી|આપેલ|આલ્ય|દીધ|ચ[ુૂ]કવ|ભર્ય|ભરી|ભરાવ|ભરેલ|લીધ|મળ્ય|મળી|આવ્ય|આવી|જમા|ઉધાર|મોકલ|નાખ્ય|કર્ય|કરી|થય|થઈ|(?<![a-z])(?:aa?p[iy]|didh|chuk[ao]?v|bhar[yi]|lidh|mal[yi]|aa?v[yi]|jama|udhar|paid|gave|given|received|got|diy|diye|diya|liy|mila|mile|kary|thay)|दिय|दिए|दी(?=\s|$)|भर|लिय|मिल|आय|आए|जमा/i;
+  /** What else the line tells: a figure that is no day (an entry), or a doing word. */
+  const myRest = (z) => {
+    z = z.replace(/⟦[^⟧]*⟧/g, ' ').replace(myPat().day, ' ');
+    return { fig: /\d/.test(z) || /હજાર|લાખ|સો(?![\u0A80-\u0AFF])|(?<![a-z])(?:haja?r|hazar|lakh|lac)(?![a-z])|हज़?ार|लाख/i.test(z) || z.split(/[\s,.:;]+/).some((w) => w && /[\u0A80-\u0AFF]/.test(w) && (numWord(w) || {}).v >= 3), did: MYDID.test(z) };
+  };
+  // a figure that is money or a count after all: "નવેમ્બર 2026 રૂપિયા", "2026/-", "2026 થેલી"
+  const MYNOT = /^\s*(?:₹|\/-|\/=|%|x\s?\d|[×*]|(?:રૂપિયા|રૂ|rs|rupees?|rupiy[a-z]*|रुप|થેલી|બોરી|કિલો|કિગ્રા|ટન|નંગ|ઈંટ|ઇંટ|લિટર|લીટર|ફૂટ|ફુટ|મીટર|ઘન|bags?|theli|kg|kilo|tons?|nang|pcs|lit(?:re|er)s?|ltr|feet|ft)(?!' + MY_LET + '))/i;
+  function monYear(text) {
+    if (!/20\d\d|['’‘]\s?\d\d/.test(text) || text.length > 6000) return text;
+    const X = myPat(),
+      T = todayISO(),
+      Y = Number(T.slice(0, 4)),
+      own = (m) => (m > Number(T.slice(5, 7)) ? Y - 1 : Y), // the year that the bare name of the month means
+      last = (y, m) => new Date(y, m, 0).getDate();
+    return text
+      .split('\n')
+      .map((ln) => {
+        if (!/20\d\d|['’‘]\s?\d\d/.test(ln)) return ln;
+        const gu = /[\u0A80-\u0AFF]/.test(ln),
+          hi = !gu && /[\u0900-\u097F]/.test(ln),
+          nm = (m) => (gu ? MONTHS_GU[m - 1] : hi ? MY_HI[m - 1].replace('़?', '').replace(/\(\?:ं\|म्\)/, 'ं').replace('[टत]', 'ट') : TG_MON[m - 1]),
+          days = (y, m, y2, m2) => '1 ' + nm(m) + ' ' + y + (gu ? ' થી ' : hi ? ' से ' : ' to ') + last(y2, m2) + ' ' + nm(m2) + ' ' + y2,
+          near = (y) => y >= Y - 7 && y <= Y + 1;
+        ln = ln.replace(X.quote, (m, w, y) => (near(2000 + Number(y)) ? w + ' 20' + y : m)); // "Nov'26"
+        ln = ln.replace(X.num, (m, mo, y, i, all) => (near(Number(y)) && !(Number(y) < Y - 1 && !myRest(all.replace(m, ' ')).fig) ? nm(Number(mo)) + ' ' + y : m)); // "11/2026"
+        const q = LNQW.test(ln) || MYQ.test(ln);
+        if (!q) ln = ln.replace(X.rev, (m, y, w, c) => (near(Number(y)) ? w + ' ' + y + (c ? ' ' + c : '') : m)); // "2025 ના નવેમ્બરનો ખર્ચ"
+        /** Is this figure the year? This year, the one before and the next always are; an older one where something says so. */
+        const isY = (y, m, i, all, tied) => near(y) && !MYNOT.test(all.slice(i + m.length)) && (y >= Y - 1 || tied || q || myRest(all.replace(m, ' ')).fig || !/[\u0A80-\u0AFF\u0900-\u097Fa-z]/i.test(all.replace(m, ' ')));
+        const CS = /^\s*(?:ના|ની|નો|નું|નુ|નાં|માં|થી|સુધી|પછી|પહેલા|(?:na|ni|no|nu|ma|ka|ki|ke|mein|thi|sudhi)(?![a-z])|का|की|के|में|से|तक)/i;
+        const told = [];
+        const said = (no, y) => told.push({ no, y });
+        const entry = (all, m) => {
+          const r = myRest(all.replace(m, ' '));
+          return r.fig || r.did;
+        };
+        const joined = (z) => z.replace(new RegExp('((?:' + MY_GU.flat().join('|') + '))\\s+(ના|ની|નો|નું|નુ|નાં|માં|થી)(?![\\u0A80-\\u0AFF])', 'g'), '$1$2');
+        // "ઓક્ટોબર 2025 થી ડિસેમ્બર 2025 નો ખર્ચ"
+        ln = ln.replace(X.two, (m, a, y1, b, y2, i, all) => {
+          const p = myNo(a),
+            r = myNo(b),
+            t = Number(y2),
+            f = Number(y1) || (p > r ? t - 1 : t);
+          if (!p || !r || !isY(t, m, i, all, true) || f > t || (f === t && p > r)) return m;
+          if (q) return m; // perRead reads it
+          said(p, f);
+          said(r, t);
+          return entry(all, m) ? m.replace(/\s*,?\s*20\d\d/g, '') : days(f, p, t, r);
+        });
+        ln = ln.replace(X.one, (m, w, c, y, i, all) => {
+          const mo = myNo(w);
+          y = Number(y);
+          if (q || !mo || !isY(y, m, i, all, CS.test(all.slice(i + m.length)))) return m;
+          if (/(?:થી|thi|to|से|-|–)\s*$/i.test(all.slice(0, i)) && /\d\s*(?:[\u0A80-\u0AFF]+|[a-z]+)?\s*20\d\d/i.test(all.slice(0, i))) return m; // the second day of days already written
+          said(mo, y);
+          if (y === own(mo) || entry(all, m)) return m.replace(/\s*[,-]?\s*20\d\d/, '').replace(gu && /^[a-z]/i.test(w) ? w : /(?!)/, nm(mo));
+          return days(y, mo, y, mo) + (/(ની|ના|નો|નું|નુ|નાં|માં)/.test(c) ? ' ' + c.trim() : '');
+        });
+        ln = ln.replace(X.year, (m, w, y, c, i, all) => {
+          y = Number(y);
+          const bf = all.slice(0, i),
+            af = all.slice(i + m.length),
+            r = myRest(all.replace(m, ' '));
+          if (!near(y) || y > Y || X.name.test(bf.slice(-14)) || /\d\s*$/.test(bf) || X.first.test(af)) return m;
+          const inIt = /^(?:માં|ma|mein|में)$/i.test(c),
+            head = /(?<![\u0A80-\u0AFFa-z\u0900-\u097F])(?:ખર્ચ|હિસાબ|રિપોર્ટ|આવક|નફો|ઉપાડ|સારાંશ|સરવાળો|હાજરી|મજ[ૂુ]રી|પગાર|કમાણી|વપરાશ|બાકી|ઓવર\s?ટા[ઈઇ]મ|ઓ\s?ટી|o\.?\s?t(?![a-z])|overtime|kharch|hisab|report|expense|income|aa?vak|nafo|upad|hajri|majuri|pagar|baki|खर्च|हिसाब|रिपोर्ट|आमदनी|हाजिरी|मज़?दूरी|पगार|वेतन|बाकी)/i.test(af);
+          const q2 = q || /બતાવ|દેખાડ|જોવ|જુઓ|(?<![a-z])(?:batav|dekhad|show)|दिखा|बता/i.test(ln);
+          if (q2 ? !(q && inIt) && !r.fig && y >= Y - 1 : !r.fig && !r.did && (w || inIt || (head && y >= Y - 1))) return days(y, 1, y, 12) + (inIt && gu ? ' માં' : inIt ? '' : ' ' + c);
+          return m;
+        });
+        ln = joined(ln);
+        if (LN.mo) for (const x of told) LN.mo.push(Object.assign(x, { ln }));
+        return ln;
+      })
+      .join('\n');
+  }
+  /** The attendance (or the overtime) of a stretch of days, with nothing told of it: a question. */
+  function askHaj(text) {
+    const HJ = /(?<![\u0A80-\u0AFFa-z\u0900-\u097F])(?:હાજરી|haa?jri|haa?jari|attendance|हाज[िी]री|हाजरी|ઓ\.?\s?ટી\.?|ઓવર\s?ટા[ઈઇ]મ|o\.?\s?t\.?|over\s?time|ओवर\s?टाइम)(?:નો|ની|ના|નું|નુ)?(?![\u0A80-\u0AFFa-z\u0900-\u097F])/i;
+    if (!HJ.test(text) || text.length > 400 || text.trim().includes('\n')) return text; // "OT" on a line of its own is the head of a list
+    const X = myPat();
+    // to see: "બતાવો", "જોવી છે", "આપો", "કાઢો"
+    const SEE = /(?<![\u0A80-\u0AFFa-z])(?:બતાવ(?:ો|જો|વો|વી|શો)?|દેખાડ(?:ો|જો)?|જ[ોુ](?:વી|વો|વું|ઈએ|ઇએ|ઓ)?(?:\s+(?:છે|હતી|હતો))?|જુઓ|આપો|આપજો|કાઢ(?:ો|ી\s+આપો)|કહો|કહેજો|રિપોર્ટ|પત્રક|લિસ્ટ|યાદી|વિગત|સારાંશ|batav[oaj]*|dekhad[oa]*|jov[iou]|jo[iy]e|aapo|kadho|report|patrak|list|show|see|दिखाओ|बताओ|दो)(?![\u0A80-\u0AFFa-z\u0900-\u097F])/gi;
+    const PER = new RegExp("(?:મહિન|અઠવાડિય|વર્ષ|વરસ|સાલ|સુધી|પછી|પહેલા|થી(?![\\u0A80-\\u0AFF])|mahin|month|week|athvadi|varsh|year|sudhi|pachh?i|(?<![a-z])thi(?![a-z])|last|महीन|हफ्त|साल|तक|(?<=\\d\\s*)से)|(?:છેલ્લા|chhella|pichhl|पिछल)|(?:બધી|કુલ|ટોટલ|total|kul|कुल)\\s+(?:હાજરી|haa?jri|हाज)", 'i');
+    const STATE = /(?<![\u0A80-\u0AFFa-z])(?:હાજર|ગેરહાજર|રજા|અડધ[\u0A80-\u0AFF]*|આખ[ોીું]+|દોઢ|ડબલ|સિંગલ|દોઢી|પૂર[\u0A80-\u0AFF]*|પુર[\u0A80-\u0AFF]*|નથી|નહીં|નહિ|નહોત[\u0A80-\u0AFF]*|આવ્ય[\u0A80-\u0AFF]*|આવી|આવે|ભર[\u0A80-\u0AFF]*|લખ[\u0A80-\u0AFF]*|નોંધ[\u0A80-\u0AFF]*|ઉમેર[\u0A80-\u0AFF]*|ગણ[\u0A80-\u0AFF]*|નાખ[\u0A80-\u0AFF]*|નાંખ[\u0A80-\u0AFF]*|કર[\u0A80-\u0AFF]*|થ[યઈઇ][\u0A80-\u0AFF]*|બાકી|કલાક[\u0A80-\u0AFF]*|મિનિટ[\u0A80-\u0AFF]*|આપ્ય[\u0A80-\u0AFF]*|આપી|લીધ[\u0A80-\u0AFF]*|ચ[ુૂ]કવ[\u0A80-\u0AFF]*|કાઢી\s+નાખ[\u0A80-\u0AFF]*|ભૂલ[\u0A80-\u0AFF]*|સિવાય|યાદ|રેટ|ભાવ|પ્રમાણે|મુજબ|hajar|raja|adadh[a-z]*|addh[a-z]*|aakh[aoi]|dodh|double|single|puri|nathi|bhar[a-z]*|lakh[oij][a-z]*|nondh[a-z]*|umer[a-z]*|gan[ov][a-z]*|aapy[a-z]*|baki|kalak|hours?|hrs?|minutes?|full|half|without|not?|present|absent|add|write|घंट[\u0900-\u097F]*|घण्ट[\u0900-\u097F]*|भर[\u0900-\u097F]*|लिख[\u0900-\u097F]*|डबल|आध[\u0900-\u097F]*|हाजिर)(?![\u0A80-\u0AFFa-z\u0900-\u097F])/i;
+    return text
+      .split('\n')
+      .map((ln) => {
+        if (!HJ.test(ln) || /[₹;]/.test(ln)) return ln;
+        // "બધી હાજરી": all there is; "મહિનાની હાજરી": of this month
+        const all1 = (x) => x.replace(/(?<![\u0A80-\u0AFF])બધી\s+(?=હાજરી)/g, 'કુલ ').replace(/(?<![\u0A80-\u0AFF])મહિનાની\s+(?=હાજરી)/g, (m, i, a) => (X.name.test(a.slice(Math.max(0, i - 14), i)) || /(?:\d|આ|ગયા|આખા|દર|એક|બે|ત્રણ|ચાર|પાંચ|છ)\s*$/.test(a.slice(0, i)) ? m : 'આ મહિનાની '));
+        if (LNQW.test(ln) || MYQ.test(ln)) return all1(ln);
+        const see = ln.search(SEE) >= 0;
+        SEE.lastIndex = 0;
+        const z = ln.replace(HJ, ' હાજરીનું ').replace(SEE, ' ');
+        const whole = PER.test(ln) || X.mon.test(z) || X.fromto.test(z); // more than one day
+        const ot = !/(?<![\u0A80-\u0AFFa-z])(?:હાજરી|haa?jri|haa?jari|attendance|हाज[िी]री|हाजरी)/i.test(ln);
+        const few = z.replace(/હાજરીનું/, ' ').split(/[\s,.:]+/).filter(Boolean).length; // "હીરાનો OT"
+        if (STATE.test(z) || myRest(z).fig || !(see || whole || (ot && few > 0 && few < 4))) return ln;
+        const t = all1(ln.replace(SEE, ' ')).replace(/\s*[,:—–]\s+/g, ' ').replace(/\s+/g, ' ').replace(/[\s.,:!]+$/, '').replace(/હાજરી(?:નો|નું|ના|ની|નુ)(?=\s|$)/g, 'હાજરી');
+        return t + (/[\u0A80-\u0AFF]/.test(ln) ? (ot ? ' કેટલો' : ' કેટલી') : /[\u0900-\u097F]/.test(ln) ? ' कितनी' : ' ketli');
+      })
+      .join('\n');
+  }
+  /** The year that was told with this month (monYear took it out of the sentence); of two years, the one in the line of this entry. */
+  const myYear = (MO, no, src) => {
+    const L = (MO || []).filter((x) => x.no === no),
+      one = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+    if (new Set(L.map((x) => x.y)).size > 1) return (L.find((x) => src && one(x.ln).includes(one(src))) || { y: '' }).y;
+    return L.length ? L[0].y : '';
+  };
+  /** The month (or months) that something was paid for, as told in the words of an entry: "નવેમ્બર", "નવેમ્બર 2026", "જૂન થી ઓગસ્ટ". Not where it only says when ("નવેમ્બરમાં"). */
+  function monSaid(src, MO, raw) {
+    const T = todayISO(),
+      yr = (no) => myYear(MO, no, src),
+      // "now" of a line in English letters may have become November: the name has to stand in what was typed
+      typed = (no) => yr(no) || /(?:ગયા|આ|ચાલુ|gaya|aa|last|this|पिछले|इस|गए)\s*(?:મહિન|mahin|month|महीन)/i.test(raw) || new RegExp('(?<!' + MY_LET + ')(?:' + MY_GU[no - 1].concat(TG_MON[no - 1], TG_MON[no - 1].slice(0, 3), no === 9 ? 'sept' : [], MY_HI[no - 1]).join('|') + ')(?:ે|એ|ની|ના|નો|નું|નુ|નાં|થી)?(?!' + MY_LET + ')', 'i').test(raw),
+      s = ' ' + String(src || '').replace(/(ગયા|આ|ચાલુ)\s*મહિન(ાનું|ાનો|ાની|ાના|ાનુ)/g, (m, w, c) => MONTHS_GU[Number(addMonths(T.slice(0, 7), w === 'ગયા' ? -1 : 0).slice(5)) - 1] + c.slice(1)) + ' ';
+    const M = '(' + MY_GU.flat().join('|') + ')',
+      rx = new RegExp('(?<![\\u0A80-\\u0AFFa-z])(?<!(?<![\\d.,])\\d{1,2}\\s*(?:(?:મી|લી|જી)\\s*)?)' + M + '(ે|એ|ની|ના|નો|નું|નુ|નાં|માં|થી)?((?:\\s*મહિના?(?:ની|ના|નો|નું|નુ|નાં|માં|ે|ો)?)?)(?![\\u0A80-\\u0AFFa-z])(?:\\s*,?\\s*(20\\d\\d)(?!\\d))?', 'g');
+    const L = [];
+    for (let m; (m = rx.exec(s)); ) {
+      const c = (m[2] || '') + (m[3] || '');
+      if (m[1] === 'મે' && !m[3] && !m[4] && !yr(5) && !/^(?:ની|નો|નું|નુ)$/.test(m[2] || '')) continue; // "મે 500 આપ્યા": I gave; "મેના": a name
+      if (/માં$/.test(c)) continue;
+      const w0 = (/([\u0A80-\u0AFF]+)\s+$/.exec(s.slice(0, m.index)) || [])[1];
+      if (w0 && (numWord(w0) || numWord(w0.replace(/મ[ીોા]$/, '')) || /^(?:પહેલી|પેલી|બીજી|ત્રીજી|ચોથી|છઠ્ઠી)$/.test(w0))) continue;
+      const no = myNo(m[1]);
+      if (!typed(no)) continue;
+      if (!yr(no) && /^\s*\d{1,2}(?!\d)\s*(?:(?:મી|લી|જી)\s*)?(?:તારીખ|[,:.]|$)/.test(s.slice(m.index + m[0].length))) continue; // "નવેમ્બર 5": a day
+      L.push({ i: m.index, j: m.index + m[0].length, no, y: String(yr(no)), thi: m[2] === 'થી' });
+    }
+    if (!L.length) return '';
+    const one = (x, y) => MONTHS_GU[x.no - 1] + (y && x.y ? ' ' + x.y : '');
+    let out = one(L[0], !(L[1] && L[1].y === L[0].y));
+    for (let k = 1; k < L.length && k < 4; k++) {
+      const g = s.slice(L[k - 1].j, L[k].i).trim();
+      if (L[k].no === L[k - 1].no) continue;
+      if (!/^(?:થી|અને|ને|-|–|,|તથા)?$/.test(g)) break;
+      out += (L[k - 1].thi || /^(?:થી|-|–)$/.test(g) ? ' થી ' : ', ') + one(L[k], !(L[k + 1] && L[k + 1].y === L[k].y));
+    }
+    return out;
+  }
+  /** "હીરાની નવેમ્બરની હાજરી ભરો": which day of the month? A card is of one day. */
+  function monDays(src, MO) {
+    const T = todayISO(),
+      m = new RegExp('(?<![\\u0A80-\\u0AFFa-z])(?<!(?<![\\d.,])\\d{1,2}\\s*(?:(?:મી|લી|જી)\\s*)?)(' + MY_GU.flat().join('|') + ')(?:ે|એ|ની|ના|નો|નું|નુ|નાં|માં)?(?:\\s*મહિના?(?:ની|ના|નો|નું|નુ|નાં|માં|ે|ો)?)?(?![\\u0A80-\\u0AFFa-z])(?!\\s*\\d{1,2}(?!\\d)\\s*(?:(?:મી|લી|જી)\\s*)?(?:તારીખ|[,:.]|$))').exec(String(src || ''));
+    if (!m || m[1] === 'મે') return null;
+    const no = myNo(m[1]),
+      y = myYear(MO, no, src),
+      ym = (y || (no > Number(T.slice(5, 7)) ? Number(T.slice(0, 4)) - 1 : T.slice(0, 4))) + '-' + String(no).padStart(2, '0'),
+      e = ym + '-' + String(daysInMonth(ym)).padStart(2, '0');
+    return ym > T.slice(0, 7) ? null : { say: MONTHS_GU[no - 1] + (y ? ' ' + y : ''), o: [ym + '-01', e < T ? e : T] };
+  }
+  /** "નવેમ્બરમાં હીરાને 2000 આપ્યા", "ગયા મહિનામાં ડીઝલ 5000": given on a day of that month, not today. → its first and its last day. */
+  function monIn(src, MO) {
+    const T = todayISO(),
+      s = String(src || ''),
+      g = /(?<![\u0A80-\u0AFF])ગયા\s*મહિનામાં(?![\u0A80-\u0AFF])/.exec(s),
+      m = g ? null : new RegExp('(?<![\\u0A80-\\u0AFFa-z])(?<!(?<![\\d.,])\\d{1,2}\\s*(?:(?:મી|લી|જી)\\s*)?)(' + MY_GU.flat().join('|') + ')(?:\\s*(?:20\\d\\d\\s*)?મહિના)?\\s?માં(?![\\u0A80-\\u0AFF])').exec(s);
+    if (!g && !m) return null;
+    const no = g ? 0 : myNo(m[1]),
+      y = g ? '' : myYear(MO, no, src),
+      ym = g ? addMonths(T.slice(0, 7), -1) : (y || (no > Number(T.slice(5, 7)) ? Number(T.slice(0, 4)) - 1 : T.slice(0, 4))) + '-' + String(no).padStart(2, '0');
+    return ym >= T.slice(0, 7) ? null : { say: g ? 'ગયા મહિનામાં' : MONTHS_GU[no - 1] + (y ? ' ' + y : '') + 'માં', o: [ym + '-01', ym + '-' + String(daysInMonth(ym)).padStart(2, '0')] };
+  }
   function daySpan(text) {
+    text = askHaj(monYear(hrSums(perLatin(text))))
+      .split('\n')
+      // "18 તારીખના, UPI થી, હીરાને 500": the day and the way of paying belong to what follows, not to the head of a list
+      .map((ln) => ln.replace(/^(\s*\d{1,2}\s*(?:મી\s*)?(?:તારીખ|[\u0A80-\u0AFF]+))ના\s*,\s*((?:રોકડા?|કેશ|upi|યુપીઆઈ|ગૂગલ\s*પે|ફોન\s*પે|gpay|phone\s?pe|paytm|પેટીએમ|બેંક|બેન્ક|bank|ચેક|rtgs|neft|imps|ઓનલાઇન|online)\s*(?:થી|માંથી|દ્વારા)?)\s*,\s*(?=\S)/i, '$1ે $2 '))
+      .map((ln) => (/[\u0A80-\u0AFF]/.test(ln) ? perTurn(perGlue(ln)) : ln)) // the day before its month, for all the rules that follow
+      .join('\n');
     if (!/\d/.test(text) || !new RegExp(MONRE, 'i').test(text)) return text;
     const M = '(' + MONRE + ')',
       END = '(?![\\u0A80-\\u0AFFa-z])',
@@ -14432,20 +15167,24 @@ const MU = (() => {
     return text
       .split('\n')
       .map((ln) => {
-        const say = (all, i, a, m1, b, m2, y) => {
+        const say = (all, i, a, m1, b, m2, y, own) => {
           const rest = ln.slice(0, i) + ' ' + ln.slice(i + all.length);
           if (!LNQW.test(ln) && /\d|હાજર|આવ્ય|આવી|રજા|અડધ|આપ્ય|ચૂકવ|ચાલ્ય|ભર્ય|લીધ/.test(rest)) return all; // an entry, not a question
           let p = at(m1);
           const q = at(m2);
           if (p < 0 || q < 0 || !(a >= 1 && a <= 31 && b >= 1 && b <= 31) || (p === q && Number(a) === Number(b))) return all;
-          if (p === q && Number(a) > Number(b)) p = (p + 11) % 12;
-          const nm = (z) => MONW[z].split('|')[0];
-          return a + ' ' + nm(p) + (y ? ' ' + (p > q ? y - 1 : y) : '') + ' થી ' + b + ' ' + nm(q) + (y ? ' ' + y : '');
+          if (p === q && Number(a) > Number(b)) {
+            if (own) return all;
+            p = (p + 11) % 12;
+          }
+          const lat = !/[\u0A80-\u0AFF]/.test(ln), // a line in English letters stays one: its other words are still to be read
+            nm = (z) => MONW[z].split('|').slice(lat ? -1 : 0)[0];
+          return a + ' ' + nm(p) + (y ? ' ' + (p > q ? y - 1 : y) : '') + (lat ? ' ' + (/(?<![a-z])(?:thi|to)(?![a-z])/i.exec(all) || ['to'])[0] + ' ' : ' થી ') + b + ' ' + nm(q) + (y ? ' ' + y : '');
         };
         const by = (rx, f) => (ln = ln.replace(new RegExp(rx, 'gi'), f));
         by(D + THI + '(\\d{1,2})(?:\\s*(?:મી|લી|જી|st|nd|rd|th)' + END + ')?\\s*' + M + CASE + YR, (m, a, b, mo, y, i) => say(m, i, a, mo, b, mo, y));
         by('(?<![\\u0A80-\\u0AFFa-z])' + M + '(?:ની|ના|માં|ે)?\\s+(\\d{1,2})' + THI + '(\\d{1,2})' + TAR, (m, mo, a, b, i) => say(m, i, a, mo, b, mo));
-        by(D + '\\s*' + M + THI + '(\\d{1,2})(?:\\s*' + M + CASE + YR + '|' + TAR + ')', (m, a, m1, b, m2, y, i) => say(m, i, a, m1, b, m2 || m1, y));
+        by(D + '\\s*' + M + THI + '(\\d{1,2})(?:\\s*' + M + CASE + YR + '|' + TAR + ')', (m, a, m1, b, m2, y, i) => say(m, i, a, m1, b, m2 || m1, y, !!m2));
         return ln;
       })
       .join('\n');
@@ -14569,6 +15308,7 @@ const MU = (() => {
     const n = D.ln,
       open = !!n && !n.ok && n.f === 'q' && (n.o || []).length > 1 && /કલાક|kalak|hour|hrs?(?![a-z])/i.test(n.say || ''); // "3 થી 4 કલાક": which, he has still to say
     D.hr = { tm: [['', '']], br: 0, h: h > 0 && !open ? String(h) : '' };
+    if (p.h > 0 && h > 0 && Math.abs(p.h - h) > 0.001 && !open && !(D.lx && !D.lx.ok)) D.lx = { q: '“' + num(h) + ' કલાક” અને “' + num(p.h) + ' કલાક”: કેટલા ગણું?', o: [h, p.h, r2(h + p.h)].map((x, i) => ({ v: 'ckh:' + x, l: (i > 1 ? 'બંને: ' : '') + num(x) + ' કલાક' })), d1: true, clk: true };
     D.n = p.words;
     if (p.rate > 0 && !(D.rt > 0)) D.rt = p.rate;
     if (open) Object.assign(D, { q: 0, qu: HR_U }, D.rt > 0 && Math.abs((D.a || 0) - D.rt * h) < 1 ? { a: 0 } : {});
@@ -14646,7 +15386,7 @@ const MU = (() => {
   function clkPicked(D) {
     if (!/કલાક|kalak|hour|hrs?(?![a-z])/i.test((D.ln || {}).say || '') || hourList(D).length || hourOpenRow(D)) return;
     const h = D.ln.f === 'q' ? Number(D.q) || 0 : D.rt > 0 && D.a > 0 ? D.a / D.rt : 0;
-    if (!(h > 0 && h <= 24)) return;
+    if (!(h > 0 && h <= 300)) return;
     D.hr.h = String(Math.round(h * 100) / 100);
     hrCount(D);
   }
@@ -15510,7 +16250,9 @@ const MU = (() => {
       const nums = R.el.filter((t) => t.num !== undefined && !['skip', 'left', 'void'].includes(t.role)).length;
       const done = R.el.some((t) => t.w && t.num === undefined && /^(?:ચ[ુૂ]કવી|ચ[ુૂ]કવ્ય|આપ્ય|આપી|આલ્ય|દીધ|દઈદીધા|કર્ય|કરી|થય|થઈ)/.test(t.w)); // "બાકી પેમેન્ટ ચૂકવી દીધું": told, not asked
       const lone = any('q', 'baki') && !any('q', 'q') && !nums && U.length && !U[U.length - 1].q && !R.el.some((t) => !t.used && t.tags && t.tags.some((x) => ['item', 'cat', 'work'].includes(x.k))) && !whoIs(R.el, R.el.map((t, i) => i).filter((i) => R.el[i].st && R.el[i].w && !R.el[i].tags.length), P).length; // "…, પૈસા બાકી છે": about the load just told
-      const ask = q || any('q', 'q') || any('q', 'check') || (any('q', 'baki') && !nums && !lone && !(done && any('int', 'paid'))) || (any('span') && !nums && !done);
+      // "છેલ્લા 10 દિવસનું ડીઝલ": of a stretch of days, with nothing told of it
+      const lastN = /(?:છેલ્લ|પાછલ)[ાી]/.test(pc.src || '') && R.el.some((t) => t.num > 1 && t.role === 'skip' && /^(?:દિવસ|અઠવાડિય|મહિન)/.test(t.dim || '')) && !['hajar', 'absent', 'came', 'half', 'paid', 'got', 'future'].some((v) => any('int', v));
+      const ask = q || any('q', 'q') || any('q', 'check') || (any('q', 'baki') && !nums && !lone && !(done && any('int', 'paid'))) || ((any('span') || lastN) && !nums && !done);
       if (ask) {
         // "કાળુને 5000 આપ્યા અને અંબુજાના કેટલા બાકી છે": an entry, then a question
         const qi = R.el.findIndex((t) => has(t, 'q', 'q') || has(t, 'q', 'check'));
@@ -15759,16 +16501,17 @@ const MU = (() => {
    * new figure in it: from which day it holds is told there, and nothing changes before Save.
    */
   function rateOrder(G) {
-    const RT = /(?:^|\s)(?:રોજ|રેટ|દહાડી|દાડી|દા ?ડી|મજ[ૂુ]રી|પગાર|ભાવ|વેતન|rate|roj|majuri|pagar|bhav|da+di|dahadi)(?:નો|ની|ના|નું)?(?=\s|$)/gi,
+    const RT = /(?:^|\s)(?:રોજ|રેટ|દહાડી|દાડી|દા ?ડી|મજ[ૂુ]રી|પગાર|ભાવ|વેતન|rate|roj|majuri|pagar|bhav|da+di|dahadi)(?:નો|ની|ના|નું|ે)?(?=\s|$)/gi,
       SET = /(\d{2,5})\s*(?:રૂપિયા|રૂ|₹|rs)?\s*(?:કરો|કરી\s+(?:દો|દે|દેજો|દેજે|દેવો|દેવી|નાખો|નાખ|આપો)|કરજો|કરજે|કરવો|કરવી|કરવાનો|કરવાની|કરવાના|રાખો|રાખજો|રાખવો|રાખવી|રાખવાનો|ગણો|ગણજો|ગણવો|ગણવી|ગણવાનો|ગણવાની|આપવાન[ાોી]|આપવો|દેવાન[ાોી]|થયો|થ[ઈઇ]\s+ગયો|નક્કી(?:\s+કર[\u0A80-\u0AFF]*)?|વધારી\s+દો|karo|kari\s+(?:do|dejo|deje|de)|karjo|karje|karvo|karvi|rakho|rakhjo|gano|ganjo|ganvo|set\s+karo|thayo)(?:\s+(?:છે|હવેથી|આજથી|che|chhe))?\s*$/i,
-      FROM = /(?:^|\s)(?:aa?j\s?thi|have\s?thi|have|kal\s?thi|from\s+today|from\s+tomorrow|આજથી|હવેથી|હવે|કાલથી|આવતીકાલથી|ગઈકાલથી|(?:સોમ|મંગળ|બુધ|ગુરુ|ગુરૂ|શુક્ર|શનિ|રવિ)વારથી|(?:\d{1,2}|પહેલી|પેલી)\s*(?:મી\s*)?(?:તારીખ\s?)?થી)(?=\s|$)/gi;
+      FROM = /(?:^|\s)(?:aa?j\s?thi|have\s?thi|have|kal\s?thi|from\s+today|from\s+tomorrow|આજથી|હવેથી|હવે|કાલથી|આવતીકાલથી|ગઈકાલથી|(?:સોમ|મંગળ|બુધ|ગુરુ|ગુરૂ|શુક્ર|શનિ|રવિ)વારથી|(?:\d{1,2}|પહેલી|પેલી)\s*(?:મી\s*)?(?:તારીખ\s?)?થી)(?=\s|$)/gi,
+      FROMD = new RegExp('(?:^|\\s)(?:(?:(?:\\d{1,2}|પહેલી|પેલી)\\s*(?:મી|લી|st)?\\s*)?(?:' + MONRE + ')(?:\\s*20\\d\\d)?(?:\\s*મહિના)?|\\d{1,2}[\\/.-]\\d{1,2}(?:[\\/.-](?:20)?\\d\\d)?|(?:આ|આવતા|નવા|ગયા)\\s*(?:મહિના|વર્ષ))\\s?(?:થી|thi)(?=\\s|$)', 'gi');
     if (!RT.test(G)) return null;
     RT.lastIndex = 0;
     if (/આપ્ય|આપી(?!\s+દે(?:જો|વ))|ચ[ુૂ]કવ|ઉપાડ|દીધ|લીધ|બિલ|બીલ|થેલી|ટન|બ્રાસ|નંગ|ગાડી|કિલો|sqft|sqm|rmt|rft|cum|cft|ફૂટ|મીટર|ના\s+ભાવે|લેખે|કલાક|હાજર|aa?py|aa?pi(?!\s+de)|paid|upad|didh|lidh|bill|theli|bag|brass|nang|gadi|kilo|kalak|hajar/i.test(G)) return null;
     const set = SET.exec(G),
-      from = FROM.test(G);
-    FROM.lastIndex = 0;
-    const g = G.replace(FROM, ' '),
+      from = FROMD.test(G) || FROM.test(G);
+    FROM.lastIndex = FROMD.lastIndex = 0;
+    const g = G.replace(FROMD, ' ').replace(FROM, ' '),
       N = g.match(/\d[\d,]*/g) || [];
     if (N.length !== 1 || (!set && !from)) return null;
     const v = Number(N[0].replace(/,/g, ''));
@@ -16005,6 +16748,7 @@ const MU = (() => {
     const od = orders(text);
     const res = parse0(od.rest),
       nt = LN.txt || '',
+      MO = LN.mo || [],
       CK = LN.clk || [],
       ct = LN.clkt || od.rest;
     if ((LN.sums || []).length) res.answers.push(...LN.sums); // "9 થી 1 અને 2 થી 6 કેટલા કલાક થાય?"
@@ -16093,6 +16837,19 @@ const MU = (() => {
           d.ld = { d: T, k: 'vague', say: vague[0].replace(/ય$/, 'યે'), o: (/મહિન/.test(vague[0]) ? [p + '-01', addDays(T.slice(0, 7) + '-01', -1)] : [7, 6, 5, 4, 3, 2].map((x) => addDays(T, -x))).concat([T]) };
           review(d);
         }
+        // "નવેમ્બરમાં હીરાને 2000 આપ્યા": a day of November, not today; "નવેમ્બરનું ભાડું 8000": the month stays in the note
+        const inM = d.d === todayISO() && !d.ld ? monIn(d.src, MO) : null,
+          forM = d.t === 'att' ? '' : d.ld && d.ld.k === 'rng' ? d.ld.say : monSaid(d.src, MO, String(text || ''));
+        if (inM) {
+          d.ld = { d: d.d, k: 'vague', say: inM.say, o: inM.o.concat([d.d]) };
+          review(d);
+        }
+        const ofM = d.t === 'att' && d.d === todayISO() && !d.ld ? monDays(d.src, MO) : null;
+        if (ofM) {
+          d.ld = { d: d.d, k: 'rng', say: ofM.say, o: ofM.o };
+          review(d);
+        }
+        if (forM && !String(d.n || '').includes(forM.split(' ')[0])) d.n = (forM + ' ' + (d.n || '')).trim();
       }
     } catch (e) {}
     return res;
@@ -16378,6 +17135,8 @@ const MU = (() => {
   /** "ગયા મહિને", "નવેમ્બરમાં", "છેલ્લા 30 દિવસ": the stretch of days a question is about (none said: null). */
   function rangeOf2(G) {
     const t0 = todayISO();
+    const p = /⟦d:([\d-]+)⟧(?:\s*થી\s*(?:⟦d:([\d-]+)⟧|(અત્યારસુધી)))?/.exec(perRead(asciiDigits(G)));
+    if (p) return { f: p[1], t: p[3] ? t0 : p[2] || p[1] };
     const ym = t0.slice(0, 7);
     if (/ગયા\s*મહિન/.test(G)) {
       const d = addDays(ym + '-01', -1);
@@ -16523,6 +17282,7 @@ const MU = (() => {
     LN.clk = [];
     LN.clkt = '';
     LN.sums = [];
+    LN.mo = [];
     const U = units(text, P);
     res.notes.push(...LN.say.map((o) => Object.assign(o, { own: true, src: String(o.src || '').replace(/:\s*,/g, ':') })));
     if (LN.tot) res.notes.push({ src: LN.tot.raw, why: 'કુલ ' + num(LN.tot.said) + ' કહ્યા, પણ ઉપરની હાજરીમાં ' + num(LN.tot.men) + ' માણસ થાય છે. કોઈ રહી ગયું?' });
@@ -17546,7 +18306,7 @@ const MU = (() => {
       return { drafts: [], answers: [], notes: [], miss: [{ s: String(text || '').trim() }] };
     }
   }
-  return { tongue, odd: tgOdd, near: tgNear, nameLike: (w) => protName(w), whenNext, orders, INKIND, DEDK, kinOf, manyOn, note: clkNote, clkWord: (w) => clkKind(String(w || '')).k !== 'w', breath: (x) => breath(String(x || ''), people()), roll: (x) => lnRoll(String(x || ''), people()), hajar: (x) => lnHajar(String(x || '')), word1: (w) => { const o = word1(w, people(), new Map()); return Object.assign({}, o, { ids: [...o.ids.keys()] }); }, numIn, unit2, toBill, blank, fill, carry, hints, attRows, attRecs, setAttHand, perOf, snapOf, allItems, everyone, vendorsFor, KINDS, parse: parseSafe, choose, review, toRec, check, account, attendance: (v) => attOf(Object.assign({}, S.rec.get(v.split('|')[1]), { kind: v[0], name: nameOf(v.split('|')[1]) }), { f: todayISO(), t: todayISO(), l: 'આજે' }), learn, words, readLine: (x) => read(READY(x), people()), marks: READY, _: { fig: (x) => inFigures(String(x || '')), first: (x, plain) => lnFirst(String(x || ''), people(), plain), man: (w) => asMan(w, people(), new Map(), new Map()), rom, sim, fold, stems, readNum, people, whoIs, lookup, units, joins, snd, sFar, healOne, healKnown, healSplit, healVote, tgWords, tgVote, lk, healNames, healVoc, tgHealAll, healCond, protName, rateBook, cashAhead, payFirst, idleDays, kharchiAhead } };
+  return { tongue, odd: tgOdd, near: tgNear, nameLike: (w) => protName(w), whenNext, orders, INKIND, DEDK, kinOf, manyOn, note: clkNote, clkWord: (w) => clkKind(String(w || '')).k !== 'w', breath: (x) => breath(String(x || ''), people()), roll: (x) => lnRoll(String(x || ''), people()), hajar: (x) => lnHajar(String(x || '')), word1: (w) => { const o = word1(w, people(), new Map()); return Object.assign({}, o, { ids: [...o.ids.keys()] }); }, numIn, unit2, toBill, blank, fill, carry, hints, attRows, attRecs, setAttHand, perOf, snapOf, allItems, everyone, vendorsFor, KINDS, parse: parseSafe, choose, review, toRec, check, account, tapped, attendance: (v) => attOf(Object.assign({}, S.rec.get(v.split('|')[1]), { kind: v[0], name: nameOf(v.split('|')[1]) }), { f: todayISO(), t: todayISO(), l: 'આજે' }), learn, words, readLine: (x) => read(READY(x), people()), marks: READY, _: { fig: (x) => inFigures(String(x || '')), first: (x, plain) => lnFirst(String(x || ''), people(), plain), man: (w) => asMan(w, people(), new Map(), new Map()), rom, sim, fold, stems, readNum, people, whoIs, lookup, units, joins, snd, sFar, healOne, healKnown, healSplit, healVote, tgWords, tgVote, lk, healNames, healVoc, tgHealAll, healCond, protName, rateBook, cashAhead, payFirst, idleDays, kharchiAhead } };
 })();
 
 /* ---------- મુનિમજી on the screen ---------- */
@@ -18915,7 +19675,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'acc': {
-      const a = b.dataset.how === 'att' ? MU.attendance(b.dataset.v) : MU.account(b.dataset.v, null);
+      const a = MU.tapped((MuS.res.answers || []).find((z) => (z.pick || []).some((o) => o.v === b.dataset.v && (o.how || '') === (b.dataset.how || ''))), b.dataset.v, b.dataset.how);
       if (a) {
         MuS.res = { drafts: [], answers: [a], notes: [], miss: [] };
         munimShow(ov);
@@ -41078,7 +41838,7 @@ function tkPickOf(text) {
 function tkPick(o) {
   let a = null;
   try {
-    a = o.how === 'att' ? MU.attendance(o.v) : MU.account(o.v, null); // what a tap on the name shows
+    a = MU.tapped(o.of, o.v, o.how); // what a tap on the name shows
   } catch (e) {}
   if (!a) return tkSay(chatSay('below'), tkNext, 'ask');
   tkBeside({ answers: [a] });

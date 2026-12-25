@@ -130,8 +130,10 @@ def main(p):
     # ---- 5. ranges and years
     asks('10 થી 15 મજૂર આવ્યા', 'lx', '“10 થી 15 મજૂર”: કેટલા આવ્યા?', ['10', '15'], t='att')
     tap('કાળુના 10 થી 15 મજૂર આવ્યા', 'lx', '10', rec=[[{'maj': 10}, 0]])
-    asks('10 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', 'lday', 'એક card માં એક જ દિવસ આવે. કઈ તારીખ?', t='att', who='lfGK', rec=[[{'maj': 9}, 0]])
-    tap('10 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', 'lday', '12 Dec', d='2026-12-12')
+    asks('10 થી 15 ડિસેમ્બર ડીઝલ 900', 'lday', 'એક card માં એક જ દિવસ આવે. કઈ તારીખ?', t='exp', c='dsl', a=900)
+    tap('10 થી 15 ડિસેમ્બર ડીઝલ 900', 'lday', '12 Dec', d='2026-12-12')
+    asks('1 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', 'lday', 'એક card માં એક જ દિવસ આવે. કઈ તારીખ?', t='att', who='lfGK', rec=[[{'maj': 9}, 0]])  # more than ten days
+    cards('10 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', *[dict(t='att', d='2026-12-%d' % n, rec=[[{'maj': 9}, 0]]) for n in range(10, 16)])  # since 1.6.7 also with the month named
     cards('10 થી 15 તારીખ કાળુ 9 મજૂર', *[dict(t='att', d='2026-12-%d' % n, rec=[[{'maj': 9}, 0]]) for n in range(10, 16)])  # since 1.6.5 every day of it has its card
     R = rd('10 થી 15 તારીખનો ખર્ચ')
     chk('a question of a range stays one', not R['d'] and R['ans'] == ['ખર્ચ: 10 Dec થી 15 Dec'], R)
@@ -215,8 +217,8 @@ def main(p):
     chk('stored: paid to the client, as he said', [x[:3] for x in r] == [['pay', 5000, 'lfC1']], r)
     r = box('કાળુના 12 માણસ 3 બાઈ', 'હા, કુલ 12', 'heads')
     chk('stored: 9 + 3', [x[2:] for x in r] == [['lfGK', 9, 3]], r)
-    r = box('10 થી 15 ડિસેમ્બર કાળુ 9 મજૂર', '14 Dec', 'range')
-    chk('stored: that day', [x[2:] for x in r] == [['lfGK', 9, 0]], r)
+    r = box('10 થી 15 ડિસેમ્બર ડીઝલ 900', '14 Dec', 'range')
+    chk('stored: that day', [x[:2] for x in r] == [['exp', 900]], r)
 
     # more is said after an answer: the answer stays
     ev("closeAllSheets(); MuS.text=''; sheetMunim('')")

@@ -286,6 +286,11 @@ Income-tax Act 2025 (1 April 2026 થી) માં રકમ એ જ છે, �
 - **મશીનના કલાક સમયથી (1.6.6):** "JCB 9 થી 1 અને 2 થી 6" = 8 કલાક. સવાર / સાંજ પોતે સમજે, ચોક્કસ ન હોય તો પૂછે; રિસેસ બાદ કરે; શું કામ કર્યું એ નોંધમાં મૂકે; "JCB 9 વાગ્યે ચાલુ થયું" કહો તો પૂછે કે કેટલા વાગ્યા સુધી. એક message માં બે મશીન હોય તો બે card. કહેલા કલાક અને સમય મળતા ન હોય તો બંને બતાવીને પૂછે.
   - "જીગાભાઈનું JCB આ મહિને કેટલા કલાક ચાલ્યું?" ના જવાબમાં કયા દિવસે કેટલા વાગ્યાથી કેટલા વાગ્યા સુધી એ પણ દેખાય.
   - "હીરા 6 થી 8 OT" = 2 કલાક OT, "હીરા 9 થી 6 હાજર" = આખો દિવસ.
+  - ઘણા દિવસનું ભેગું (1.6.7): "જીગાભાઈનું JCB 40 કલાક 1200 લેખે ઉધાર" = ₹48,000; "8 કલાક + 9 કલાક + 10 કલાક" = 27 કલાક.
+- **કેટલા દિવસનો હિસાબ (1.6.7):** સવાલમાં ગાળો કોઈ પણ રીતે કહો: "1 થી 31 ડિસેમ્બર", "15 તારીખ સુધી", "5 તારીખ પછી", "નવેમ્બરથી", "ગયા મહિનાથી", "સોમવારથી શુક્રવાર", "છેલ્લા 2 મહિનામાં", "2026-27 માં". જવાબની ઉપર કયા કયા દિવસ ગણ્યા એ લખેલું હોય; હજુ ન આવેલા દિવસ સુધીનું પૂછો તો અત્યાર સુધીનું આવે.
+- **Entry ની તારીખ (1.6.7):** "હીરાને 17 ડિસેમ્બરે 2000 આપ્યા", "17/12", "17-12-2026", "17.12.26", "ડિસેમ્બર 17", "17th dec". તારીખ પાછળનો આંકડો રકમ છે કે વર્ષ એ પોતે સમજે. "20 ડિસેમ્બરથી હીરા રજા પર", "5 થી 10 ડિસેમ્બર હીરા હાજર": દરેક દિવસનું અલગ card (10 દિવસ સુધી; વધારે હોય તો પૂછે).
+- **મહિનો અને વર્ષ (1.6.7):** "નવેમ્બર 2026 નું લાઇટબિલ 1450" માં 2026 વર્ષ છે, રકમ નહીં; ફક્ત ₹1,450 નું card બને અને મહિનો નોંધમાં લખાય. "ગયા મહિનાનું ભાડું 8000" પણ એમ જ. "નવેમ્બરમાં હીરાને 2000 આપ્યા" બોલો તો પૂછે કે કઈ તારીખે.
+- **માણસની હાજરી અને પગાર, ગમે તે દિવસોનાં (1.6.7):** "હીરાની નવેમ્બરની હાજરી" સવાલ છે, entry નહીં. "હીરાનો 1 થી 15 ડિસેમ્બરનો પગાર કેટલો?" માં એ દિવસોની કમાણી, હાજરી, OT અને આપેલા પૈસા આવે. નામ વગર "નવેમ્બરનો પગાર" = બધા મજૂરોની મજૂરી. એક નામના બે માણસ હોય અને તમે એક પર ટેપ કરો તો સવાલ એનો એ જ રહે.
 - **અવાજ (1.6.2 થી):** મુનિમજી → "મુનિમજીનો અવાજ": કયો અવાજ, છ પ્રકાર, ઝડપ, જાડો / પાતળો, કેટલા મોટેથી, ક્યારે બોલે, રકમ શબ્દોમાં કે આંકડામાં, શાંત સમય; દરેક સાથે "સાંભળો". Phone માં અવાજ Android ની Text-to-speech ની પસંદગી પ્રમાણે આવે.
 - **ગોઠવણ:** મુનિમજી → મુનિમજીની ગોઠવણ: આવકાર દર વખતે / દિવસમાં એક વાર / બંધ, એની લંબાઈ, હલનચલન.
 - એનો code બગડે (બહુ જૂનું browser) તો પણ app એના વગર ખૂલે અને ચાલે.
@@ -371,6 +376,7 @@ OLD=<the files of 1.6.1> node dev/test/e2e-163-ot.js   # v1.6.3: how OT counts: 
 node dev/test/v166.test.js     # v1.6.6: a machine's hours by the clock, the reckoning alone: 30,000 days written into a note and read back, 8,000 forms, what cannot be
 OLD=<the files of 1.6.5> node dev/test/e2e-166-hours.js   # v1.6.6: the form in every way, 80 random days worked out independently, entries of before unchanged, Excel, the owner's bill,
                                # the Sheet's tabs, an older app beside it, a supervisor's phone; what he is told in words: dev/munim/tests/t166_hours.py
+                               # v1.6.7: the stretch of days a question is about, days and figures in entries, many hours in one bill: dev/munim/tests/t167_span.py, t167_figures.py, t167_said.py
 node dev/test/names.js dev/dist/index.html   # no two functions of one name in one scope (build.py runs it on every build; needs acorn: npm i -g acorn)
 node dev/test/e2e-162-app2.js  # v1.6.2: faults of the app's own forms and lists; also e2e-162-appx, -back (the phone's Back key), -intro, -memq, -voice
 python3 dev/munim/tests/upgrade_test.py LIVE NEW BACK   # v1.6: 3,800 TEST entries, every screen, paper and figure the same to the letter with him and without

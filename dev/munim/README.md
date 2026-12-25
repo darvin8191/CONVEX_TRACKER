@@ -57,6 +57,13 @@ reader. `tests/t164_say.py NEW` holds what 1.6.4 put right, in the real box too.
 `tests/t166_hours.py NEW [how many] [seed]` holds the clock (1.6.6): some 490 sentences looked at one by one (`corpus/hours.json`), thousands of days made at random
 and told in fifteen ways with the sum worked out beside, two machines at once, two prices at once, hours beside other things of the day, the card, the voice,
 the questions, and sums that are asked only.
+`tests/t167_span.py NEW [how many a day] [seed]` holds the stretch of days a question is about (1.6.7): chosen first, told in some thirty ways on twelve different
+days of the year, and its figure added up beside from the book (expense, income, advances, diesel, cement); entries with days beside them; a machine's hours of many days.
+`tests/t167_figures.py NEW [scale] [seed]` holds every figure of an entry: some 25,000 made at random and told in many ways (a count, an amount, heads, price x count,
+the day in 25 ways of writing it, whole entries in random order with the day and the way of paying).
+`tests/t167_said.py NEW [scale] [seed]` holds that a thing told in another way is read the same (1.6.7): with a question word and without one, with the year and without it,
+in another order, in English letters and in Hindi; entries that name a month; attendance of many days; one man's hajri, earnings and money over any stretch, added up beside
+from the entries; a tap on one of several names. Run all three after every change of the reader.
 
 Every other `tests/t161_*.py NEW` to `tests/t163_*.py NEW` guards one part: reading a line (`ln*`, `co*`, `corpus`), answers (`ans*`), the office
 tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`), overtime (`ot`), his screens (`ui`, `use`, `att`).
@@ -115,6 +122,23 @@ tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`
   sum alone; nothing is written. "JCB કેટલા કલાક ચાલ્યું?" is answered for that machine (`machOf`: the name in the note, else in its owner's name) as soon as
   another one stands in the books too.
 - **A span of days with its month told once** (1.6.6): `daySpan` writes "1 થી 15 ડિસેમ્બર કેટલો ખર્ચ?" as "1 ડિસેમ્બર થી 15 ડિસેમ્બર …" (it was read as the 15th alone).
+- **The stretch of days a question is about** (1.6.7) is worked out in one place, `perRead`: from - to, up to, since, before, after, a month, the last weeks or
+  months, a year, a financial year, weekdays. It is written as its first and its last day (`⟦d:…⟧ થી ⟦d:…⟧`), which every answer reads, and `spanOf` names it on the
+  card, with the year where it is not this one. Without a year the beginning is the last such day that has been, and the end is the first one after it. A sentence that
+  says what was done (`PERDONE`) is an entry: there only from - to is read, only days that have been, and which of them is asked.
+- **A day beside an entry** (1.6.7): `perTurn` ("ઓક્ટોબર 19"), `perGlue` ("15 ડિસેમ્બરથી"), `perSize` ("3/4 ઇંચ", "1/2 ટન" are no days), `tgDays` ("17th nov", "nov 14", "17/11"
+  in English letters), `yearIs` (the figure behind a day: its year, or the money). `lnDays` writes out every day of a man's attendance, also with the month named, up to ten.
+- **Hours of many days** (1.6.7): beside a machine up to 300 hours are hours, never an amount; above 24 the card says that they are of several days.
+- **A month with its year** (1.6.7): `monYear` runs before every other rule. The figure behind the name of a month ("નવેમ્બર 2026", "11/2026", "નવેમ્બર'26", "2025 ના નવેમ્બરમાં")
+  is its year and never an amount, and so is a year that stands alone in front of an account ("2026 નો કુલ ખર્ચ"); not where rupees, a unit or a bill's number stand beside it (`MYNOT`).
+  In an entry the year leaves the sentence and waits in `LN.mo`; a question is left to `perRead`.
+- **A month in an entry** (1.6.7): what was paid **for** a month ("નવેમ્બરનું ભાડું", "ગયા મહિનાનું ભાડું", "જૂન થી ઓગસ્ટનું") goes into the note (`monSaid`), the entry is of today; paid **in** a
+  month that is over ("નવેમ્બરમાં હીરાને 2000 આપ્યા") asks for the day (`monIn`); attendance of a whole month to be written down asks for the day too (`monDays`: one card, one day).
+- **Attendance asked without a question word** (1.6.7): "હીરાની નવેમ્બરની હાજરી", "હીરાની 1 થી 5 ડિસેમ્બરની હાજરી", "OT બતાવો". `askHaj` makes a question of it, only in a message of one line and
+  only when nothing is told: no figure, no "હાજર", no word of writing.
+- **Wages of any days** (1.6.7): `statsIn` gives a man's or a gang's days, overtime, earnings and what was paid, from the app's own `labStats` / `gangStats`: whole months as they are, the days at both
+  ends one by one. `earnedIn` puts what was earned first when the pay of a stretch is asked. "પગાર" with no name is the wages of all, never the whole expense.
+- **A tap on one of several names** (1.6.7): `tapped` asks the same question again, of him alone (`ONLY`), so that the days that were asked for stay.
 - **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
 
 ## His notes in the Sheet (script 1.6.0, since 23 December 2026, with the owner's yes)

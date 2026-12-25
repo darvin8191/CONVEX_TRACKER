@@ -227,7 +227,7 @@ const BASE = [
       await row(a, 0, box(Math.max(300, nowM - 60)), '23:30');
       e = await save(a);
       ok('today, until a time still to come: asked once', /વાગ્યા નથી/.test(e) || /AM \/ PM/.test(e), e);
-    }
+    } else await a.waitForTimeout(1100); // after 11 PM nothing is asked here: without a pause the next tap (same spot, within a second) is taken for the second half of a double tap
 
     // --- paid at once
     await hours(a);
