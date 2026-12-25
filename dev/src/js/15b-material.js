@@ -6,6 +6,10 @@ function matLabel(r) {
   const it = matItem(r.it);
   return it ? it.l : r.it || '';
 }
+/** The word for what came, where no item was named: a machine brings no goods. */
+function goodsWord(r) {
+  return r.c === 'mach' && !r.it ? 'મશીન' : 'માલ';
+}
 function isMatRec(r) {
   return r.t === 'bill' && !!(r.it || r.q || r.q2 || r.veh || r.ch || r.wn || r.br);
 }
@@ -420,7 +424,7 @@ function matRegisterCard(sid, ym) {
         '<button class="it" data-act="tx-edit" data-id="' +
         x.r.id +
         '"><div class="main"><div class="t1">' +
-        esc(matLabel(x.r) || 'માલ') +
+        esc(matLabel(x.r) || goodsWord(x.r)) +
         ' <span class="small mut num">' +
         fmtD(x.r.d) +
         '</span></div><div class="t2">' +

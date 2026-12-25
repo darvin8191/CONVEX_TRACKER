@@ -438,7 +438,7 @@ class Book:
         if kt == 'exp':
             return r.get('c') or 'oth'
         if kt == 'mat':
-            return r.get('it') or '_'
+            return r.get('it') or ('_mach' if r.get('c') == 'mach' else '_')  # since 1.6.6 a machine's hours have a tab of their own
         if kt == 'lab':
             g = self.crew_gang(r)
             return g['id'] if g else '_l'

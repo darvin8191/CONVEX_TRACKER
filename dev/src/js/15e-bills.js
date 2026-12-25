@@ -57,7 +57,7 @@ function tripQty(list, one) {
     if (!(q > 0)) return false;
     const k = qtyKey(r.it, qu);
     let x = m.get(k);
-    if (!x) m.set(k, (x = { k, it: r.it || '', l: matLabel(r) || 'માલ', qu: String(qu || '').trim(), q: 0, n: 0 }));
+    if (!x) m.set(k, (x = { k, it: r.it || '', l: matLabel(r) || goodsWord(r), qu: String(qu || '').trim(), q: 0, n: 0 }));
     x.q = q3(x.q + q);
     x.n++;
     return true;
@@ -75,7 +75,7 @@ function billRows(trips, bq) {
   for (const b of bq || []) {
     const k = qtyKey(b.it, b.qu);
     let y = rows.find((z) => z.k === k);
-    if (!y) rows.push((y = { k, it: b.it || '', l: (matItem(b.it) || {}).l || b.it || 'માલ', qu: b.qu || '', site: 0, n: 0, bill: null, diff: null }));
+    if (!y) rows.push((y = { k, it: b.it || '', l: (matItem(b.it) || {}).l || b.it || (b.qu === HR_U ? 'મશીન' : 'માલ'), qu: b.qu || '', site: 0, n: 0, bill: null, diff: null }));
     y.bill = b.q;
     y.diff = b.q >= 0 ? q3(b.q - y.site) : null;
   }
@@ -363,10 +363,12 @@ function renderBillIn(o) {
             '"' +
             (biOn(B, r) ? ' checked' : '') +
             ' style="width:24px;height:24px;flex:none"><div class="main"><div class="t1">' +
-            esc(matLabel(r) || 'માલ') +
+            esc(matLabel(r) || goodsWord(r)) +
             ' <span class="small mut num">' +
             fmtD(r.d) +
-            '</span></div><div class="t2">' +
+            '</span></div><div class="t2"' +
+            (r.c === 'mach' ? ' style="white-space:normal"' : '') + // from what time to what time: read whole
+            '>' +
             (matBits(r).join(' · ') || '—') +
             (r.n ? ' · ' + esc(r.n) : '') +
             '</div></div></label>',
@@ -428,7 +430,7 @@ function renderBillCmp(o) {
           ' <span class="small mut">' +
           esc(y.qu) +
           '</span>' +
-          (y.n ? '<div class="small mut">' + y.n + ' ફેરા</div>' : '') +
+          (y.n ? '<div class="small mut">' + y.n + (!y.it && y.qu === HR_U ? ' entry' : ' ફેરા') + '</div>' : '') +
           '</td><td class="r num">' +
           qn(y.site) +
           '</td><td class="r"><input class="inp num" data-bq="' +
@@ -510,7 +512,7 @@ function saveBillIn() {
   for (const b of Object.values(B.bq)) {
     if (String(b.v).trim() === '') continue;
     const q = evalAmt(b.v);
-    if (!(q >= 0)) return say('બિલનો જથ્થો ખોટો છે (' + ((matItem(b.it) || {}).l || b.it || 'માલ') + ' ' + b.qu + ') — ફક્ત આંકડા લખો' + commaHint(b.v));
+    if (!(q >= 0)) return say('બિલનો જથ્થો ખોટો છે (' + ((matItem(b.it) || {}).l || b.it || (b.qu === HR_U ? 'મશીન' : 'માલ')) + ' ' + b.qu + ') — ફક્ત આંકડા લખો' + commaHint(b.v));
     if (q > 0) bq.push({ it: b.it, qu: b.qu, q: q3(q) });
   }
   if (!trips.length && !B.noneOk) {

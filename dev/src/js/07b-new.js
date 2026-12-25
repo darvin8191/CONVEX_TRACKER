@@ -11,7 +11,10 @@ function sheetNew() {
   } else {
     if (can('att')) add('inc', 'hajri', 'હાજરી', 'data-act="new-hajri"');
     if (can('exp')) add('exp', 'rupee', 'ખર્ચ', 'data-act="tx-new" data-t="exp"');
-    if (can('mat')) add('neu', 'truck', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
+    if (can('mat')) {
+      add('neu', 'truck', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
+      add('neu', 'clock', 'JCB / મશીનના કલાક', 'data-act="tx-new" data-t="bill" data-c="mach" data-hr="1"');
+    }
     if (can('upad')) {
       add('upad', 'up', 'ઉપાડ / ખર્ચી', 'data-act="tx-new" data-t="upad"' + gp);
       add('upad', 'paid', 'મજૂર હિસાબ ચૂકવ્યો', 'data-act="tx-new" data-t="settle"' + gp);

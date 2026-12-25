@@ -84,6 +84,7 @@ function sheetTx(init, editId) {
     init || {},
   );
   if (D.a === 0) D.a = '';
+  D.ed = !!ex;
   const inBill = ex ? billOf(ex) : null; // a trip in a supplier's bill: its amount is in the bill, never here
   if (inBill) D.inBill = inBill.id;
   if (isMember()) {
@@ -118,6 +119,7 @@ function sheetTx(init, editId) {
         o.D = D;
         renderTxBody(o);
         o.addEventListener('input', (e) => {
+          if (o.D.hr && e.target.closest('#txb')) return hourLive(o, e.target); // a machine's hours: the total at every touch
           if (e.target.id === 't-pt' && o.D.t === 'pay') {
             readTxForm(o);
             const w = $('#pt-warn', o);
@@ -137,6 +139,11 @@ function sheetTx(init, editId) {
             // another site: its crews and its supervisors' pools
             readTxForm(o);
             renderTxBody(o);
+            return;
+          }
+          if (e.target.id === 't-d') {
+            // a day picked in the calendar: "આજે" and "ગઈકાલે" follow it
+            for (const b of $$('.chip[data-d]', e.target.parentNode)) b.classList.toggle('on', b.dataset.d === e.target.value);
             return;
           }
           if (e.target.id !== 'm-itsel') return;
@@ -170,7 +177,7 @@ function sheetTxView(r, why) {
     ['રકમ', r.a ? money(r.a) : '—'],
   ];
   if (r.c) rows.push(['Category', esc(catLabel(r.c))]);
-  if (r.it || r.q || r.veh) rows.push(['માલ', matBits(r).concat(r.it ? [esc(matLabel(r))] : []).join(' · ')]);
+  if (r.it || r.q || r.veh) rows.push([goodsWord(r), matBits(r).concat(r.it ? [esc(matLabel(r))] : []).join(' · ')]);
   if (r.pt && nameOf(r.pt)) rows.push(['પાર્ટી', esc(nameOf(r.pt))]);
   if (r.l && nameOf(r.l)) rows.push(['મજૂર', esc(nameOf(r.l))]);
   if (r.n) rows.push(['Note', esc(r.n)]);
@@ -187,6 +194,9 @@ function sheetTxView(r, why) {
 }
 function renderTxBody(ov) {
   const D = ov.D;
+  const hrs = isHourForm(D); // JCB, hydra ...: from what time to what time it ran (15f-hours.js)
+  if (hrs && !D.hr) hourOpen(D);
+  else if (!hrs && D.hr) hourClose(D);
   const T = TYPES[D.t];
   const ps = payersForSite(D.s === '?' ? '' : D.s, D.p);
   const pts = parties();
@@ -209,7 +219,7 @@ function renderTxBody(ov) {
     '</div>';
   sec.amt =
     '<div class="fld"><label>' +
-    (bill ? 'રકમ ₹ (ખબર હોય તો — નહીં તો owner પછી ભરશે)' : cnt ? 'હાથ પર ગણેલી રોકડ ₹' : 'રકમ ₹ (4000+5500 પણ ચાલે)') +
+    (bill && isHourForm(D) && !isMember() ? 'રકમ ₹ (ખાલી રાખો તો બિલ આવે ત્યારે)' : bill ? 'રકમ ₹ (ખબર હોય તો — નહીં તો owner પછી ભરશે)' : cnt ? 'હાથ પર ગણેલી રોકડ ₹' : 'રકમ ₹ (4000+5500 પણ ચાલે)') +
     '</label><input class="inp amt num" id="t-a" inputmode="decimal" value="' +
     esc(D.a) +
     '" placeholder="0"' +
@@ -232,7 +242,10 @@ function renderTxBody(ov) {
       '" placeholder="18"></div><div class="matcalc" id="mp-calc">' +
       mapaCalc(D) +
       '</div>';
-  sec.mat = bill ? matSection(D) : '';
+  sec.hrs = hrs ? hourSection(D) : '';
+  sec.rate = hrs ? hourRate(D) : '';
+  sec.slip = hrs && bill ? hourSlip(D) : '';
+  sec.mat = bill && !hrs ? matSection(D) : '';
   const ib = bill && D.inBill ? S.rec.get(D.inBill) : null;
   if (ib && !ib.x && !(evalAmt(D.a) > 0)) sec.amt = '<div class="note">' + inBillNote(ib) + '</div>';
   sec.ra = D.t === 'inc' ? raSection(D) : '';
@@ -308,7 +321,7 @@ function renderTxBody(ov) {
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
-      (bill ? 'પાર્ટી (supplier)' : interest ? 'ધીરનાર (વ્યાજ કોને ચૂકવ્યું)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
+      (hrs && bill ? 'કોનું મશીન (પાર્ટી)' : bill ? 'પાર્ટી (supplier)' : interest ? 'ધીરનાર (વ્યાજ કોને ચૂકવ્યું)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
       (popt ? ' (optional)' : '') +
       '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
@@ -324,7 +337,9 @@ function renderTxBody(ov) {
         : '') +
       '</select>' +
       (!isMember() || (kinds && kinds.includes('vendor')) || (kinds && kinds.includes('lender') && can('loan')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
-      '</div><div id="pt-warn">' +
+      '</div>' +
+      (hrs && bill ? hourOwners(D) : '') +
+      '<div id="pt-warn">' +
       ptWarn(D) +
       '</div></div>';
   }
@@ -391,13 +406,19 @@ function renderTxBody(ov) {
     '<div class="fld"><label>Note (optional)</label><input class="inp" id="t-n" list="notes" value="' +
     esc(D.n) +
     '" placeholder="' +
-    (bill ? 'દા.ત. રાત્રે ઉતર્યો, 2 બંડલ ખુલ્લા' : cnt ? 'દા.ત. શનિવાર હિસાબ' : 'દા.ત. JCB 2 કલાક, Gadi bhadu') +
+    (hrs ? 'દા.ત. JCB, પાયા ખોદકામ' : bill ? 'દા.ત. રાત્રે ઉતર્યો, 2 બંડલ ખુલ્લા' : cnt ? 'દા.ત. શનિવાર હિસાબ' : 'દા.ત. JCB 2 કલાક, Gadi bhadu') +
     '"><datalist id="notes">' +
     recentNotes()
       .map((n) => '<option value="' + esc(n) + '">')
       .join('') +
     '</datalist></div><div class="err" id="t-err"></div>';
-  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'dep', 'party', 'site', 'pay', 'note'];
+  let order = bill ? ['type', 'hrs', 'mat', 'party', 'rate', 'amt', 'date', 'site', 'cat', 'slip', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'hrs', 'rate', 'dep', 'party', 'site', 'pay', 'note'];
+  if (hrs && D.hrBtn) {
+    // the "+"'s own button for a machine's hours: only what they need, the day and the times first
+    sec.kind = hourKind(D);
+    order = ['date', 'hrs', 'party', 'kind', 'rate', 'amt', 'pay', 'site', 'slip', 'note'];
+    $('.sh-h h3', ov).textContent = 'JCB / મશીનના કલાક';
+  }
   $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');
 }
 function readTxForm(ov) {
@@ -430,6 +451,7 @@ function readTxForm(ov) {
   if (rt) D.rt = rt.value;
   if (D.t === 'bill') readMatForm(ov);
   if (D.t === 'inc') readRaForm(ov);
+  if (D.hr) readHourForm(ov);
 }
 /** A second tap on Save goes through: used for limits and warnings that should be seen, never for hard rules. */
 function confirmFirst(ov, key, msg) {
@@ -451,6 +473,11 @@ function saveTx(editId, more) {
     cnt = D.t === 'cnt';
   const prev = editId ? Object.assign({}, S.rec.get(editId)) : null;
   if (mem && prev && memberBlock(prev)) return void (err.textContent = BLOCK_WHY[memberBlock(prev)]);
+  if (D.hr) {
+    const e = hourErr(D);
+    if (e) return void (err.textContent = e);
+    if (bill) hourPut(D); // the hours are its quantity
+  }
   const mapa = D.t === 'mapa';
   let mq = 0,
     mr = 0;
@@ -540,7 +567,7 @@ function saveTx(editId, more) {
       return;
     }
   }
-  const r = Object.assign({}, prev || { id: newId('t') }, { t: D.t, d: D.d, a: Math.round(a * 100) / 100, s: D.s || '', n: D.n || '' });
+  const r = Object.assign({}, prev || { id: newId('t') }, { t: D.t, d: D.d, a: Math.round(a * 100) / 100, s: D.s || '', n: D.hr ? hourNote(D) : D.n || '' });
   delete r.q;
   delete r.qu;
   if (q > 0) {
@@ -571,11 +598,16 @@ function saveTx(editId, more) {
     const e = applyMat(D, r);
     if (e) return void (err.textContent = e);
     if (r.it && !D.c) r.c = ITEM_CAT[r.it] || 'mat';
-    if (!(r.a > 0 || r.q > 0 || r.q2 > 0 || r.wn > 0 || r.br)) return void (err.textContent = 'જથ્થો / વજન / સળિયા અથવા રકમ લખો');
+    if (!(r.a > 0 || r.q > 0 || r.q2 > 0 || r.wn > 0 || r.br)) return void (err.textContent = D.hr ? 'કેટલા વાગ્યાથી કેટલા વાગ્યા સુધી ચાલ્યું તે લખો (કે કુલ કલાક)' : 'જથ્થો / વજન / સળિયા અથવા રકમ લખો');
   } else for (const k of MAT_KEYS) delete r[k];
   applyRa(D, r);
   // a confirmed advance whose amount, date or pools change must be confirmed again
   if (prev && prev.ak && (r.t !== 'xfer' || ['a', 'd', 'p', 'p2', 'm', 'm2'].some((k) => r[k] !== prev[k]))) delete r.ak;
+  if (D.hr && hourPhrase(D) !== D.hr.f0) {
+    // new or changed times: AM for PM, a time that is still to come, or the same hours noted before, are asked once
+    if (confirmFirst(ov, 'hrOdd ' + hourPhrase(D) + r.d, hourOddText(D) || hourYet(D))) return;
+    if (confirmFirst(ov, 'hrDup ' + hourPhrase(D) + r.d + r.pt, hourDup(r))) return;
+  }
   if (bill && confirmFirst(ov, 'dupOk', matDupWarn(r))) return;
   if (confirmFirst(ov, 'lawOk', cashLawWarn(r))) return;
   putLocal(r, { silent: true });
@@ -584,8 +616,8 @@ function saveTx(editId, more) {
   render();
   const below = topSheet(); // a list the form was opened from (a gang's ઉપાડ યાદી) shows the change at once
   if (below && below.refresh) below.refresh();
-  const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || 'માલ') + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
-  toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? MEMBER_TL[D.t] : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))), () => {
+  const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || goodsWord(r)) + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
+  toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? memberTL(r) : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))), () => {
     if (prev) putLocal(prev);
     else {
       saved.x = true;
@@ -593,7 +625,7 @@ function saveTx(editId, more) {
     }
     toast('Undo થયું');
   });
-  if (more) sheetTx({ t: D.t, d: D.d, p: D.p, m: D.m, s: D.s, pt: bill ? D.pt : '', it: bill ? r.it || '' : '', qu: bill ? D.qu : '', qu2: bill ? D.qu2 : '' });
+  if (more) sheetTx({ t: D.t, d: D.d, p: D.p, m: D.m, s: D.s, pt: bill ? D.pt : '', it: bill ? r.it || '' : '', qu: bill && !D.hr ? D.qu : '', qu2: bill ? D.qu2 : '', c: D.hr ? 'mach' : '', hrBtn: !!D.hrBtn });
 }
 function delTx(id) {
   const r = S.rec.get(id);

@@ -1042,3 +1042,4 @@ for k, v in sorted(by_src.items()):
     print('  %-12s %6d checks %5d bad' % (k, v[0], v[1]))
 for r in bad[:40]:
     print('BAD', r['src'], r['what'], '\n    exp', str(r['exp'])[:300], '\n    act', str(r['act'])[:300])
+sys.exit(1 if bad else 0)  # a run that is not clean must not pass unseen

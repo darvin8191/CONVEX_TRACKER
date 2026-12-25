@@ -79,7 +79,9 @@ document.addEventListener('click', async (e) => {
     else if (el.dataset.p) D.p = el.dataset.p;
     else if (el.dataset.m) D.m = el.dataset.m;
     else if (el.dataset.d) D.d = el.dataset.d;
+    const had = !!D.hr;
     renderTxBody(ov);
+    if (D.hr && !had) $('#hrs', ov).scrollIntoView({ block: 'nearest' }); // the boxes for the time have just come
     return;
   }
   if (!act) return;
@@ -278,7 +280,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'tx-new':
       closeAllSheets();
-      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.c ? { c: el.dataset.c } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
+      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.c ? { c: el.dataset.c } : {}, el.dataset.hr ? { hrBtn: true } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
       break;
     case 'kt':
       UI.kt = el.dataset.k || '';
@@ -566,6 +568,18 @@ document.addEventListener('click', async (e) => {
         break;
       }
       $('#g-sk', ov).insertAdjacentHTML('beforeend', '<div class="row skrow" data-k=""><input class="inp grow" data-skl placeholder="દા.ત. ફોરમેન"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" placeholder="ભાવ"></div>');
+      break;
+    case 'hr-add': // the time boxes of a machine's entry
+    case 'hr-del':
+    case 'hr-br':
+    case 'hr-last':
+    case 'hr-flip':
+    case 'hr-rate':
+    case 'hr-kind':
+    case 'hr-slip':
+    case 'hr-pt':
+    case 'hr-name':
+      hourAct(ov, act, el.dataset.v);
       break;
     case 'atth':
       sheetOt(el.dataset.l);

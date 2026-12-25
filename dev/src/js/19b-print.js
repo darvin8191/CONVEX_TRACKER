@@ -343,7 +343,7 @@ function txCells(r, chMap) {
   const T = TYPES[r.t];
   const mem = isMember();
   const inPool = mem && r.t === 'xfer' && r.p2 === myPool();
-  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? MEMBER_TL[r.t] : T.l;
+  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? memberTL(r) : T.l;
   const mat = r.t === 'bill' && isMatRec(r);
   const head = mat && r.it ? matLabel(r) : r.c && T.cat ? catLabel(r.c) : tl;
   const who = r.g && nameOf(r.g) ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';

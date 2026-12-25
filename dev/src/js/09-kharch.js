@@ -35,7 +35,7 @@ function txLine(r, chMap) {
   const T = TYPES[r.t];
   const mem = isMember();
   const inPool = mem && r.t === 'xfer' && r.p2 === myPool();
-  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? MEMBER_TL[r.t] : T.l;
+  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? memberTL(r) : T.l;
   const amt =
     r.t === 'xfer'
       ? money(r.a)
@@ -88,7 +88,7 @@ function txLine(r, chMap) {
               : mat && !r.a
                 ? billOf(r)
                   ? 'બિલ ' + esc(billOf(r).bn || '') + ' માં'
-                  : 'માલ આવ્યો — રકમ નાખવાની બાકી'
+                  : (r.c === 'mach' && !r.it ? '' : 'માલ આવ્યો — ') + 'રકમ નાખવાની બાકી'
                 : isBillIn(r)
                   ? 'સપ્લાયર બિલ (ઉધાર)'
                   : 'ઉધાર') +
@@ -107,7 +107,9 @@ function txLine(r, chMap) {
     '</span>' +
     ((mat && r.it) || (r.c && T.cat) ? '<span class="small mut">' + tl + '</span>' : '') +
     marks.join('') +
-    '</div><div class="t2">' +
+    '</div><div class="t2"' +
+    (r.c === 'mach' ? ' style="white-space:normal"' : '') + // from what time to what time: read whole
+    '>' +
     bits.join(' · ') +
     '</div><div class="t2">' +
     pm +
@@ -138,7 +140,7 @@ function kharchSub(kt, r) {
     case 'exp':
       return [r.c || 'oth', catLabel(r.c) || 'અન્ય'];
     case 'mat':
-      return isBillIn(r) ? ['_bill', 'સપ્લાયર બિલ'] : [r.it || '_', matLabel(r) || 'બીજો માલ'];
+      return isBillIn(r) ? ['_bill', 'સપ્લાયર બિલ'] : r.c === 'mach' && !r.it ? ['_mach', 'JCB / મશીન'] : [r.it || '_', matLabel(r) || 'બીજો માલ'];
     case 'lab': {
       const g = crewGang(r);
       return g ? [g.id, g.n] : ['_l', 'એકલા મજૂર'];

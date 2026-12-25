@@ -61,10 +61,10 @@
 .mu-fs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px 9px;align-items:end}
 .mu-fd{display:flex;flex-direction:column;gap:5px;min-width:0}
 .mu-fd.w{grid-column:1/-1}
-.mu-fd>label{font-size:13px;line-height:1.3;font-weight:var(--wS);color:var(--mut)}
+.mu-fd>label,.mu-hl{font-size:13px;line-height:1.3;font-weight:var(--wS);color:var(--mut)}
 .mu-fs .inp{min-height:44px;padding:6px 10px;font-size:16px;border-radius:9px}
 .mu-fd.need>label{color:var(--upad)}
-.mu-fd.need .inp:not([data-mo]){border-color:var(--upad);background:var(--upad-bg)}
+.mu-fd.need .inp:not([data-mo],[type=time]){border-color:var(--upad);background:var(--upad-bg)}
 .mu-fs .inp.bad{border-color:var(--exp);color:var(--exp)}
 .mu-fd .chip.sm{min-height:36px}
 .mu-2{display:flex;gap:6px}

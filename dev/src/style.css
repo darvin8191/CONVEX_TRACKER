@@ -309,6 +309,19 @@ table.rep tr[data-act]{cursor:pointer}
 .steel .inp{min-height:48px;font-size:18px;font-weight:var(--wS);text-align:center;padding:6px}
 .matcalc{font-size:14px;line-height:1.6;background:var(--soft);border-radius:8px;padding:8px 10px}
 .matcalc:empty{display:none}
+.fld[hidden]{display:none}
+/* a machine's hours by the clock: from - to, one line each */
+.hrs{display:flex;flex-direction:column;gap:14px}
+.hr-r{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px;gap:6px;align-items:center}
+.hr-r .inp{min-width:0;padding-left:8px;padding-right:4px;font-size:17px;font-weight:var(--wS)}
+.hr-r .btn{min-height:48px;padding:0;color:var(--mut)}
+.hr-r .inp::-webkit-calendar-picker-indicator{margin:0;padding:0}
+.hr-r .inp.hr-need{border-color:var(--upad);background:var(--upad-bg)}
+.hr-t .hr-b{font-size:21px;color:var(--teal)}
+.hr-t .hr-w{color:var(--warn);font-weight:var(--wS)}
+.hr-t .chip{margin-top:4px}
+.hr-pt{margin-top:8px}
+#h-amt:empty{display:none}
 .poolcard{border-color:var(--teal);box-shadow:inset 0 3px 0 var(--teal),var(--shadow);margin-bottom:0}
 .poolcard .warn .btn{min-height:40px}
 .qr{max-width:260px;width:72%;margin:0 auto;background:#fff;border-radius:10px;padding:6px;border:var(--bw) solid var(--line)}

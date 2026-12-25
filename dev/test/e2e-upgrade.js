@@ -155,6 +155,8 @@ for (const kt of ['exp', 'mat', 'lab', 'pay', 'inc', 'loan', 'xfer', 'dep']) STA
     [/OT કેવી રીતે ગણાઈ — \w{3} \d{4}નામકલાકહાજરી(?:મજૂરી)?[\s\S]*?અહીં ફક્ત OT નો ભાગ છે\./g, '', /^(report .* lab|all sites, labour)$/],
     [/OT કેવી રીતે ગણાઈ \(ઉપરની હાજરીમાં આવી ગઈ છે\): [\s\S]*?હાજરી (?=cell tap)/g, '', /^month register /],
     [/OT: (?:સિંગલ|દોઢી|ડબલ)/g, '', /^attendance /],
+    // v1.6.6 — a machine's hours have a tab of their own among the goods; they were counted under "બીજો માલ"
+    [/JCB \/ મશીન (?=\d)/g, 'બીજો માલ ', /^(entries |all entries)/],
   ];
   const plain = (t, name) => INTENDED.reduce((x, [re, to, only]) => (!only || only.test(name) ? x.replace(re, to) : x), t);
   for (const k of Object.keys(before.screens)) before.screens[k] = plain(before.screens[k], k);

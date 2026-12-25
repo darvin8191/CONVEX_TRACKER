@@ -426,7 +426,8 @@ function recentNotes() {
   for (const r of S.rec.values()) if (!r.x && TYPES[r.t] && r.n) rows.push(r);
   rows.sort((a, b) => b.u - a.u);
   for (const r of rows) {
-    if (!seen.has(r.n)) seen.set(r.n, 1);
+    const n = r.c === 'mach' ? hrRead(r.n, r.t === 'exp').words : r.n; // a machine's times are of that day alone
+    if (n && !seen.has(n)) seen.set(n, 1);
     if (seen.size >= 40) break;
   }
   return [...seen.keys()];

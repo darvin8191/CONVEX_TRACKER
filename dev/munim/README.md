@@ -54,6 +54,9 @@ entries, two to four of them at once, several men's attendance, lists of men as 
 letters, in English and in Hindi). A card that can be saved with one tap must be right; a question is allowed. Run it after every change of the
 reader. `tests/t164_say.py NEW` holds what 1.6.4 put right, in the real box too.
 `tests/t165_deep.py NEW` holds what 1.6.5 put right: sentences and whole messages nobody had tested, each with the entries it must give.
+`tests/t166_hours.py NEW [how many] [seed]` holds the clock (1.6.6): some 490 sentences looked at one by one (`corpus/hours.json`), thousands of days made at random
+and told in fifteen ways with the sum worked out beside, two machines at once, two prices at once, hours beside other things of the day, the card, the voice,
+the questions, and sums that are asked only.
 
 Every other `tests/t161_*.py NEW` to `tests/t163_*.py NEW` guards one part: reading a line (`ln*`, `co*`, `corpus`), answers (`ans*`), the office
 tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`), overtime (`ot`), his screens (`ui`, `use`, `att`).
@@ -67,6 +70,7 @@ tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`
 - **The owner's own pocket below zero is his capital** ("મૂડીમાંથી ₹…", 1.5.2): no red minus, no "money will run out"; a supervisor's still is a mistake.
 - **Openings**: his welcome brings the logo, the name CONVEX_TRACKER and "by Darvin" (the name since 1.6.2), so the intro of 1.5.4 plays only when his welcome is switched off (or was there
   already today, if set to once a day); over a shortcut (`?do=`) or an invite link he does not come at all.
+- **The clock of a man**: "હીરા 6 થી 8 OT" becomes "2 કલાક OT" (`clkOt`), "હીરા 9 થી 6 હાજર" a whole day (`clkDay`); his bare times stay with `lnRoll`, which asks.
 - **Overtime** (1.6.3): how OT counts lives in the app itself (`dev/src/js/08c-ot.js`), not here. He reads the way out of a line ("4 કલાક OT ડબલ",
   "દોઢી", "સિંગલ"), else takes the rule of that gang, shows the sum on the card, and writes through the app's own `otEnc`; a line that sets a
   rule ("હવેથી OT ડબલ ગણવી") is no entry: it opens the app's form. "હીરા ડબલ હાજરી" is still two days' hajri, not OT.
@@ -98,6 +102,19 @@ tools (`ra*`, `inv`, `stm`, `mt2`, `m2b`, `off`), stated rules and rates (`fact`
 - **Everyday words in English letters** (1.6.5): some 300 words in the last tables of `tgInit`, taken only as they stand (`TGX`): never offered for a word that
   merely sounds like one of them.
 - **A sentence that stops the reader** (1.6.5): `parseSafe` answers with a note; before, the cards of the message before stayed on the screen.
+- **A machine's hours by the clock** (1.6.6): before anything else `clkAll` goes over the message line by line. `clkLine` finds the times of a machine
+  ("9 થી 1", "9 વાગ્યે ચાલુ … 1 વાગ્યે બંધ", "0900 થી 1300", in words, in English letters, in Hindi), the pauses, the hours told beside them, what the
+  machine did ("માટી ભરી": into the note, no goods) and whose it is, and writes the line again with the sum in place of the times ("JCB 8 કલાક"), which the
+  older rules know. The times wait in `LN.clk` until the cards are made; `clkLay` puts them into the card's boxes. Morning or evening is settled for all the
+  times of a day together (`clkFit`: the arrangement a machine's day most likely had); two that are as likely are asked. A line it is not sure of is left as
+  it was said. The reckoning itself (minutes, note, what cannot be) is the app's own: `dev/src/js/15f-hours.js`.
+  The price of an hour in any wording ("1200 લેખે", "1200 રૂપિયા કલાક", "કલાકના 1200", "રેટ 1200", "@1200", before the times or behind them) is found by
+  `clkPrices`; a price that stands behind goods ("રેતી 2 ગાડી 5000 લેખે") is theirs. Two prices make two entries; where it cannot be told which times each
+  belongs to, it is asked.
+- **A sum is no question to the books** (1.6.6): `clkSum` answers "9 થી 1 અને 2 થી 6 કેટલા કલાક થાય?" and "JCB 9 થી 6, 1 કલાક રિસેસ, 1200 લેખે કેટલા થાય?" with the
+  sum alone; nothing is written. "JCB કેટલા કલાક ચાલ્યું?" is answered for that machine (`machOf`: the name in the note, else in its owner's name) as soon as
+  another one stands in the books too.
+- **A span of days with its month told once** (1.6.6): `daySpan` writes "1 થી 15 ડિસેમ્બર કેટલો ખર્ચ?" as "1 ડિસેમ્બર થી 15 ડિસેમ્બર …" (it was read as the 15th alone).
 - **Sync with the app closed** (1.4): the worker never sends his notes. A JSON backup with his notes can be put back.
 
 ## His notes in the Sheet (script 1.6.0, since 23 December 2026, with the owner's yes)

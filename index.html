@@ -326,6 +326,19 @@ table.rep tr[data-act]{cursor:pointer}
 .steel .inp{min-height:48px;font-size:18px;font-weight:var(--wS);text-align:center;padding:6px}
 .matcalc{font-size:14px;line-height:1.6;background:var(--soft);border-radius:8px;padding:8px 10px}
 .matcalc:empty{display:none}
+.fld[hidden]{display:none}
+/* a machine's hours by the clock: from - to, one line each */
+.hrs{display:flex;flex-direction:column;gap:14px}
+.hr-r{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 44px;gap:6px;align-items:center}
+.hr-r .inp{min-width:0;padding-left:8px;padding-right:4px;font-size:17px;font-weight:var(--wS)}
+.hr-r .btn{min-height:48px;padding:0;color:var(--mut)}
+.hr-r .inp::-webkit-calendar-picker-indicator{margin:0;padding:0}
+.hr-r .inp.hr-need{border-color:var(--upad);background:var(--upad-bg)}
+.hr-t .hr-b{font-size:21px;color:var(--teal)}
+.hr-t .hr-w{color:var(--warn);font-weight:var(--wS)}
+.hr-t .chip{margin-top:4px}
+.hr-pt{margin-top:8px}
+#h-amt:empty{display:none}
 .poolcard{border-color:var(--teal);box-shadow:inset 0 3px 0 var(--teal),var(--shadow);margin-bottom:0}
 .poolcard .warn .btn{min-height:40px}
 .qr{max-width:260px;width:72%;margin:0 auto;background:#fff;border-radius:10px;padding:6px;border:var(--bw) solid var(--line)}
@@ -523,10 +536,10 @@ a.btn{text-decoration:none;color:inherit}
 .mu-fs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px 9px;align-items:end}
 .mu-fd{display:flex;flex-direction:column;gap:5px;min-width:0}
 .mu-fd.w{grid-column:1/-1}
-.mu-fd>label{font-size:13px;line-height:1.3;font-weight:var(--wS);color:var(--mut)}
+.mu-fd>label,.mu-hl{font-size:13px;line-height:1.3;font-weight:var(--wS);color:var(--mut)}
 .mu-fs .inp{min-height:44px;padding:6px 10px;font-size:16px;border-radius:9px}
 .mu-fd.need>label{color:var(--upad)}
-.mu-fd.need .inp:not([data-mo]){border-color:var(--upad);background:var(--upad-bg)}
+.mu-fd.need .inp:not([data-mo],[type=time]){border-color:var(--upad);background:var(--upad-bg)}
 .mu-fs .inp.bad{border-color:var(--exp);color:var(--exp)}
 .mu-fd .chip.sm{min-height:36px}
 .mu-2{display:flex;gap:6px}
@@ -2160,7 +2173,7 @@ html:not(.mjw0) .blogo .lgs{display:none}
     if (sessionStorage.getItem('ct_intro')) return gone();
     sessionStorage.setItem('ct_intro', '1');
     var d = new Date();
-    var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + 'convex-tracker-1f71b08067';
+    var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate() + '|' + 'convex-tracker-7d02fd9145';
     var seen = localStorage.getItem('ct_intro');
     localStorage.setItem('ct_intro', key);
     var mode = mm('(prefers-reduced-motion: reduce)') ? 'reduced' : seen === key ? 'short' : 'full';
@@ -2241,12 +2254,12 @@ html:not(.mjw0) .blogo .lgs{display:none}
    artifact db in bucketed documents (m/<type>, tx/<site>_<date>, att/<site>_<ym>).
    Merge rule everywhere: per record id, newest `u` (updated ms) wins.
    ============================================================ */
-const APP_VER = '1.6.5';
+const APP_VER = '1.6.6';
 // the Sheet script this app asks for. 1.4.0 works with a 1.2.2 script too; the new script adds the checks of 15 Dec 2026
 // (an owner's change made on a copy that had not seen a supervisor's correction, a Sheet put back to an older version,
 // the Material tab of a receipt that became another entry), so the Cloud screen asks the owner to put it in
 const SHEET_VER = '1.5.0';
-const BUILD = 'convex-tracker-1f71b08067'; // build.py puts the service-worker version here (the same name as the app's offline copy)
+const BUILD = 'convex-tracker-7d02fd9145'; // build.py puts the service-worker version here (the same name as the app's offline copy)
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = (s) =>
@@ -3546,7 +3559,8 @@ function recentNotes() {
   for (const r of S.rec.values()) if (!r.x && TYPES[r.t] && r.n) rows.push(r);
   rows.sort((a, b) => b.u - a.u);
   for (const r of rows) {
-    if (!seen.has(r.n)) seen.set(r.n, 1);
+    const n = r.c === 'mach' ? hrRead(r.n, r.t === 'exp').words : r.n; // a machine's times are of that day alone
+    if (n && !seen.has(n)) seen.set(n, 1);
     if (seen.size >= 40) break;
   }
   return [...seen.keys()];
@@ -4453,7 +4467,10 @@ function sheetNew() {
   } else {
     if (can('att')) add('inc', 'hajri', 'હાજરી', 'data-act="new-hajri"');
     if (can('exp')) add('exp', 'rupee', 'ખર્ચ', 'data-act="tx-new" data-t="exp"');
-    if (can('mat')) add('neu', 'truck', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
+    if (can('mat')) {
+      add('neu', 'truck', 'માલ આવ્યો', 'data-act="tx-new" data-t="bill"');
+      add('neu', 'clock', 'JCB / મશીનના કલાક', 'data-act="tx-new" data-t="bill" data-c="mach" data-hr="1"');
+    }
     if (can('upad')) {
       add('upad', 'up', 'ઉપાડ / ખર્ચી', 'data-act="tx-new" data-t="upad"' + gp);
       add('upad', 'paid', 'મજૂર હિસાબ ચૂકવ્યો', 'data-act="tx-new" data-t="settle"' + gp);
@@ -6346,7 +6363,7 @@ function txLine(r, chMap) {
   const T = TYPES[r.t];
   const mem = isMember();
   const inPool = mem && r.t === 'xfer' && r.p2 === myPool();
-  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? MEMBER_TL[r.t] : T.l;
+  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? memberTL(r) : T.l;
   const amt =
     r.t === 'xfer'
       ? money(r.a)
@@ -6399,7 +6416,7 @@ function txLine(r, chMap) {
               : mat && !r.a
                 ? billOf(r)
                   ? 'બિલ ' + esc(billOf(r).bn || '') + ' માં'
-                  : 'માલ આવ્યો — રકમ નાખવાની બાકી'
+                  : (r.c === 'mach' && !r.it ? '' : 'માલ આવ્યો — ') + 'રકમ નાખવાની બાકી'
                 : isBillIn(r)
                   ? 'સપ્લાયર બિલ (ઉધાર)'
                   : 'ઉધાર') +
@@ -6418,7 +6435,9 @@ function txLine(r, chMap) {
     '</span>' +
     ((mat && r.it) || (r.c && T.cat) ? '<span class="small mut">' + tl + '</span>' : '') +
     marks.join('') +
-    '</div><div class="t2">' +
+    '</div><div class="t2"' +
+    (r.c === 'mach' ? ' style="white-space:normal"' : '') + // from what time to what time: read whole
+    '>' +
     bits.join(' · ') +
     '</div><div class="t2">' +
     pm +
@@ -6449,7 +6468,7 @@ function kharchSub(kt, r) {
     case 'exp':
       return [r.c || 'oth', catLabel(r.c) || 'અન્ય'];
     case 'mat':
-      return isBillIn(r) ? ['_bill', 'સપ્લાયર બિલ'] : [r.it || '_', matLabel(r) || 'બીજો માલ'];
+      return isBillIn(r) ? ['_bill', 'સપ્લાયર બિલ'] : r.c === 'mach' && !r.it ? ['_mach', 'JCB / મશીન'] : [r.it || '_', matLabel(r) || 'બીજો માલ'];
     case 'lab': {
       const g = crewGang(r);
       return g ? [g.id, g.n] : ['_l', 'એકલા મજૂર'];
@@ -7802,6 +7821,7 @@ function sheetTx(init, editId) {
     init || {},
   );
   if (D.a === 0) D.a = '';
+  D.ed = !!ex;
   const inBill = ex ? billOf(ex) : null; // a trip in a supplier's bill: its amount is in the bill, never here
   if (inBill) D.inBill = inBill.id;
   if (isMember()) {
@@ -7837,6 +7857,7 @@ function sheetTx(init, editId) {
         o.ctNew = !ex;
         renderTxBody(o);
         o.addEventListener('input', (e) => {
+          if (o.D.hr && e.target.closest('#txb')) return hourLive(o, e.target); // a machine's hours: the total at every touch
           if (e.target.id === 't-pt' && o.D.t === 'pay') {
             readTxForm(o);
             const w = $('#pt-warn', o);
@@ -7856,6 +7877,11 @@ function sheetTx(init, editId) {
             // another site: its crews and its supervisors' pools
             readTxForm(o);
             renderTxBody(o);
+            return;
+          }
+          if (e.target.id === 't-d') {
+            // a day picked in the calendar: "આજે" and "ગઈકાલે" follow it
+            for (const b of $$('.chip[data-d]', e.target.parentNode)) b.classList.toggle('on', b.dataset.d === e.target.value);
             return;
           }
           if (e.target.id !== 'm-itsel') return;
@@ -7889,7 +7915,7 @@ function sheetTxView(r, why) {
     ['રકમ', r.a ? money(r.a) : '—'],
   ];
   if (r.c) rows.push(['Category', esc(catLabel(r.c))]);
-  if (r.it || r.q || r.veh) rows.push(['માલ', matBits(r).concat(r.it ? [esc(matLabel(r))] : []).join(' · ')]);
+  if (r.it || r.q || r.veh) rows.push([goodsWord(r), matBits(r).concat(r.it ? [esc(matLabel(r))] : []).join(' · ')]);
   if (r.pt && nameOf(r.pt)) rows.push(['પાર્ટી', esc(nameOf(r.pt))]);
   if (r.l && nameOf(r.l)) rows.push(['મજૂર', esc(nameOf(r.l))]);
   if (r.n) rows.push(['Note', esc(r.n)]);
@@ -7906,6 +7932,9 @@ function sheetTxView(r, why) {
 }
 function renderTxBody(ov) {
   const D = ov.D;
+  const hrs = isHourForm(D); // JCB, hydra ...: from what time to what time it ran (15f-hours.js)
+  if (hrs && !D.hr) hourOpen(D);
+  else if (!hrs && D.hr) hourClose(D);
   const T = TYPES[D.t];
   const ps = payersForSite(D.s === '?' ? '' : D.s, D.p);
   const pts = parties();
@@ -7928,7 +7957,7 @@ function renderTxBody(ov) {
     '</div>';
   sec.amt =
     '<div class="fld"><label>' +
-    (bill ? 'રકમ ₹ (ખબર હોય તો — નહીં તો owner પછી ભરશે)' : cnt ? 'હાથ પર ગણેલી રોકડ ₹' : 'રકમ ₹ (4000+5500 પણ ચાલે)') +
+    (bill && isHourForm(D) && !isMember() ? 'રકમ ₹ (ખાલી રાખો તો બિલ આવે ત્યારે)' : bill ? 'રકમ ₹ (ખબર હોય તો — નહીં તો owner પછી ભરશે)' : cnt ? 'હાથ પર ગણેલી રોકડ ₹' : 'રકમ ₹ (4000+5500 પણ ચાલે)') +
     '</label><input class="inp amt num" id="t-a" inputmode="decimal" value="' +
     esc(D.a) +
     '" placeholder="0"' +
@@ -7951,7 +7980,10 @@ function renderTxBody(ov) {
       '" placeholder="18"></div><div class="matcalc" id="mp-calc">' +
       mapaCalc(D) +
       '</div>';
-  sec.mat = bill ? matSection(D) : '';
+  sec.hrs = hrs ? hourSection(D) : '';
+  sec.rate = hrs ? hourRate(D) : '';
+  sec.slip = hrs && bill ? hourSlip(D) : '';
+  sec.mat = bill && !hrs ? matSection(D) : '';
   const ib = bill && D.inBill ? S.rec.get(D.inBill) : null;
   if (ib && !ib.x && !(evalAmt(D.a) > 0)) sec.amt = '<div class="note">' + inBillNote(ib) + '</div>';
   sec.ra = D.t === 'inc' ? raSection(D) : '';
@@ -8027,7 +8059,7 @@ function renderTxBody(ov) {
     const list = pts.filter((p) => !kinds || kinds.includes(p.k) || p.id === D.pt);
     sec.party =
       '<div class="fld"><label>' +
-      (bill ? 'પાર્ટી (supplier)' : interest ? 'ધીરનાર (વ્યાજ કોને ચૂકવ્યું)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
+      (hrs && bill ? 'કોનું મશીન (પાર્ટી)' : bill ? 'પાર્ટી (supplier)' : interest ? 'ધીરનાર (વ્યાજ કોને ચૂકવ્યું)' : cashBuy ? 'પાર્ટી (રોકડ ખરીદી)' : 'પાર્ટી') +
       (popt ? ' (optional)' : '') +
       '</label><div class="row"><select class="inp grow" id="t-pt"><option value="">' +
       (popt ? '— કોઈ નહીં —' : '— પસંદ કરો —') +
@@ -8043,7 +8075,9 @@ function renderTxBody(ov) {
         : '') +
       '</select>' +
       (!isMember() || (kinds && kinds.includes('vendor')) || (kinds && kinds.includes('lender') && can('loan')) ? '<button class="btn sm" data-act="party-new" data-k="' + (kinds ? kinds[0] : 'client') + '">+ નવી</button>' : '') +
-      '</div><div id="pt-warn">' +
+      '</div>' +
+      (hrs && bill ? hourOwners(D) : '') +
+      '<div id="pt-warn">' +
       ptWarn(D) +
       '</div></div>';
   }
@@ -8110,13 +8144,19 @@ function renderTxBody(ov) {
     '<div class="fld"><label>Note (optional)</label><input class="inp" id="t-n" list="notes" value="' +
     esc(D.n) +
     '" placeholder="' +
-    (bill ? 'દા.ત. રાત્રે ઉતર્યો, 2 બંડલ ખુલ્લા' : cnt ? 'દા.ત. શનિવાર હિસાબ' : 'દા.ત. JCB 2 કલાક, Gadi bhadu') +
+    (hrs ? 'દા.ત. JCB, પાયા ખોદકામ' : bill ? 'દા.ત. રાત્રે ઉતર્યો, 2 બંડલ ખુલ્લા' : cnt ? 'દા.ત. શનિવાર હિસાબ' : 'દા.ત. JCB 2 કલાક, Gadi bhadu') +
     '"><datalist id="notes">' +
     recentNotes()
       .map((n) => '<option value="' + esc(n) + '">')
       .join('') +
     '</datalist></div><div class="err" id="t-err"></div>';
-  const order = bill ? ['type', 'mat', 'party', 'amt', 'date', 'site', 'cat', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'dep', 'party', 'site', 'pay', 'note'];
+  let order = bill ? ['type', 'hrs', 'mat', 'party', 'rate', 'amt', 'date', 'site', 'cat', 'slip', 'note'] : ['type', 'amt', 'ra', 'date', 'lab', 'cat', 'hrs', 'rate', 'dep', 'party', 'site', 'pay', 'note'];
+  if (hrs && D.hrBtn) {
+    // the "+"'s own button for a machine's hours: only what they need, the day and the times first
+    sec.kind = hourKind(D);
+    order = ['date', 'hrs', 'party', 'kind', 'rate', 'amt', 'pay', 'site', 'slip', 'note'];
+    $('.sh-h h3', ov).textContent = 'JCB / મશીનના કલાક';
+  }
   $('#txb', ov).innerHTML = order.map((k) => sec[k] || '').join('');
   const lit = $('#txb .chip.on[data-t]', ov);
   if (!lit) return;
@@ -8156,6 +8196,7 @@ function readTxForm(ov) {
   if (rt) D.rt = rt.value;
   if (D.t === 'bill') readMatForm(ov);
   if (D.t === 'inc') readRaForm(ov);
+  if (D.hr) readHourForm(ov);
 }
 /** A second tap on Save goes through: used for limits and warnings that should be seen, never for hard rules. */
 function confirmFirst(ov, key, msg, what) {
@@ -8188,6 +8229,11 @@ function saveTx(editId, more) {
     cnt = D.t === 'cnt';
   const prev = editId ? Object.assign({}, S.rec.get(editId)) : null;
   if (mem && prev && memberBlock(prev)) return void (err.textContent = BLOCK_WHY[memberBlock(prev)]);
+  if (D.hr) {
+    const e = hourErr(D);
+    if (e) return void (err.textContent = e);
+    if (bill) hourPut(D); // the hours are its quantity
+  }
   const mapa = D.t === 'mapa';
   let mq = 0,
     mr = 0;
@@ -8278,7 +8324,7 @@ function saveTx(editId, more) {
       return;
     }
   }
-  const r = Object.assign({}, prev || { id: newId('t') }, { t: D.t, d: D.d, a: Math.round(a * 100) / 100, s: D.s || '', n: D.n || '' });
+  const r = Object.assign({}, prev || { id: newId('t') }, { t: D.t, d: D.d, a: Math.round(a * 100) / 100, s: D.s || '', n: D.hr ? hourNote(D) : D.n || '' });
   delete r.q;
   delete r.qu;
   if (q > 0) {
@@ -8309,11 +8355,16 @@ function saveTx(editId, more) {
     const e = applyMat(D, r);
     if (e) return void (err.textContent = e);
     if (r.it && !D.c) r.c = ITEM_CAT[r.it] || 'mat';
-    if (!(r.a > 0 || r.q > 0 || r.q2 > 0 || r.wn > 0 || r.br)) return void (err.textContent = 'જથ્થો / વજન / સળિયા અથવા રકમ લખો');
+    if (!(r.a > 0 || r.q > 0 || r.q2 > 0 || r.wn > 0 || r.br)) return void (err.textContent = D.hr ? 'કેટલા વાગ્યાથી કેટલા વાગ્યા સુધી ચાલ્યું તે લખો (કે કુલ કલાક)' : 'જથ્થો / વજન / સળિયા અથવા રકમ લખો');
   } else for (const k of MAT_KEYS) delete r[k];
   applyRa(D, r);
   // a confirmed advance whose amount, date or pools change must be confirmed again
   if (prev && prev.ak && (r.t !== 'xfer' || ['a', 'd', 'p', 'p2', 'm', 'm2'].some((k) => r[k] !== prev[k]))) delete r.ak;
+  if (D.hr && hourPhrase(D) !== D.hr.f0) {
+    // new or changed times: AM for PM, a time that is still to come, or the same hours noted before, are asked once
+    if (confirmFirst(ov, 'hrOdd ' + hourPhrase(D) + r.d, hourOddText(D) || hourYet(D))) return;
+    if (confirmFirst(ov, 'hrDup ' + hourPhrase(D) + r.d + r.pt, hourDup(r))) return;
+  }
   if (bill && confirmFirst(ov, 'dupOk', matDupWarn(r), [r.ch, r.veh, r.pt, r.d, r.it])) return;
   if (confirmFirst(ov, 'lawOk', cashLawWarn(r), [r.t, r.a, r.pt || r.l || r.g, r.d])) return;
   putLocal(r, { silent: true });
@@ -8322,8 +8373,8 @@ function saveTx(editId, more) {
   render();
   const below = topSheet(); // a list the form was opened from (a gang's ઉપાડ યાદી) shows the change at once
   if (below && below.refresh) below.refresh();
-  const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || 'માલ') + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
-  toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? MEMBER_TL[D.t] : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))) + (cnt ? ctCountSay(r) : ''), () => {
+  const what = bill && (r.it || r.q || r.br) ? (matLabel(r) || goodsWord(r)) + ' ' + (r.br ? steelBars(r.br) + ' સળિયા' : r.q ? num(r.q) + ' ' + (r.qu || '') : '') : '';
+  toast((editId ? 'Update: ' : 'નોંધાયું: ') + (mem ? memberTL(r) : T.l) + ' ' + (what || (a || cnt ? money(a) : num(q) + ' ' + (D.qu || ''))) + (cnt ? ctCountSay(r) : ''), () => {
     if (prev) putLocal(prev);
     else {
       saved.x = true;
@@ -8332,7 +8383,7 @@ function saveTx(editId, more) {
     toast('Undo થયું');
   });
   if (cnt && $('#toasts .toast')) $('#toasts .toast').classList.add('ct-wide');
-  if (more) sheetTx({ t: D.t, d: D.d, p: D.p, m: D.m, s: D.s, pt: bill ? D.pt : '', it: bill ? r.it || '' : '', qu: bill ? D.qu : '', qu2: bill ? D.qu2 : '' });
+  if (more) sheetTx({ t: D.t, d: D.d, p: D.p, m: D.m, s: D.s, pt: bill ? D.pt : '', it: bill ? r.it || '' : '', qu: bill && !D.hr ? D.qu : '', qu2: bill ? D.qu2 : '', c: D.hr ? 'mach' : '', hrBtn: !!D.hrBtn });
 }
 function delTx(id) {
   const r = S.rec.get(id);
@@ -8378,6 +8429,10 @@ function matItem(k) {
 function matLabel(r) {
   const it = matItem(r.it);
   return it ? it.l : r.it || '';
+}
+/** The word for what came, where no item was named: a machine brings no goods. */
+function goodsWord(r) {
+  return r.c === 'mach' && !r.it ? 'મશીન' : 'માલ';
 }
 function isMatRec(r) {
   return r.t === 'bill' && !!(r.it || r.q || r.q2 || r.veh || r.ch || r.wn || r.br);
@@ -8813,7 +8868,7 @@ function matRegisterCard(sid, ym) {
         '<button class="it" data-act="tx-edit" data-id="' +
         x.r.id +
         '"><div class="main"><div class="t1">' +
-        esc(matLabel(x.r) || 'માલ') +
+        esc(matLabel(x.r) || goodsWord(x.r)) +
         ' <span class="small mut num">' +
         fmtD(x.r.d) +
         '</span></div><div class="t2">' +
@@ -9396,7 +9451,7 @@ function tripQty(list, one) {
     if (!(q > 0)) return false;
     const k = qtyKey(r.it, qu);
     let x = m.get(k);
-    if (!x) m.set(k, (x = { k, it: r.it || '', l: matLabel(r) || 'માલ', qu: String(qu || '').trim(), q: 0, n: 0 }));
+    if (!x) m.set(k, (x = { k, it: r.it || '', l: matLabel(r) || goodsWord(r), qu: String(qu || '').trim(), q: 0, n: 0 }));
     x.q = q3(x.q + q);
     x.n++;
     return true;
@@ -9414,7 +9469,7 @@ function billRows(trips, bq) {
   for (const b of bq || []) {
     const k = qtyKey(b.it, b.qu);
     let y = rows.find((z) => z.k === k);
-    if (!y) rows.push((y = { k, it: b.it || '', l: (matItem(b.it) || {}).l || b.it || 'માલ', qu: b.qu || '', site: 0, n: 0, bill: null, diff: null }));
+    if (!y) rows.push((y = { k, it: b.it || '', l: (matItem(b.it) || {}).l || b.it || (b.qu === HR_U ? 'મશીન' : 'માલ'), qu: b.qu || '', site: 0, n: 0, bill: null, diff: null }));
     y.bill = b.q;
     y.diff = b.q >= 0 ? q3(b.q - y.site) : null;
   }
@@ -9702,10 +9757,12 @@ function renderBillIn(o) {
             '"' +
             (biOn(B, r) ? ' checked' : '') +
             ' style="width:24px;height:24px;flex:none"><div class="main"><div class="t1">' +
-            esc(matLabel(r) || 'માલ') +
+            esc(matLabel(r) || goodsWord(r)) +
             ' <span class="small mut num">' +
             fmtD(r.d) +
-            '</span></div><div class="t2">' +
+            '</span></div><div class="t2"' +
+            (r.c === 'mach' ? ' style="white-space:normal"' : '') + // from what time to what time: read whole
+            '>' +
             (matBits(r).join(' · ') || '—') +
             (r.n ? ' · ' + esc(r.n) : '') +
             '</div></div></label>',
@@ -9767,7 +9824,7 @@ function renderBillCmp(o) {
           ' <span class="small mut">' +
           esc(y.qu) +
           '</span>' +
-          (y.n ? '<div class="small mut">' + y.n + ' ફેરા</div>' : '') +
+          (y.n ? '<div class="small mut">' + y.n + (!y.it && y.qu === HR_U ? ' entry' : ' ફેરા') + '</div>' : '') +
           '</td><td class="r num">' +
           qn(y.site) +
           '</td><td class="r"><input class="inp num" data-bq="' +
@@ -9849,7 +9906,7 @@ function saveBillIn() {
   for (const b of Object.values(B.bq)) {
     if (String(b.v).trim() === '') continue;
     const q = evalAmt(b.v);
-    if (!(q >= 0)) return say('બિલનો જથ્થો ખોટો છે (' + ((matItem(b.it) || {}).l || b.it || 'માલ') + ' ' + b.qu + ') — ફક્ત આંકડા લખો' + commaHint(b.v));
+    if (!(q >= 0)) return say('બિલનો જથ્થો ખોટો છે (' + ((matItem(b.it) || {}).l || b.it || (b.qu === HR_U ? 'મશીન' : 'માલ')) + ' ' + b.qu + ') — ફક્ત આંકડા લખો' + commaHint(b.v));
     if (q > 0) bq.push({ it: b.it, qu: b.qu, q: q3(q) });
   }
   if (!trips.length && !B.noneOk) {
@@ -9924,6 +9981,465 @@ function saveBillIn() {
     }
     toast('Undo થયું');
   });
+}
+
+/* ---------- a machine's hours by the clock (JCB, hydra, any machine): from - to, as often as it ran that day ---------- */
+/**
+ * He tells from what time to what time the machine ran; the app works out the hours (and, with a price, the amount). No new
+ * kind of data: the hours are the entry's quantity ("8 કલાક"), as they always were, and the times stand in its note in one
+ * fixed way of writing:
+ *     JCB 9:00 AM–1:00 PM, 2:00–6:00 PM                           on credit, the amount comes with the owner's bill
+ *     JCB 9:00 AM–6:00 PM, રિસેસ 60 મિનિટ = 8 કલાક × ₹1,200        with a price
+ * So they show wherever a note shows (lists, papers, Excel, the Sheet's tabs, a supervisor's phone, an older version of the
+ * app), and they are read back from it when the entry is opened again. An entry that is opened and saved with nothing
+ * changed keeps its note letter for letter.
+ */
+const HR_U = 'કલાક';
+const HR_BR = [30, 60, 90, 120]; // the pauses offered as chips, in minutes
+const HR_LONG = 12 * 60; // longer than this in one go: AM and PM are most likely mixed up, so it is asked
+/** "09:30" → 570 minutes of the day; NaN when it is no time. */
+function hrMin(x) {
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(x == null ? '' : x).trim());
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN;
+}
+/** 570 → "09:30", as a time box holds it. */
+function hrVal(n) {
+  n = ((Math.round(n) % 1440) + 1440) % 1440;
+  return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+}
+/** 570 → "9:30 AM" (`bare`: "9:30"). */
+function hrT(n, bare) {
+  n = ((Math.round(n) % 1440) + 1440) % 1440;
+  const h = Math.floor(n / 60);
+  return (h % 12 || 12) + ':' + String(n % 60).padStart(2, '0') + (bare ? '' : h < 12 ? ' AM' : ' PM');
+}
+/** Minutes from - to; past midnight counts on. */
+function hrLen([a, b]) {
+  return (b - a + 1440) % 1440;
+}
+/** "9:00 AM–1:00 PM", "2:00–6:00 PM". */
+function hrSpanT([a, b]) {
+  return hrT(a, b > a && a < 720 === b < 720) + '–' + hrT(b);
+}
+/** All the times of a day in one line, and the pause that is taken off. */
+function hrTimes(list, br) {
+  return list.map(hrSpanT).join(', ') + (list.length && br > 0 ? ', રિસેસ ' + br + ' મિનિટ' : '');
+}
+/** ... as it is shown: the time and its AM / PM stay on one line. */
+function hrShow(list, br) {
+  return hrTimes(list, br).replace(/ (?=[AP]M)/g, '\u00A0');
+}
+/** The minutes it ran: every from - to, less the pause. */
+function hrTotal(list, br) {
+  return list.reduce((t, s) => t + hrLen(s), 0) - (list.length ? Number(br) || 0 : 0);
+}
+/** Minutes → hours, two decimals (3 h 20 min = 3.33). */
+function hrHours(min) {
+  return Math.round((min / 60) * 100) / 100;
+}
+/** Minutes in words: "8 કલાક", "3 કલાક 20 મિનિટ", "45 મિનિટ". */
+function hrWords(min) {
+  const h = Math.floor(min / 60),
+    m = Math.round(min % 60);
+  return [h ? h + ' ' + HR_U : '', m ? m + ' મિનિટ' : ''].filter(Boolean).join(' ') || '0 ' + HR_U;
+}
+/** Two of the times that lie over each other, or null: the same hour would be counted twice. */
+function hrClash(list) {
+  const lie = (p, q) => {
+    const at = (q[0] - p[0] + 1440) % 1440; // where the second begins, seen from the first
+    return at < hrLen(p) || (p[0] - q[0] + 1440) % 1440 < hrLen(q);
+  };
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (lie(list[i], list[j])) return [list[i], list[j]];
+  return null;
+}
+/** A from - to that is most likely AM for PM ("9:00 AM–1:00 AM", "2:00–6:00 AM"): the same put right; or null. */
+function hrOdd([a, b]) {
+  const len = hrLen([a, b]),
+    dawn = a < 5 * 60; // no machine starts at 2 in the morning
+  if (len <= HR_LONG && !dawn && (b > a || (a >= 18 * 60 && b <= 10 * 60))) return null; // 9 at night to 2 in the morning is a night's work
+  const o = [
+    [a, (b + 720) % 1440],
+    [(a + 720) % 1440, b],
+    [(a + 720) % 1440, (b + 720) % 1440],
+  ].filter((s) => s[1] > s[0] && hrLen(s) <= HR_LONG);
+  return o.find((s) => s[0] >= 5 * 60 && s[1] <= 22 * 60) || (len > HR_LONG ? o[0] || null : null);
+}
+const HR_SP = '\\d{1,2}:\\d\\d(?: [AP]M)?–\\d{1,2}:\\d\\d [AP]M',
+  HR_NO = '(\\d[\\d,]*(?:\\.\\d+)?)',
+  HR_END = '(?=\\s|$|[·,;.])';
+const HR_TIMES = new RegExp('(?:^|\\s)(' + HR_SP + '(?:, ' + HR_SP + ')*)(?:, રિસેસ (\\d{1,3}) મિનિટ)?(?: = ' + HR_NO + ' ' + HR_U + '(?: × ₹' + HR_NO + ')?)?' + HR_END);
+const HR_CALC = new RegExp('(?:^|\\s)(?:(?<!થી )' + HR_NO + ' ' + HR_U + ' )?× ₹' + HR_NO + HR_END); // "8 કલાક × ₹1,200"; "3 થી 4 કલાક" are no hours to reckon with
+const HR_BACK = new RegExp('(^|\\s)(× ₹' + HR_NO + ') ' + HR_NO + ' ' + HR_U + HR_END); // "JCB × ₹1,200 8 કલાક": the price was told before the hours
+const HR_AT = /(?:^|\s)(?:· )?ભાવ ₹(\d[\d,]*(?:\.\d+)?)(?=\s|$|[·,;])/; // "JCB · ભાવ ₹1,200": how the price was written before 1.6.6
+const HR_ONLY = new RegExp('(?:^|(?<!થી)\\s)' + HR_NO + ' ' + HR_U + HR_END); // "JCB 8 કલાક", a paid entry
+/** What a note tells: { list: [[from, to]] in minutes, br: the pause, h: the hours written, rate, words: his own words }.
+ *  `paid`: an expense, whose hours stand in the note alone. */
+function hrRead(n, paid) {
+  n = String(n || '').replace(HR_BACK, (m, a, b, c, h) => a + h + ' ' + HR_U + ' ' + b);
+  const no = (x) => (x ? Number(x.replace(/,/g, '')) : 0);
+  const cut = (m) => (n.slice(0, m.index).trim() + (/^\s*[,;.]/.test(n.slice(m.index + m[0].length)) ? '' : ' ') + n.slice(m.index + m[0].length).trim()).replace(/\s+/g, ' ').replace(/^\s*[·,;]\s*/, '').trim();
+  const two = new RegExp('\\d ?' + HR_U); // "JCB 4 કલાક, હાઇડ્રા 3 કલાક": two of them in one note, which stays as it is
+  let m = HR_TIMES.exec(n);
+  if (m) {
+    const list = m[1].split(', ').map((s) => {
+      const p = /^(\d{1,2}):(\d\d)(?: ([AP])M)?–(\d{1,2}):(\d\d) ([AP])M$/.exec(s);
+      const at = (h, mi, z) => ((Number(h) % 12) + (z === 'P' ? 12 : 0)) * 60 + Number(mi);
+      return [at(p[1], p[2], p[3] || p[6]), at(p[4], p[5], p[6])];
+    });
+    return { list, br: Number(m[2]) || 0, h: no(m[3]), rate: no(m[4]), words: cut(m) };
+  }
+  if ((m = HR_CALC.exec(n))) return { list: [], br: 0, h: no(m[1]), rate: no(m[2]), words: cut(m) };
+  if (!paid && (m = HR_AT.exec(n))) return { list: [], br: 0, h: 0, rate: no(m[1]), words: cut(m) };
+  if (paid && (m = HR_ONLY.exec(n)) && !two.test(cut(m))) return { list: [], br: 0, h: no(m[1]), rate: 0, words: cut(m) };
+  return { list: [], br: 0, h: 0, rate: 0, words: n.trim() };
+}
+/** The fixed way of writing: the times, and the reckoning where there is a price (or, for a paid entry, the hours). */
+function hrPhrase(o) {
+  const t = hrTimes(o.list || [], o.br),
+    calc = o.h > 0 && (o.rate > 0 || o.paid) ? num(o.h) + ' ' + HR_U + (o.rate > 0 ? ' × ₹' + num(o.rate) : '') : '';
+  return [t, calc].filter(Boolean).join(' = ');
+}
+function hrJoin(words, phrase) {
+  return [String(words || '').trim(), phrase].filter(Boolean).join(' ');
+}
+/** The hours of an entry, whatever its kind: its quantity, else what its note says. 0: none told. */
+function hoursOf(r) {
+  if (r.qu === HR_U && Number(r.q) > 0) return Number(r.q);
+  const p = hrRead(r.n, true);
+  return p.list.length ? hrHours(hrTotal(p.list, p.br)) : p.h || 0;
+}
+/** What a supervisor's phone calls an entry: a machine's hours are no goods that came. */
+function memberTL(r) {
+  return r.t === 'bill' && r.c === 'mach' && !r.it ? 'મશીન ચાલ્યું' : MEMBER_TL[r.t];
+}
+/** A machine's entries, the latest first. */
+function hourEntries(f) {
+  const o = [];
+  for (const r of S.rec.values()) if (!r.x && r.c === 'mach' && (r.t === 'bill' || r.t === 'exp') && (!f || f(r))) o.push(r);
+  return o.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : (b.u || 0) - (a.u || 0)));
+}
+/** The times that were noted last (of this owner's machine, else of any): the same hours come again and again. */
+function hourLast(pt, notId) {
+  const f = (r) => r.id !== notId && hrRead(r.n).list.length > 0;
+  const r = (pt && hourEntries((x) => x.pt === pt && f(x))[0]) || hourEntries(f)[0];
+  return r ? hrRead(r.n) : null;
+}
+/** The price of an hour that was noted last (of this owner's machine, else of any): as it was written, or from his bill's hours and amount. */
+function hourLastRate(pt) {
+  const of = (r) => {
+    const v = hrRead(r.n, r.t === 'exp').rate || (r.a > 0 && hoursOf(r) > 0 && r.t === 'bill' ? r.a / hoursOf(r) : 0);
+    return v > 0 && Math.abs(v - Math.round(v)) < 0.01 ? Math.round(v) : 0;
+  };
+  const r = hourEntries((x) => (!pt || x.pt === pt) && of(x) > 0)[0];
+  return r ? of(r) : 0;
+}
+const HR_NAMES = ['JCB', 'હાઇડ્રા'];
+/** The machines he notes, the latest first ("JCB", "હાઇડ્રા", "પોકલેન" ...): the first word of the note. */
+function hourNames() {
+  const o = [];
+  for (const r of hourEntries()) {
+    const w = (/^[A-Za-z\u0A80-\u0AFF]{2,12}/.exec(hrRead(r.n, r.t === 'exp').words) || [''])[0].replace(/^jcb$/i, 'JCB');
+    if (w && HR_WORD.test(w) && !o.includes(w)) o.push(w);
+    if (o.length >= 4) break;
+  }
+  for (const w of HR_NAMES) if (!o.some((x) => x.toLowerCase() === w.toLowerCase())) o.push(w);
+  return o.slice(0, 5);
+}
+const HR_WORD = /^(?:jcb|જેસીબી|hydra|હાઇડ્રા|હાઈડ્રા|poclain|પોકલેન|પોકલેઈન|loader|લોડર|tractor|ટ્રેક્ટર|mixer|મિક્સર|crane|ક્રેન|roller|રોલર|dumper|ડમ્પર|breaker|બ્રેકર|vibrator|વાઇબ્રેટર|pump|પંપ|grader|ગ્રેડર|machine|મશીન)$/i;
+/** Another entry of that day whose times lie over these (the same owner's machine at the same site): told once before Save. */
+function hourDup(r) {
+  const p = hrRead(r.n);
+  if (!p.list.length) return '';
+  const name = (x) => (/^\S+/.exec(hrRead(x.n, x.t === 'exp').words) || [''])[0].toLowerCase();
+  for (const o of hourEntries((x) => x.id !== r.id && x.d === r.d && (x.s || '') === (r.s || '') && (x.pt || '') === (r.pt || ''))) {
+    const q = hrRead(o.n);
+    if (!q.list.length || (name(o) && name(r) && name(o) !== name(r))) continue;
+    if (hrClash(p.list.concat(q.list))) return '⚠ ' + fmtD(r.d) + ' ના ' + hrTimes(q.list, 0) + (r.pt ? ' (' + nameOf(r.pt) + ')' : '') + ' પહેલેથી નોંધાયેલા છે';
+  }
+  return '';
+}
+
+/* ---------- in the entry form ---------- */
+/** A machine's entry, on credit or paid, with no goods on it: it has the boxes for the time. */
+function isHourForm(D) {
+  if (D.c !== 'mach' || D.it || D.itOwn || (D.t !== 'bill' && D.t !== 'exp')) return false;
+  return !(D.t === 'bill' && !D.hr && (D.veh || D.q2 || D.wn || D.wg || D.roy || steelBars(D.br) || (String(D.q || '').trim() && D.qu && D.qu !== HR_U)));
+}
+/** The form becomes one of hours: the times leave the note and stand in their boxes. */
+function hourOpen(D) {
+  const paid = D.t === 'exp',
+    was = String(D.n || '');
+  let p = hrRead(was, paid);
+  // the hours were changed by an older version, which knows nothing of the times: the hours count, the note stays as it is
+  if (p.list.length && !paid && evalAmt(D.q) > 0 && Math.abs(evalAmt(D.q) - hrHours(hrTotal(p.list, p.br))) > 0.011) p = { list: [], br: 0, h: 0, rate: 0, words: was.trim() };
+  D.hr = {
+    tm: D.hrTm ? D.hrTm.map((x) => x.slice()) : p.list.length ? p.list.map(([a, b]) => [hrVal(a), hrVal(b)]) : [['', '']], // hrTm: a card of the helper with a time still open
+    br: p.br,
+    h: p.list.length ? '' : paid ? (p.h ? String(p.h) : '') : String(D.q == null ? '' : D.q),
+  };
+  delete D.hrTm;
+  D.rt = p.rate ? String(p.rate) : '';
+  D.n = p.words;
+  if (!was && !D.hr.h && !paid && !D.ed) D.n = D.hr.auto = hourNames()[0]; // a new entry: the machine he notes most lately
+  Object.assign(D.hr, { was, w0: D.hr.auto ? '' : D.n, f0: hourPhrase(D) });
+  const a = evalAmt(D.a);
+  D.hr.hand = a > 0 && a !== hourAmt(D); // an amount of his own: the price does not write over it
+}
+/** ... and it stops being one (another category was tapped): the note is whole again. */
+function hourClose(D) {
+  const auto = D.hr.auto && D.n === D.hr.auto && !hourPhrase(D);
+  const n = hourNote(D);
+  if (D.t === 'bill') hourPut(D);
+  delete D.hr;
+  D.n = auto ? '' : n;
+  D.rt = '';
+}
+const hourList = (D) => D.hr.tm.map(([a, b]) => [hrMin(a), hrMin(b)]).filter(([a, b]) => a >= 0 && b >= 0);
+/** The hours of the form: from the times, else the ones that were typed. */
+function hourH(D) {
+  const L = hourList(D);
+  return L.length ? hrHours(hrTotal(L, D.hr.br)) : evalAmt(D.hr.h) || 0;
+}
+/** Hours × price, by the minute; NaN without a price. */
+function hourAmt(D) {
+  const L = hourList(D),
+    rt = evalAmt(D.rt),
+    own = evalAmt(D.hr.h),
+    h = L.length ? hrTotal(L, D.hr.br) / 60 : D.hr.min && hrHours(D.hr.min) === own ? D.hr.min / 60 : own; // min: "3 કલાક 20 મિનિટ", told to the helper
+  return rt > 0 && h > 0 ? Math.round(h * rt * 100) / 100 : NaN;
+}
+function hourPhrase(D) {
+  return hrPhrase({ list: hourList(D), br: D.hr.br, h: hourH(D), rate: evalAmt(D.rt) || 0, paid: D.t === 'exp' });
+}
+/** The note as it is kept. Nothing touched: letter for letter as it was. */
+function hourNote(D) {
+  const w = String(D.n || '').trim(),
+    f = hourPhrase(D);
+  return w === D.hr.w0 && f === D.hr.f0 ? D.hr.was : hrJoin(w.slice(0, Math.max(0, 480 - f.length)), f); // the Sheet takes 500 letters from a supervisor: never cut in the times
+}
+/** The hours become the quantity of an entry on credit. */
+function hourPut(D) {
+  const h = hourH(D);
+  if (h > 0 && Math.abs(h - (evalAmt(D.q) || 0)) < 0.0005 && D.qu) return; // as it stands
+  D.q = h > 0 ? String(h) : '';
+  D.qu = h > 0 ? HR_U : '';
+}
+/** A row with only one of its two times, or undefined. */
+const hourOpenRow = (D) => D.hr.tm.find(([a, b]) => !a !== !b);
+const hourMiss = (own, other) => (!own && other ? ' hr-need' : ''); // the box that is still empty
+/** The same mark, put right after every touch. */
+function hourMark(root) {
+  for (const el of $$('.hr-r', root)) {
+    const [a, b] = $$('input', el);
+    a.classList.toggle('hr-need', !a.value && !!b.value);
+    b.classList.toggle('hr-need', !b.value && !!a.value);
+  }
+}
+/** ... and what is asked about it. */
+function hourOpenText(D) {
+  const [a, b] = hourOpenRow(D) || ['', ''];
+  return a ? hrT(hrMin(a)) + ' થી કેટલા વાગ્યા સુધી ચાલ્યું?' : 'કેટલા વાગ્યાથી ચાલ્યું?' + (b ? ' (' + hrT(hrMin(b)) + ' સુધી)' : '');
+}
+/** Why it cannot be saved, or ''. */
+function hourErr(D) {
+  const L = hourList(D);
+  if (hourOpenRow(D)) return hourOpenText(D) + (hourOpenRow(D)[0] ? ' બીજો સમય લખો' : ' પહેલો સમય લખો');
+  for (const s of L) if (s[0] === s[1]) return 'શરૂ અને અંતનો સમય સરખો છે: ' + hrT(s[0]);
+  const c = hrClash(L);
+  if (c) return 'એક જ સમય બે વાર ગણાય છે: ' + hrSpanT(c[0]) + ' અને ' + hrSpanT(c[1]) + '. સમય સુધારો.';
+  if (L.length && hrTotal(L, D.hr.br) <= 0) return 'રિસેસ ચાલેલા સમય કરતાં વધારે છે';
+  if (!L.length && String(D.hr.h).trim() !== '' && !(evalAmt(D.hr.h) >= 0)) return 'કલાક ખોટા છે — ફક્ત આંકડા લખો' + commaHint(D.hr.h);
+  if (String(D.rt || '').trim() !== '' && !(evalAmt(D.rt) >= 0)) return 'ભાવ ખોટો છે — ફક્ત આંકડા લખો' + commaHint(D.rt);
+  return '';
+}
+/** AM for PM, most likely: asked once before Save. */
+function hourOddText(D) {
+  const o = hourList(D).find((s) => hrOdd(s));
+  return o ? hrT(o[0]) + ' થી ' + hrT(o[1]) + ' = ' + hrWords(hrLen(o)) + '. AM / PM જોઈ લો.' : '';
+}
+/** "9 થી 6" noted for today at ten in the morning: most likely yesterday's work, with today's date on it. */
+function hourYet(D) {
+  if (D.d !== todayISO()) return '';
+  const t = new Date(),
+    end = Math.max(0, ...hourList(D).map(([a, b]) => (b > a ? b : a)));
+  return end > t.getHours() * 60 + t.getMinutes() + 15 ? 'આજે હજુ ' + hrT(end) + ' વાગ્યા નથી. ગઈકાલનું કામ હોય તો તારીખ બદલો.' : '';
+}
+/** The boxes for the time, the total right under them, and the pause. */
+function hourSection(D) {
+  const H = D.hr,
+    any = H.tm.some(([a, b]) => a || b),
+    last = any || String(H.h).trim() ? null : hourLast(D.pt);
+  const chip = (on, act, v, l) => '<button class="chip sm' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + esc(v) + '">' + l + '</button>';
+  const first = (/^\S+/.exec(String(D.n || '')) || [''])[0].toLowerCase();
+  return (
+    '<div id="hrs" class="hrs"><div class="fld"><label>કયું મશીન</label><div class="chipwrap">' +
+    hourNames().map((w) => chip(first === w.toLowerCase(), 'hr-name', w, esc(w))).join('') +
+    '</div></div><div class="fld"><label>કેટલા વાગ્યાથી — કેટલા વાગ્યા સુધી</label>' +
+    H.tm
+      .map(
+        ([a, b], i) =>
+          '<div class="hr-r"><input class="inp' + hourMiss(a, b) + '" type="time" data-hra="' +
+          i +
+          '" aria-label="કેટલા વાગ્યાથી" value="' +
+          esc(a) +
+          '"><span>થી</span><input class="inp' + hourMiss(b, a) + '" type="time" data-hrb="' +
+          i +
+          '" aria-label="કેટલા વાગ્યા સુધી" value="' +
+          esc(b) +
+          '"><button class="btn" data-act="hr-del" data-v="' +
+          i +
+          '" aria-label="આ સમય કાઢો">✕</button></div>',
+      )
+      .join('') +
+    '<div class="chipwrap"><button class="chip sm" data-act="hr-add">+ રિસેસ પછી ફરી ચાલ્યું</button>' +
+    (last ? '<button class="chip sm" data-act="hr-last">↺ ગઈ વખત: ' + esc(hrShow(last.list, last.br)) + '</button>' : '') +
+    '</div></div><div class="matcalc hr-t" id="h-calc" aria-live="polite">' +
+    hourCalc(D) +
+    '</div><div class="fld" id="h-brk"' +
+    (hourPause(D) ? '' : ' hidden') +
+    '><label>વચ્ચે રિસેસ (કુલમાંથી બાદ થશે)</label><div class="chipwrap">' +
+    chip(!H.br, 'hr-br', 0, 'નથી') +
+    HR_BR.concat(H.br && !HR_BR.includes(H.br) ? [H.br] : [])
+      .map((x) => chip(H.br === x, 'hr-br', x, x === 90 ? '1½ ' + HR_U : hrWords(x)))
+      .join('') +
+    '</div></div><div class="fld" id="h-own"' +
+    (any ? ' hidden' : '') +
+    '><label>સમય યાદ ન હોય તો કુલ કલાક</label><input class="inp num" id="h-h" inputmode="decimal" value="' +
+    esc(H.h) +
+    '" placeholder="0"></div></div>'
+  );
+}
+/** A pause is asked about once there is a time to take it from; told as two times, it needs no telling again. */
+function hourPause(D) {
+  return D.hr.br > 0 || (D.hr.tm.length === 1 && hourList(D).length === 1);
+}
+/** The price of an hour, where it is known: it makes the amount. */
+function hourRate(D) {
+  if (D.inBill || (isMember() && D.t === 'bill')) return ''; // a supervisor leaves the amount of goods to the owner
+  const lr = isMember() ? 0 : hourLastRate(D.pt);
+  return (
+    '<div class="fld"><label>એક કલાકનો ભાવ ₹ (ખબર હોય તો)</label><div class="row"><input class="inp num grow" id="t-rt" inputmode="decimal" value="' +
+    esc(D.rt || '') +
+    '" placeholder="0">' +
+    (lr && lr !== evalAmt(D.rt) ? '<button class="chip sm" data-act="hr-rate" data-v="' + lr + '">↺ ₹' + num(lr) + '</button>' : '') +
+    '</div><div class="small num" id="h-amt">' +
+    hourAmtText(D) +
+    '</div></div>'
+  );
+}
+/** Whose machines were noted lately: one tap in place of the long list. */
+function hourOwners(D) {
+  const o = [];
+  for (const r of hourEntries((x) => x.t === 'bill' && x.pt)) if (!o.includes(r.pt) && nameOf(r.pt) && o.push(r.pt) >= 3) break;
+  return o.length ? '<div class="chipwrap hr-pt">' + o.map((id) => '<button class="chip sm' + (D.pt === id ? ' on' : '') + '" data-act="hr-pt" data-v="' + id + '">' + esc(nameOf(id)) + '</button>').join('') + '</div>' : '';
+}
+/** The number of the operator's slip: an entry on credit can be found by it when the bill comes. */
+function hourSlip(D) {
+  if (!D.ch && !D.slip) return '<div class="fld"><div class="chipwrap"><button class="chip sm" data-act="hr-slip">+ સ્લિપ / ચલણ નંબર</button></div></div>';
+  return '<div class="fld"><label>સ્લિપ / ચલણ નંબર</label><input class="inp" id="m-ch" value="' + esc(D.ch || '') + '" autocomplete="off"></div>';
+}
+/** Opened with the "+"'s own button: paid, or to be paid, in place of the long row of kinds. */
+function hourKind(D) {
+  const on = (t, l) => '<button class="chip' + (D.t === t ? ' on' : '') + '" data-act="hr-kind" data-v="' + t + '">' + l + '</button>';
+  if (isMember() && !['bill', 'exp'].every((t) => memberTypes().includes(t))) return '';
+  return '<div class="fld"><label>પૈસા</label><div class="chipwrap">' + on('bill', 'આપવાના બાકી') + on('exp', 'આપી દીધા') + '</div></div>';
+}
+/** The total, as it stands at every touch. `flip(row, [from, to], words)`: the button that puts AM and PM right. */
+function hourCalc(D, flip) {
+  const L = hourList(D),
+    H = D.hr;
+  const open = hourOpenRow(D);
+  const btn = flip || ((i, f, l) => '<button class="chip sm" data-act="hr-flip" data-v="' + i + '|' + hrVal(f[0]) + '|' + hrVal(f[1]) + '">' + l + '</button>');
+  const o = [];
+  if (L.length) {
+    const min = hrTotal(L, H.br);
+    o.push('કુલ <b class="hr-b num">' + (min > 0 ? hrWords(min) : '—') + '</b>' + (min > 0 && min % 60 ? ' <span class="mut num">= ' + num(hrHours(min)) + ' ' + HR_U + '</span>' : ''));
+    if (L.length > 1 || H.br) o.push('<span class="mut num">' + L.map((s) => hrSpanT(s) + ' = ' + hrWords(hrLen(s))).join('<br>') + (H.br ? '<br>રિસેસ − ' + hrWords(H.br) : '') + '</span>');
+    const c = hrClash(L);
+    if (c) o.push('<span class="exp">એક જ સમય બે વાર ગણાય છે: ' + hrSpanT(c[0]) + ' અને ' + hrSpanT(c[1]) + '</span>');
+    H.tm.forEach(([a, b], i) => {
+      const s = [hrMin(a), hrMin(b)],
+        f = s[0] >= 0 && s[1] >= 0 && s[0] !== s[1] ? hrOdd(s) : null;
+      if (f) o.push('<span class="hr-w">⚠ ' + hrT(s[0]) + ' થી ' + hrT(s[1]) + '? AM / PM જોઈ લો.</span> ' + btn(i, f, hrSpanT(f) + ' કરો'));
+    });
+    if (!flip && hourYet(D)) o.push('<span class="hr-w">⚠ ' + hourYet(D) + '</span>');
+  } else if (evalAmt(H.h) > 0) o.push('કુલ <b class="hr-b num">' + num(evalAmt(H.h)) + ' ' + HR_U + '</b>');
+  if (open) o.push('<span class="mut">' + (open[0] ? hrT(hrMin(open[0])) + ' થી … કેટલા વાગ્યા સુધી?' : 'કેટલા વાગ્યાથી?') + '</span>');
+  return o.join('<br>') || '<span class="mut">સમય લખો: કુલ કલાક અહીં આપમેળે દેખાશે</span>';
+}
+function hourAmtText(D) {
+  const a = hourAmt(D);
+  if (!(a > 0)) return '';
+  const own = D.hr.hand && evalAmt(D.a) > 0 && evalAmt(D.a) !== a;
+  const l = hourList(D); // by the minute: "8 કલાક 20 મિનિટ × ₹1,200 = ₹10,000" (8.33 × 1,200 would be 9,996)
+  return (l.length ? hrWords(hrTotal(l, D.hr.br)) : num(hourH(D)) + ' ' + HR_U) + ' × ₹' + num(evalAmt(D.rt)) + ' = <b>' + money(a) + '</b>' + (own ? '<br><span class="mut">રકમમાં તમે ' + money(evalAmt(D.a)) + ' લખ્યા છે, એ જ રહેશે</span>' : '');
+}
+function readHourForm(ov) {
+  const D = ov.D,
+    H = D.hr;
+  if (!H || !$('#hrs', ov)) return;
+  for (const el of $$('[data-hra]', ov)) if (H.tm[el.dataset.hra]) H.tm[el.dataset.hra][0] = hrMin(el.value) >= 0 ? el.value.slice(0, 5) : '';
+  for (const el of $$('[data-hrb]', ov)) if (H.tm[el.dataset.hrb]) H.tm[el.dataset.hrb][1] = hrMin(el.value) >= 0 ? el.value.slice(0, 5) : '';
+  const h = $('#h-h', ov);
+  if (h) H.h = h.value.trim();
+}
+/** At every touch: the total, and the amount where there is a price and he wrote none of his own. */
+function hourLive(ov, from) {
+  const D = ov.D,
+    H = D.hr;
+  readTxForm(ov);
+  const box = $('#t-a', ov);
+  if (from && from.id === 't-a') H.hand = String(D.a).trim() !== '' && evalAmt(D.a) !== hourAmt(D);
+  else if (box && !H.hand && !(from && ['t-n', 't-d', 't-s', 't-pt'].includes(from.id))) {
+    const a = hourAmt(D);
+    if (a > 0) box.value = D.a = String(a);
+    else if (H.wrote) box.value = D.a = '';
+    H.wrote = a > 0;
+  }
+  const put = (id, f) => {
+    const el = $(id, ov);
+    if (el) f(el);
+  };
+  hourMark(ov);
+  put('#h-own', (el) => (el.hidden = H.tm.some(([a, b]) => a || b)));
+  put('#h-brk', (el) => (el.hidden = !hourPause(D)));
+  put('#h-calc', (el) => (el.innerHTML = hourCalc(D)));
+  put('#h-amt', (el) => (el.innerHTML = hourAmtText(D)));
+}
+/** The chips and buttons of the time boxes. */
+function hourAct(ov, act, v) {
+  const D = ov && ov.D,
+    H = D && D.hr;
+  if (!H) return;
+  readTxForm(ov);
+  let at = -1;
+  if (act === 'hr-add') {
+    H.tm.push(['', '']);
+    at = H.tm.length - 1;
+  } else if (act === 'hr-del') {
+    H.tm.splice(Number(v), 1);
+    if (!H.tm.length) H.tm.push(['', '']);
+  } else if (act === 'hr-br') H.br = Number(v) || 0;
+  else if (act === 'hr-last') {
+    const p = hourLast(D.pt);
+    if (p) Object.assign(H, { tm: p.list.map(([a, b]) => [hrVal(a), hrVal(b)]), br: p.br });
+  } else if (act === 'hr-flip') {
+    const [i, a, b] = String(v).split('|');
+    if (H.tm[i]) H.tm[i] = [a, b];
+  } else if (act === 'hr-rate') D.rt = String(v);
+  else if (act === 'hr-kind') D.t = v === 'exp' ? 'exp' : 'bill';
+  else if (act === 'hr-slip') D.slip = true;
+  else if (act === 'hr-pt') D.pt = D.pt === v ? '' : v;
+  else if (act === 'hr-name') {
+    const w = String(D.n || '').trim(),
+      f = (/^\S+/.exec(w) || [''])[0];
+    D.n = f && (HR_WORD.test(f) || hourNames().includes(f)) ? hrJoin(v, w.slice(f.length)).replace(/\s+/g, ' ') : hrJoin(v, w);
+    H.auto = '';
+  }
+  renderTxBody(ov);
+  hourLive(ov);
+  const f = at >= 0 ? $('[data-hra="' + at + '"]', ov) : act === 'hr-slip' ? $('#m-ch', ov) : null;
+  if (f) f.focus({ preventScroll: true });
 }
 
 /* quick upad from hajri */
@@ -11520,7 +12036,7 @@ function txCells(r, chMap) {
   const T = TYPES[r.t];
   const mem = isMember();
   const inPool = mem && r.t === 'xfer' && r.p2 === myPool();
-  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? MEMBER_TL[r.t] : T.l;
+  const tl = inPool ? 'Advance મળ્યા' : mem && MEMBER_TL[r.t] ? memberTL(r) : T.l;
   const mat = r.t === 'bill' && isMatRec(r);
   const head = mat && r.it ? matLabel(r) : r.c && T.cat ? catLabel(r.c) : tl;
   const who = r.g && nameOf(r.g) ? 'ગેંગ: ' + nameOf(r.g) : r.l ? nameOf(r.l) : r.pt ? nameOf(r.pt) : '';
@@ -13148,7 +13664,9 @@ document.addEventListener('click', async (e) => {
     else if (el.dataset.p) D.p = el.dataset.p;
     else if (el.dataset.m) D.m = el.dataset.m;
     else if (el.dataset.d) D.d = el.dataset.d;
+    const had = !!D.hr;
     renderTxBody(ov);
+    if (D.hr && !had) $('#hrs', ov).scrollIntoView({ block: 'nearest' }); // the boxes for the time have just come
     return;
   }
   if (!act) return;
@@ -13347,7 +13865,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'tx-new':
       closeAllSheets();
-      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.c ? { c: el.dataset.c } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
+      sheetTx(Object.assign({ t: el.dataset.t || 'exp', pt: el.dataset.pt || '' }, el.dataset.g ? { g: el.dataset.g } : {}, el.dataset.c ? { c: el.dataset.c } : {}, el.dataset.hr ? { hrBtn: true } : {}, el.dataset.t === 'mapa' ? { qu: 'sqft' } : {}));
       break;
     case 'kt':
       UI.kt = el.dataset.k || '';
@@ -13638,6 +14156,18 @@ document.addEventListener('click', async (e) => {
         break;
       }
       $('#g-sk', ov).insertAdjacentHTML('beforeend', '<div class="row skrow" data-k=""><input class="inp grow" data-skl placeholder="દા.ત. ફોરમેન"><input class="inp num" data-skr inputmode="decimal" style="max-width:110px" placeholder="ભાવ"></div>');
+      break;
+    case 'hr-add': // the time boxes of a machine's entry
+    case 'hr-del':
+    case 'hr-br':
+    case 'hr-last':
+    case 'hr-flip':
+    case 'hr-rate':
+    case 'hr-kind':
+    case 'hr-slip':
+    case 'hr-pt':
+    case 'hr-name':
+      hourAct(ov, act, el.dataset.v);
       break;
     case 'atth':
       sheetOt(el.dataset.l);
@@ -14973,7 +15503,7 @@ const MU = (() => {
   }
   /* What the reader had to guess in the line now being read: days (by date) and figures (by value). `lnMark` puts the guess on
      the cards at the end, and `lnAsk` asks about it, so that no guess is ready to save by itself. */
-  const LN = { d: new Map(), n: new Map(), r: new Map(), e: new Map(), h: new Map(), m: new Map(), p: [], net: [], net0: [], say: [], plus: [], days: [], hf: [], sett: [], calc: [] }; // net: a net that was worked out (see lnParts), r: a range of men, e: a second bare figure beside a gang, p: a percentage said (see lnPct)
+  const LN = { d: new Map(), n: new Map(), r: new Map(), e: new Map(), h: new Map(), m: new Map(), p: [], net: [], net0: [], say: [], plus: [], days: [], hf: [], sett: [], calc: [], clk: [], clkt: '', sums: [] }; // net: a net that was worked out (see lnParts), r: a range of men, e: a second bare figure beside a gang, p: a percentage said (see lnPct)
   const LNQW = /(?:^|\s)(?:કોણ|કોન|કોને|ક્યાર|કયાર|કેટલ|કઈ|કય[ાોું]|શું|શેમાં|શેન|વધારે|વધુ|ઓછ)|\?/;
   /** The sentence round a place in the text: a figure in a question is left as it was said. */
   const lnAsked = (s, i) => {
@@ -16213,6 +16743,15 @@ const MU = (() => {
       }
       if (w === 'a') D.a = Number(a);
       if (w === 'rt') Object.assign(D, { rt: Number(a), rtu: b, a: r2(Number(a) * Number(String(v).split(':')[3])), offN: 0 });
+      if (w === 'rt' && D.hr) hrCount(D);
+      if (w === 'ckh' && D.hr) {
+        Object.assign(D.hr, { tm: [['', '']], br: 0, h: Number(a) > 0 ? a : '' }); // the hours as he told them
+        hrCount(D);
+      }
+      if (w === 'ckt' && D.hr) {
+        D.hr.tm = a.split(',').map((x) => x.split('-').map((y) => hrVal(Number(y))));
+        hrCount(D);
+      }
       if (w === 'came') Object.assign(D, { a: Number(a), gs: 0, auto: false });
       if (w === 'c') D.c = a;
       if (w === 'mark') D.att = Object.assign({}, D.att, { absent: a === '0', all: true, half: false, v: Number(a) || undefined });
@@ -17403,7 +17942,7 @@ const MU = (() => {
       // "મનુભાઈના માણસો ઓવરટાઈમ કરે છે, ભરાઈવાળાની રજા છે"
       if (A.int.has('ot') && A.who.size && (menB || B.int.has('absent')) && !B.int.has('ot') && !B.amt) return false;
       // "જેસીબી 5 કલાક ચાલ્યું, જેસીબીના 4 કલાકના 4400 આપ્યા"
-      if (A.cat.includes('mach') && B.cat.includes('mach') && A.qty.includes('કલાક') && B.qty.includes('કલાક') && B.amt) return false;
+      if (A.cat.includes('mach') && B.cat.includes('mach') && A.qty.includes('કલાક') && B.qty.includes('કલાક') && (B.amt || LN.clk.length > 1)) return false;
       // "કડીયાને 600 આપ્યા, જય અંબે જેસીબી 5 કલાક ચાલ્યું"
       if (toSome(a) && B.head && (B.num || B.verb) && !(B.vend && !B.item.length && !B.cat.length && !B.num)) return false;
       // "વેરિફિકેશનના 200 આપ્યા, બનાસની 2 ગાડી રેતી આવી"; "ઓઇલ 500 નું લાવ્યા, ભરાઈમાં 5 કારીગર છે"
@@ -18468,7 +19007,7 @@ const MU = (() => {
             if (cnt) D.it0 = it;
             D.ask.push({ k: 'type', q: cnt ? '“' + num(amt) + '” શું છે?' : 'ચૂકવ્યા કે ઉધાર બિલ?', o: (cnt ? [{ v: 'qty', l: num(amt) + ' ' + matItem(it).u1 + ' આવ્યા' }] : []).concat([{ v: 'pay', l: (cnt ? money(amt) + ' ' : '') + 'ચૂકવ્યા' }, { v: 'bill', l: (cnt ? money(amt) + ' નું ' : '') + 'ઉધાર બિલ' }]) });
           }
-          D.c = cats[0] || (it ? ITEM_CAT[it] || 'mat' : lastCat(D.pt) || 'mat');
+          D.c = cats[0] || (it ? ITEM_CAT[it] || 'mat' : lastCat(D.pt) || (ofMach(D.pt) ? 'mach' : 'mat'));
           if (D.t === 'bill' && !it && qtyN.length === 1 && !many) Object.assign(D, { q: qtyN[0].num, qu: qtyN[0].unit, n: note({ at, qty: true }) });
           D.m = mode || (pool && pool.e.sv ? 'cash' : lastMode(D.pt)) || 'cash';
         }
@@ -18781,6 +19320,9 @@ const MU = (() => {
   }
   const lastMode = (pt) => (lastOf((r) => r.t === 'pay' && r.pt === pt) || {}).m || '';
   const lastCat = (pt) => (lastOf((r) => r.t === 'bill' && r.pt === pt) || {}).c || '';
+  const NAME_MACH = /(?<![a-z\u0A80-\u0AFF])(?:jcb|જેસીબી|hydra|હાઇડ્રા|હાઈડ્રા|poclain|પોકલેન|excavator|loader|લોડર|crane|ક્રેન|roller|રોલર|dozer|ડોઝર|grader|ગ્રેડર|earth\s?movers?|અર્થ\s?મુવર્?સ?)(?![a-z\u0A80-\u0AFF])/i;
+  /** Does he let out machines? By his last bill, else by his name. */
+  const ofMach = (pt) => (lastCat(pt) || (NAME_MACH.test(nameOf(pt) || '') ? 'mach' : '')) === 'mach';
 
   /* ---------- half said: the rest of the details are asked on the card ---------- */
   /** Stands in the reading for an amount that was not said; it never reaches a card. */
@@ -18862,7 +19404,7 @@ const MU = (() => {
     const write = base.some((t) => /^(?:લખ|લખો|લખજો|નોંધ|નોંધો|નોંધજો|ઉમેરો|ઉમેરજો)$/.test(t.w || '')) || !!u.told;
     if (I.has('ot') && !money1) return run(null); // "મુકેશે ઓવરટાઇમ કર્યો": the hours are asked
     // a machine at work: hours and a rate on its owner's account
-    const owner1 = [...k.who.keys()].find((v) => /^pt\|/.test(v) && lastCat(v.slice(3)) === 'mach');
+    const owner1 = [...k.who.keys()].find((v) => /^pt\|/.test(v) && ofMach(v.slice(3)));
     const mach = (k.cat.includes('mach') || !!owner1) && !k.cat.some((x) => x === 'rep' || x === 'dsl') && !k.item.length && !money1 && !men && !base.some((t) => /^(?:બિલ|બીલ|bill)/.test(t.w || ''));
     // a word in no list: "ડસ્ટ આવી" is goods, "રાજુભાઈ આવ્યા" is a visit
     const odd1 = base.filter((t) => t.open && t.w && !t.tags.length && !(t.ids && t.ids.size));
@@ -18953,7 +19495,16 @@ const MU = (() => {
           Object.assign(D, { t: 'bill', c: 'mach', m: 'cash', q: h ? h.num : 0, qu: 'કલાક', ask: [], n: h ? D.n.replace(num(h.num) + ' કલાક', '').replace(/\s+/g, ' ').trim() : D.n });
           const who1 = [...k.who.keys()].find((v) => /^pt\|/.test(v));
           if (who1) setWho(D, who1);
-          else D.ask.push({ k: 'who', q: 'કોનું મશીન?', o: vendorsOf('mach').concat([{ v: 'new|vendor|', l: '+ નવી પાર્ટી' }]) });
+          else {
+            const nm = strange(base, []),
+              a = { k: 'who', q: 'કોનું મશીન?', o: vendorsOf('mach').concat([{ v: 'new|vendor|', l: '+ નવી પાર્ટી' }]) };
+            if (nm && nm.sure) {
+              D.newPt = nm.name;
+              Object.assign(a, { q: '“' + nm.name + '” નામ યાદીમાં નથી. કોનું મશીન?', o: [{ v: 'new|vendor|' + nm.name, l: '+ નવી પાર્ટી: ' + nm.name }].concat(a.o.slice(0, -1)) });
+              D.n = D.n.replace(nm.name, ' ').replace(/\s+/g, ' ').trim();
+            }
+            D.ask.push(a);
+          }
         }
         if (D.t === 'bill' && !D.pt)
           for (const a of D.ask)
@@ -19194,7 +19745,7 @@ const MU = (() => {
   /* ---------- filled in by hand ---------- */
   const HANDK = ['wg', 'wt', 'gr', 'drv', 'ok', 'rm', 'wnu', 'a', 'q', 'qu', 'q2', 'qu2', 'wn', 'veh', 'ch', 'roy', 'n', 'd', 'm', 'p', 'p2', 'm2', 'c', 'ra', 'rt', 'pd', 's', 't', 'gs', 'rel', 'oin'];
   const snapOf = (D) => {
-    const o = { who: D.g || D.l || D.pt || '', it: D.it || '', att: JSON.stringify(D.att || 0), br: JSON.stringify(D.br || {}), dd: JSON.stringify(D.dd || {}) };
+    const o = { who: D.g || D.l || D.pt || '', it: D.it || '', att: JSON.stringify(D.att || 0), br: JSON.stringify(D.br || {}), dd: JSON.stringify(D.dd || {}), hr: D.hr ? JSON.parse(JSON.stringify(D.hr)) : '' };
     for (const k of HANDK) o[k] = D[k] === undefined || D[k] === null ? '' : D[k];
     return o;
   };
@@ -19225,6 +19776,32 @@ const MU = (() => {
     if (k === 'kin') {
       setKin(D, v);
       D.hand.kin = v;
+      return ok;
+    }
+    if (/^hr/.test(k)) {
+      // the boxes of a machine's times
+      const H = hrCard(D) || {},
+        m = /^hr([ab])(\d+)$/.exec(k);
+      if (!H.tm) return ok;
+      if (m) {
+        if (H.tm[m[2]]) H.tm[m[2]][m[1] === 'a' ? 0 : 1] = hrMin(raw) >= 0 ? String(raw).slice(0, 5) : '';
+      } else if (k === 'hradd') H.tm.push(['', '']);
+      else if (k === 'hrdel') {
+        H.tm.splice(Number(raw), 1);
+        if (!H.tm.length) H.tm.push(['', '']);
+      } else if (k === 'hrbr') H.br = Number(raw) || 0;
+      else if (k === 'hrlast') {
+        const p = hourLast(D.pt);
+        if (p) Object.assign(H, { tm: p.list.map(([a, b]) => [hrVal(a), hrVal(b)]), br: p.br });
+      } else if (k === 'hrflip') {
+        const [i, a, b] = String(raw).split('|');
+        if (H.tm[i]) H.tm[i] = [a, b];
+      }
+      if (H.tm.some(([a, b]) => a || b)) H.h = '';
+      hrCount(D);
+      if (D.lx && D.lx.clk) D.lx.ok = true; // he has settled it himself
+      Object.assign(D.hand, { hr: JSON.parse(JSON.stringify(H)), q: D.q });
+      if (D.rt > 0) D.hand.a = D.a;
       return ok;
     }
     if (k.startsWith('dd_')) {
@@ -19273,9 +19850,13 @@ const MU = (() => {
       D.calc = '';
       D.ask = D.ask.filter((x) => x.k !== 'small');
     }
+    if (D.hr && k === 'q') {
+      Object.assign(D.hr, { tm: [['', '']], br: 0, h: v > 0 ? String(v) : '' }); // the hours alone, told in place of the times
+      D.hand.hr = JSON.parse(JSON.stringify(D.hr));
+    }
     if (['rt', 'q', 'q2', 'qu', 'qu2', 'wn'].includes(k) && D.rt > 0) {
       const P1 = perOf(D);
-      D.a = P1.n > 0 ? Math.round(D.rt * P1.n) : 0;
+      D.a = D.hr ? hourAmt(D) || 0 : P1.n > 0 ? Math.round(D.rt * P1.n) : 0;
       D.hand.a = D.a;
     }
     if (k === 't') D.lab = v === 'upad' || v === 'settle' ? true : D.lab;
@@ -19309,7 +19890,7 @@ const MU = (() => {
           continue;
         }
         if (k === 'br' ? !eq(n.was.br, z.br) : !eq(n.was[k], z[k])) continue;
-        n[k] = o.hand[k];
+        n[k] = k === 'hr' ? JSON.parse(JSON.stringify(o.hand.hr)) : o.hand[k];
         n.hand = Object.assign(n.hand || {}, { [k]: o.hand[k] });
         if (k === 'm') n.said.m = 1;
         if (k === 'a') n.small = true;
@@ -19348,13 +19929,14 @@ const MU = (() => {
   }
   /** Goods paid for at once: with a party, the goods on his account and the money to him; without one, a plain expense. */
   function paidNow(D) {
-    const what = whatOf(D),
+    const what = D.hr ? '' : whatOf(D), // the hours stand in the note
       docs = [D.veh, D.ch ? 'ચલણ ' + D.ch : '', D.roy ? 'રોયલ્ટી ' + D.roy : ''].filter(Boolean).join(' · ');
     if (!D.pt) return toRec(Object.assign({}, D, { t: 'exp', pd: '', m: D.pd, c: D.c || ITEM_CAT[D.it] || 'mat', n: [what, docs, D.n].filter(Boolean).join(' · ') }));
     const b = Object.assign({}, D, { pd: '' });
     const r = toRec(b);
     D.bad = b.bad;
-    return r.concat(toRec(Object.assign({}, D, { t: 'pay', pd: '', rt: 0, m: D.pd, n: what || D.n, c: '' })));
+    const paid = D.hr ? hrJoin(D.n, D.q > 0 ? num(D.q) + ' ' + HR_U : '') : what || D.n;
+    return r.concat(toRec(Object.assign({}, D, { t: 'pay', pd: '', rt: 0, m: D.pd, n: paid, c: '', hr: null })));
   }
   /** Goods of this party whose money was never written, the latest first. */
   const unpriced = (D) => {
@@ -20707,7 +21289,7 @@ const MU = (() => {
     if (D.t === 'bill' && D.into) return intoLoads(D);
     if (D.t === 'bill' && D.pd) return paidNow(D);
     const T = TYPES[D.t];
-    const r = { id: newId('t'), t: D.t, d: D.d, a: r2(D.a), s: LOAN.includes(D.t) ? '' : D.s || '', n: String(D.n || '').trim().slice(0, 200) };
+    const r = { id: newId('t'), t: D.t, d: D.d, a: r2(D.a), s: LOAN.includes(D.t) ? '' : D.s || '', n: clkNote(D, 200) };
     r.p = T.cash ? D.p : '';
     r.m = T.cash ? D.m || 'cash' : '';
     r.c = T.cat ? D.c : T.dk ? D.c || 'emd' : '';
@@ -20739,7 +21321,7 @@ const MU = (() => {
       }
     }
     if (D.t === 'mapa') Object.assign(r, { q: D.q, qu: D.qu || 'sqft', rt: D.rt });
-    if (D.t === 'bill' && D.rt > 0) r.n = [r.n, 'ભાવ ₹' + num(D.rt)].filter(Boolean).join(' · ').slice(0, 200);
+    if (D.t === 'bill' && D.rt > 0 && !D.hr) r.n = [r.n, 'ભાવ ₹' + num(D.rt)].filter(Boolean).join(' · ').slice(0, 200);
     return [r];
   }
   /** A whole gang said as all present (or the men without a gang, in "બધા હાજર"): as the app's "✓ બધા P", only who has no mark is filled. */
@@ -21074,6 +21656,14 @@ const MU = (() => {
       if (dayOdd(D)) D.warn.push(dayOdd(D));
       return D;
     }
+    if (D.hr) {
+      // from - to, by the clock: what is open or cannot be
+      if (hourOpenRow(D)) D.need.push('hr');
+      else D.stop = hourErr(D);
+      const w = hourOddText(D) || hourYet(D);
+      if (w) D.warn.push(w);
+      if (D.hr.two) D.warn.push('એકથી વધારે મશીન કહ્યાં: આ એક મશીનના કલાક છે. બીજાની અલગ entry કરો.');
+    }
     if (D.t === 'bill') {
       for (const x of D.ask) if (x.k === 'who') x.soft = !!D.pd || !!D.pt; // paid at once: the party may stay unnamed
       if (D.into) {
@@ -21095,7 +21685,7 @@ const MU = (() => {
       }
       const noGoods = (!D.it && D.c !== 'mach' && !D.qu && !D.ask.some((x) => x.k === 'item')) || (['hw', 'ele', 'plm'].includes(D.it) && !D.q); // only a bill: its amount is the thing
       if (!(D.a > 0) && (D.pd || (noGoods && !(D.q > 0)))) D.need.push('a');
-      else if (!(D.a > 0) && !(D.q > 0) && !(D.wn > 0) && !hasBr(D)) D.need.push((matItem(D.it) || {}).steel ? 'wn' : 'q');
+      else if (!(D.a > 0) && !(D.q > 0) && !(D.wn > 0) && !hasBr(D) && !D.need.length) D.need.push((matItem(D.it) || {}).steel ? 'wn' : 'q');
     } else if (!(D.a > 0)) D.need.push('a');
     if (D.t === 'xfer' && D.p === D.p2 && D.m === D.m2) D.need.push('p2');
     if (D.eachOf) {
@@ -21114,6 +21704,7 @@ const MU = (() => {
     pocketOdd(D);
     const r = toRec(D)[0];
     if (D.bad) D.stop = D.bad;
+    if (D.hr && hourDup(r)) D.warn.push(hourDup(r).replace(/^⚠\s*/, ''));
     for (const o of S.rec.values())
       if (!o.x && o.t === r.t && o.d === r.d && r2(o.a) === r.a && r.a > 0 && (o.pt || '') === (r.pt || '') && (o.l || '') === (r.l || '') && (o.g || '') === (r.g || '') && (o.c || '') === (r.c || '') && ((o.s || '') === (r.s || '') || LOAN.includes(r.t)) && (r.t !== 'xfer' || o.p2 === r.p2)) {
         D.warn.push('આવી જ entry આ તારીખે પહેલેથી છે');
@@ -21239,6 +21830,7 @@ const MU = (() => {
     NAMED = 0; // what it named: 2 a person, an item or a paper, 1 only a head or a kind of work, 0 nothing
   /** The owner's question → its answer, from the app's own figures. What was asked about must be what is answered: else null ("not understood"). */
   function answer(R, P) {
+    machQ = machOf(R.el.map((t) => t.w || '').join(' '));
     ODD = [];
     NAMED = 0;
     // "બધી site નો ખર્ચ": the figure of all sites, whichever is chosen on top (a member has only his own)
@@ -21606,7 +22198,7 @@ const MU = (() => {
       if (one && one.k === 'client' && (last || when) && (bill || w(/^કપા/)) && !baki) return lastInc(one.id, null, sid);
       if (one && one.k === 'client' && came && !items.length && !mat) return paidTo('pt|' + one.id, rg, when || last, 'got');
       if (one && one.kind === 'pt' && one.k === 'vendor' && last && !paid && !baki && (bill || came || mat || truck || w(CHW))) return items.length && !near[0].at.some((i) => has(el[i], 'item', items[0])) ? lastLoad(items[0], sid, one.id) : lastBills(one.id);
-      if (one && one.kind === 'pt' && one.k === 'vendor' && (came || truck || mat || el.some((t) => has(t, 'unit')) || items.some((k) => !near[0].at.some((i) => has(el[i], 'item', k)))) && !baki && !paid) return sentBy(one.id, rg, items.filter((k) => !near[0].at.some((i) => has(el[i], 'item', k)) || el.some((t, i) => near[0].at.includes(i) && has(t, 'item', k) && !SHOPW.test(t.w)))[0], rs);
+      if (one && one.kind === 'pt' && one.k === 'vendor' && (came || truck || mat || (w(/^વાગ/) && ofMach(one.id)) || el.some((t) => has(t, 'unit')) || items.some((k) => !near[0].at.some((i) => has(el[i], 'item', k)))) && !baki && !paid) return sentBy(one.id, rg, items.filter((k) => !near[0].at.some((i) => has(el[i], 'item', k)) || el.some((t, i) => near[0].at.includes(i) && has(t, 'item', k) && !SHOPW.test(t.w)))[0], rs);
       if (one && one.kind === 'pt' && one.k === 'vendor' && bill && (last || when) && !paid && !baki) return lastBills(one.id);
       if (one && one.kind !== 'p' && !baki && !paid && !items.length && !bill && !mat && !hajar && w(/^કેટલા$/) && ((w(/^(?:ગયા|મળ્યા|પહોંચ્યા)$/) && /ને$/.test(el[Math.max(...near[0].at)].w)) || (tag('int', 'wd') && !tag('mode', 'bank') && one.k !== 'client'))) return paidTo(one.kind + '|' + one.id, rg, when || last, '');
       if (one && one.kind === 'p' && (paid || tag('q', 'spend') || w(/^(?:ખર્ચ|વાપર|વપરા)/)) && !baki) return pocket(one.id, rg, paid && !tag('q', 'spend') && !w(/^(?:વાપર|વપરા)/) && /ને$/.test(el[Math.max(...near[0].at)].w), when || last);
@@ -21711,7 +22303,7 @@ const MU = (() => {
     if (w(/^લઈ$|^લઇ$/) && w(/^ગ(?:યું|યો|યા|ઈ)$/) && w(/^(?:કોણ|કેટલા)$/) && !mat && !truck && only('ppl')) return payouts(rg || day0, sid, ''); // "કોણ કેટલા લઈ ગયું"
     if (came && (rs || payIn) && !mat && !truck && !ppl && only()) return month(rg, sid, true); // "ઓક્ટોબરમાં કેટલા રૂપિયા આવ્યા"
     if ((tag('mode') || (tag('q', 'money') && !tag('q', 'spend') && !tag('int', 'got') && !w(/^(?:વાપર|ખર્ચ|થય|ગય|નીકળ્ય)/))) && only('mode')) return cashNow(new Set(el.filter((t) => has(t, 'mode')).map((t) => val(t, 'mode'))).size > 1 ? '' : tag('mode', 'bank') ? 'bank' : tag('mode', 'upi') ? 'upi' : tag('mode', 'cash') ? 'cash' : '');
-    if (heads.length && w(/^કલાક/) && only('cat')) return hours(heads[0], rg, sid);
+    if (heads.length && (w(/^કલાક/) || (heads[0] === 'mach' && w(/^વાગ/))) && only('cat')) return hours(heads[0], rg, sid); // "JCB કેટલા વાગ્યા સુધી ચાલ્યું?": the times stand in the list
     if (heads.length && w(/^gst/) && about.has('fill') && only('cat', 'tax', 'fill')) return Object.assign(spent(heads[0], rg, sid), { warn: 'કેટલો ભરવાનો એ app ગણતી નથી. ભરેલો આ છે:' });
     if (heads.length > 1 && only('cat') && !baki && el.filter((t) => t.tags && t.tags.some((x) => x.k === 'cat' && heads.includes(x.v))).length > 1) {
       const two = bothHeads(el, heads, rg, sid);
@@ -22033,12 +22625,28 @@ const MU = (() => {
     return { title: 'પાણીના ટેન્કર: ' + rg.l, big: num(q(a)) + ' ટેન્કર', cls: 'neu', rows: [row('રકમ', money(r2(a.reduce((t, r) => t + r.a, 0))))].concat(rg.f ? [row('શરૂઆતથી', num(q(all)) + ' ટેન્કર')] : []), list: (a.length ? a : all).slice(0, 5).map(entryLine), note: '' };
   }
   /** Hours of a machine, from its bills and from the notes of cash entries ("JCB 4 કલાક"). */
+  let machQ = ''; // the machine that a question names
+  const machBy = (r) => machOf(r.n) || machOf(nameOf(r.pt));
   function hours(c, rg, sid) {
     rg = rg || mon0();
-    const of1 = (r) => (r.qu === 'કલાક' ? Number(r.q) || 0 : Number((/(\d+(?:\.\d+)?)\s*કલાક/.exec(r.n || '') || [])[1]) || 0);
+    const of1 = (r) => hoursOf(r) || (r.qu === HR_U ? 0 : Number((/(\d+(?:\.\d+)?)\s*કલાક/.exec(r.n || '') || [])[1]) || 0);
     const a = entries((r) => (r.t === 'bill' || r.t === 'exp') && r.c === c && (!sid || r.s === sid)).sort((x, y) => (x.d < y.d ? 1 : -1));
     const sum = (l) => Math.round(l.reduce((t, r) => t + of1(r), 0) * 100) / 100;
     const cur = a.filter((r) => inR(r, rg));
+    if (c === 'mach' && machQ && a.some((r) => machBy(r) && machBy(r) !== machQ)) {
+      const own = a.filter((r) => machBy(r) === machQ),
+        cur1 = own.filter((r) => inR(r, rg)),
+        rest = new Map();
+      for (const r of cur) if (machBy(r) !== machQ && of1(r) > 0) rest.set(machBy(r), (rest.get(machBy(r)) || 0) + of1(r));
+      return {
+        title: machQ + ': કલાક, ' + rg.l,
+        big: num(sum(cur1)) + ' કલાક',
+        cls: 'neu',
+        rows: [row('રકમ', money(r2(cur1.reduce((t, r) => t + r.a, 0))))].concat(rg.f ? [row('શરૂઆતથી', num(sum(own)) + ' કલાક')] : [], [...rest].map(([k, v]) => row(k || 'નોંધમાં મશીનનું નામ નથી', num(r2(v)) + ' કલાક'))),
+        list: (cur1.length ? cur1 : own).slice(0, 8).map(entryLine),
+        note: 'નોંધમાં લખેલા મશીનના નામ પ્રમાણે ગણ્યા છે.',
+      };
+    }
     return { title: catLabel(c) + ': કલાક, ' + rg.l, big: num(sum(cur)) + ' કલાક', cls: 'neu', rows: [row('રકમ', money(r2(cur.reduce((t, r) => t + r.a, 0))))].concat(rg.f ? [row('શરૂઆતથી', num(sum(a)) + ' કલાક')] : []), list: (cur.length ? cur : a).slice(0, 5).map(entryLine), note: 'જે entry માં કલાક લખ્યા છે એ ગણ્યા છે.' };
   }
   /** On how many days there was work (someone's attendance is written). */
@@ -22056,8 +22664,8 @@ const MU = (() => {
   }
   const isTruck = (t) => t.num === undefined && !t.used && has(t, 'unit', 'ટ્રીપ') && !/(?:ઓ|ઓને|ઓના|ઓની|યુ|યું)$|^ફેરા/.test(t.w);
   const entryLine = (r) => ({
-    t: (r.t === 'bill' && matLabel(r) ? matLabel(r) : nameOf(r.g || r.l || r.pt) || (r.t === 'xfer' ? nameOf(r.p2) : catLabel(r.c))) + (r.a ? ' · ' + money(r.a) : ''),
-    sub: [fmtD(r.d), TYPES[r.t] ? TYPES[r.t].l : '', r.t === 'bill' ? [r.q ? num(r.q) + ' ' + (r.qu || '') : '', r.q2 ? num(r.q2) + ' ' + (r.qu2 || '') : '', r.pt ? nameOf(r.pt) : '', r.ch ? 'ચલણ ' + r.ch : '', r.veh || ''].filter(Boolean).join(' · ') : r.n || ''].filter(Boolean).join(' · '),
+    t: (r.t === 'bill' && matLabel(r) ? matLabel(r) : r.t === 'bill' && r.c === 'mach' && r.qu === HR_U ? hrRead(r.n).words || 'મશીન' : nameOf(r.g || r.l || r.pt) || (r.t === 'xfer' ? nameOf(r.p2) : catLabel(r.c))) + (r.a ? ' · ' + money(r.a) : ''),
+    sub: [fmtD(r.d), TYPES[r.t] ? TYPES[r.t].l : '', r.t === 'bill' ? [r.q ? num(r.q) + ' ' + (r.qu || '') : '', r.q2 ? num(r.q2) + ' ' + (r.qu2 || '') : '', r.pt ? nameOf(r.pt) : '', r.ch ? 'ચલણ ' + r.ch : '', r.veh || '', r.c === 'mach' && hrRead(r.n).list.length ? hrShow(hrRead(r.n).list, hrRead(r.n).br) : ''].filter(Boolean).join(' · ') : r.n || ''].filter(Boolean).join(' · '),
     id: r.id,
   });
   const entries = (f) => [...S.rec.values()].filter((r) => !r.x && TYPES[r.t] && r.t !== 'open' && r.t !== 'cnt' && f(r));
@@ -22544,12 +23152,15 @@ const MU = (() => {
     return kind === 'pt' ? Object.assign(a, { at: siteTag('') }) : a;
   }
   function sentBy(pt, rg, it, rs) {
+    const own = machQ && machOf(nameOf(pt)) !== machQ ? machQ : '', // "જીગાભાઈનું JCB"; "Shiv JCB" is his name
+      two = own && entries((r) => r.t === 'bill' && r.pt === pt && r.c === 'mach' && machOf(r.n) && machOf(r.n) !== own && inR(r, rg)).length > 0;
     const m = new Map();
     let a = 0;
     for (const r of S.rec.values()) {
       if (r.x || r.t !== 'bill' || r.pt !== pt || (it && r.it !== it) || !inR(r, rg)) continue;
+      if (two && machOf(r.n) !== own) continue; // his other machine
       a += r.a || 0;
-      const k = isBillIn(r) ? 'ભેગું બિલ' + (r.bn ? ' ' + r.bn : '') : matLabel(r) || catLabel(r.c);
+      const k = isBillIn(r) ? 'ભેગું બિલ' + (r.bn ? ' ' + r.bn : '') : matLabel(r) || (r.c === 'mach' && r.qu === HR_U && machOf(r.n)) || catLabel(r.c);
       const o = m.get(k) || { q: new Map(), a: 0 };
       if (muInBill(r)) o.inb = true;
       if (r.q) o.q.set(r.qu || '', (o.q.get(r.qu || '') || 0) + r.q);
@@ -22559,7 +23170,9 @@ const MU = (() => {
     const all = new Map();
     for (const o of m.values()) for (const [u, v] of o.q) all.set(u, (all.get(u) || 0) + v);
     const q = [...all].map(([u, v]) => num(v) + ' ' + u);
-    return { title: nameOf(pt) + ' એ મોકલ્યું: ' + (rg ? rg.l : 'શરૂઆતથી'), big: !rs && q.length && q.length < 3 ? q.join(' · ') : money(a), cls: 'neu', rows: [...m].map(([k, o]) => row(k + (o.q.size ? ': ' + [...o.q].map(([u, v]) => num(v) + ' ' + u).join(' · ') : ''), !o.a && o.inb ? 'બિલમાં' : money(o.a))), note: '' };
+    const hrs = all.size === 1 && all.has(HR_U) ? hourEntries((r) => r.t === 'bill' && r.pt === pt && (!it || r.it === it) && inR(r, rg) && (!two || machOf(r.n) === own)) : []; // a machine's owner: which day from when to when
+    if (own && !m.size && !rs) return { title: nameOf(pt) + ' નું ' + own + ': ' + (rg ? rg.l : 'શરૂઆતથી'), big: '0 કલાક', cls: 'neu', rows: [], note: 'આ સમયમાં એના ' + own + ' ના કલાકની entry નથી.' };
+    return { list: hrs.length ? hrs.slice(0, 8).map(entryLine) : undefined, title: nameOf(pt) + (hrs.length ? ' નું ' + (own || 'મશીન') + ': ' : ' એ મોકલ્યું: ') + (rg ? rg.l : 'શરૂઆતથી'), big: !rs && q.length && q.length < 3 ? q.join(' · ') : money(a), cls: 'neu', rows: [...m].map(([k, o]) => row(k + (o.q.size ? ': ' + [...o.q].map(([u, v]) => num(v) + ' ' + u).join(' · ') : ''), !o.a && o.inb ? 'બિલમાં' : !o.a && hrs.length ? 'રકમ બાકી' : money(o.a))), note: '' };
   }
   /** Money that others hold: retention, deposits, loans given, and what was paid too much. */
   function toGet(sid = UI.site) {
@@ -26713,30 +27326,14 @@ const MU = (() => {
       LN.say.push({ src: m.trim().replace(/^[,;.\s]+/, '').replace(/^(?:અને|ને|ane)\s+/, ''), why: 'છૂટક મજૂરની હાજરી નામ વગર લખાતી નથી. પૈસા આપો ત્યારે “' + (x || y) + ' છૂટક મજૂર 500 લેખે” કહેજો.' });
       return /^\s*(?:અને|ને|ane)/.test(a.trim() + ' ') ? '' : a.replace(/,\s*$/, '');
     });
-    // "જેસીબી સવારે 9 થી 1 ચાલ્યું … 900 કલાકનો", "900/કલાક": the hours of a machine, and the price of one
+    // "જેસીબી 4 કલાક ચાલ્યું … 900 કલાકનો", "900/કલાક": the price of a machine's hour (its hours by the clock: clkLine)
     s = s
       .split('\n')
       .map((ln) => {
-        if (!R('(?:jcb|જેસીબી|જે\\s?સી\\s?બી|હાઇડ્રા|હાઈડ્રા|hydra|મશીન|machine|મિક્સ[રચ]|mixer|ટ્રેક્ટર|tractor|પંપ|pump|વાઇબ્રેટર|vibrator|રોલર|roller|ક્રેન|crane|ડમ્પર|dumper|બ્રેકર|breaker)').test(ln)) return ln;
-        let rest = 0;
-        const RS = R(',?\\s*(?:(?:અને|વચ્ચે|એમાં|ane|vachche)\\s+)?(\\d(?:\\.\\d+)?)\\s*(?:કલાક|kalak|hours?)\\s?(?:નો|ની|ના|no|ni)?\\s*(?:રિસેસ|રીસેસ|બ્રેક|આરામ|બંધ|લંચ|જમવા(?:નો|ની|માં)?|ખાલી|ઊભું|ઉભું|બગડ્યું|recess|rises|break|aaram|bandh|lunch)(?:\\s+(?:રહ્યું|હતું|પડ્યું|rahyu|hatu))?' + E);
-        const HH = '(\\d{1,2})(?::(\\d{2}))?\\s*(?:વાગ્યા|વાગે|vagya|am|pm)?\\s*';
-        ln = ln.replace(R('(?:(?:સવારે|સવારના|બપોરે|savare|bapore)\\s+)?(?<![\\d/.])' + HH + '(?:થી|thi|to|-)\\s*(?:(?:સાંજે|સાંજના|બપોરે|રાત્રે|sanje|bapore)\\s+)?' + HH + '(?:સુધી\\s*|sudhi\\s*)?(?=\\s*(?:$|[,;.]|[a-z\\u0A80-\\u0AFF]|\\d{1,2}\\s*(?:કલાક|kalak)))'), (m, a, b, c, d, at) => {
-          const next = ln.slice(at + m.length).trim();
-          let h = Number(c) + Number(d || 0) / 60 - Number(a) - Number(b || 0) / 60;
-          if (h <= 0) h += 12;
-          // "3 થી 4 કલાક", "3 થી 4 ફેરા": so many of them, not the clock. With no word of the clock only what a machine does may follow
-          if (/^(?:કલાક|kalak|hours?|hrs?|ફેરા|ટ્રીપ|ગાડી|દિવસ|થેલી|ટન|બ્રાસ|નંગ|લિટર|કિલો|ફૂટ|મીટર|મજ[ૂુ]ર|માણસ|જણ|તારીખ|fera|trip|gadi|divas|theli|ton|brass|nang|lit|kilo|f[eo][eo]t|met|majur|manas|jan|tarikh)/i.test(next)) return m;
-          if (!/વાગ|સવાર|બપોર|સાંજ|રાત|vag|savar|bapor|sanj|\d\s*[ap]m|:/i.test(m) && !/^(?:$|[,;.]|\d|ચાલ|ચલાવ|કામ|ભાડ|રહ્ય|હત|લાગ|વાપર|આવ્ય|કર્ય|chal|kam|bhad|rahy|hat|lag|vapr|aa?vy|kary|work|ran)/i.test(next)) return m;
-          if (!(Number(a) <= 24 && Number(c) <= 24 && h > 0 && h <= 14)) return m;
-          const z = RS.exec(ln);
-          if (z && Number(z[1]) < h) rest = Number(z[1]); // "10 થી 5, 1 કલાક રિસેસ": six
-          if (/\d\s*(?:કલાક(?!ન)|kalak(?!\s*n[aou])|hours?|hrs?)/i.test((ln.slice(0, at) + ' | ' + next).replace(z ? z[0] : '\n', ' '))) return ''; // "9 થી 1, 3 કલાક ચાલ્યું": the hours were told
-          return r2(h - rest) + (/[\u0A80-\u0AFF]/.test(ln) ? ' કલાક ' : ' kalak ');
-        });
-        if (rest) ln = ln.replace(RS, '');
+        if (!R('(?:jcb|જેસીબી|જે\\s?સી\\s?બી|હાઇડ્રા|હાઈડ્રા|hydra|મશીન|machine|મિક્સ[રચ]|mixer|ટ્રેક્ટર|tractor|પંપ|pump|વાઇબ્રેટર|vibrator|રોલર|roller|ક્રેન|crane|ડમ્પર|dumper|બ્રેકર|breaker)').test(ln) && !CLK_MRX.test(ln)) return ln;
         if (!/(?<![\d.,])\d{1,2}(?:\.\d+)?\s*(?:કલાક(?!ન)|kalak(?!\s*n[aou]))/i.test(ln)) return ln; // only the price of an hour, and no hours
         return ln
+          .replace(/(કલાક|kalak)((?:\s+(?:ચાલ્યું|chalyu))?)\s*,?\s+(?:નું\s+)?(?:ભાડું|ભાડુ|ભાડાના|ભાડા\s+પેટે|bhadu|bhada\s+na)\s+(?=(?:₹\s*)?\d)/i, '$1$2 ') // the hire is the machine's own cost
           .replace(R('(\\d[\\d,]*)\\s*(?:રૂપિયા\\s*)?(?:/|પ્રતિ|per)\\s*(?:કલાક|kalak|hours?|hrs?)' + E), '$1 ના ભાવે')
           .replace(R('(\\d{3}[\\d,]*)\\s*(?:રૂપિયા\\s*)?(?:કલાક(?:નો|ના|નું|ની|ે)|kalak\\s?n[oau])' + E), '$1 ના ભાવે')
           .replace(R('(?:કલાક(?:નો|ના|નું|ે)|kalak\\s?n[oau])\\s+(?:₹\\s*)?(\\d{3}[\\d,]*)' + E), '$1 ના ભાવે');
@@ -27155,8 +27752,1285 @@ const MU = (() => {
       })
       .join('\n');
   }
-  /** The rules above look for figures; a sentence that was spoken may tell them in words. */
-  function lnFirst(text, P) {
+  /* ---------- a machine's hours told by the clock: "JCB 9 થી 1 અને 2 થી 6" ---------- */
+  /* Read before everything else, because to the rules below "9" and "1" are only figures. What is found leaves the sentence as
+     its sum ("JCB 8 કલાક"), which all the later rules know, and the times wait in LN.clk until the cards are made (see clkLay).
+     A sentence it is not sure of is left as it was said. */
+  const CLKN = {};
+  '1 એક ek one एक|2 બે be bey two do दो|3 ત્રણ tran trn teen three तीन|4 ચાર char chaar four चार|5 પાંચ panch paanch five पांच पाँच|6 છ છો cha chha chh chhe six छह छः छे|7 સાત sat saat seven सात|8 આઠ aath ath eight आठ|9 નવ nav nau nine नौ|10 દસ દશ das dash ten दस|11 અગિયાર અગીયાર અગ્યાર agiyar agyar gyarah eleven ग्यारह|12 બાર bar baar barah twelve बारह|15 પંદર pandar fifteen पंद्रह|20 વીસ vis twenty बीस|25 પચીસ પચ્ચીસ pachis|30 ત્રીસ tris thirty तीस|35 પાંત્રીસ|40 ચાલીસ chalis forty चालीस|45 પિસ્તાલીસ pistalis|50 પચાસ pachas fifty पचास|55 પંચાવન'
+    .split('|')
+    .forEach((x) => x.split(' ').slice(1).forEach((w) => (CLKN[w] = Number(x.split(' ')[0]))));
+  const CLKF = { સાડા: 0.5, સાડી: 0.5, sada: 0.5, sade: 0.5, साढ़े: 0.5, साढे: 0.5, સવા: 0.25, sava: 0.25, सवा: 0.25, પોણા: -0.25, પોણો: -0.25, પોણી: -0.25, pona: -0.25, pono: -0.25, पौने: -0.25 };
+  const CLKX = { દોઢ: 1.5, dodh: 1.5, डेढ़: 1.5, અઢી: 2.5, adhi: 2.5, ढाई: 2.5 };
+  const CLKW = {};
+  const clkW = (k, s) => s.split(' ').forEach((w) => (CLKW[w] = k));
+  clkW('thi', 'થી થિ thi to se સે से');
+  clkW('till', 'till until');
+  clkW('sudhi', 'સુધી સુધીમાં સુધીનું સુધીના સુધીનો લગી sudhi sudhima lagi tak તક तक');
+  clkW('and', 'અને ને તથા તેમજ પછી ફરી ફરીથી ફરીવાર પાછું પાછુ વળી ત્યારબાદ ત્યારપછી બાદમાં વચ્ચે એમાં માં માંથી ane ne pachi pachhi pachi fari farithi pachu vachche vache and then again और फिर');
+  clkW('rec', 'રિસેસ રીસેસ રિશેષ રીશેષ રિશેસ બ્રેક આરામ વિરામ લંચ જમવા જમવાનો જમવાની જમવાનું જમવાના જમવામાં ખાવા ખાવાનો ખાલી ઊભું ઊભુ ઉભું ઉભુ બગડ્યું બગડ્યુ બગડેલું ખરાબ recess rises break lunch aaram jamva jamvano idle breakdown khali ubhu bagdyu आराम लंच ब्रेक खाना');
+  clkW('on', 'ચાલુ ચાલું શરૂ શરુ સ્ટાર્ટ આવ્યું આવ્યુ આવ્યો આવેલું લગાવ્યું લાગ્યું chalu sharu start started aavyu avyu aavyo came चालू शुरू आया');
+  clkW('off', 'બંધ સ્ટોપ ગયું ગયુ ગયો છોડ્યું છોડ્યુ છૂટ્યું છૂટું પૂરું પૂરુ પુરું ખતમ રવાના band bandh stop stopped end ended gayu gayo puru went left बंद गया खत्म');
+  clkW('aux', 'થયું થયુ થયો થઈ થઇ કર્યું કર્યુ કર્યો કરી કરાવ્યું કરેલું થયેલું રહ્યું રહ્યુ રહેલું રહ્યો રહી રહ્યા રહેલી હતું હતુ હતી હતો પડ્યું પડ્યો પડી પાડ્યો પાડી લીધો લીધી છે thayu karyu rahyu hatu che chhe was हुआ किया था है');
+  clkW('run', 'ચાલ્યું ચાલ્યુ ચાલ્યો ચાલી ચાલ્યા ચાલેલું ચાલેલ ચાલે ચાલતું ચલાવ્યું ચલાવ્યુ ચલાવેલું કામ chalyu chalyo chalavyu kam work worked ran run चला चली चलाया काम');
+  clkW('min', 'મિનિટ મિનીટ મીનીટ મીનિટ મિનટ મિનિટે મિનિટનો મિનિટની મિનિટના min mins minit minute minutes मिनट');
+  clkW('hr', 'કલાક કલ્લાક ક્લાક કલાકે kalak hour hours hr hrs ghanta ghante घंटा घंटे घण्टे');
+  clkW('hrof', 'કલાકનો કલાકની કલાકના કલાકનું કલાકનુ kalakno kalakna kalakni kalaknu');
+  clkW('less', 'બાદ કાપીને કાપી કાપતાં કાપવાનો કાપો ઓછો ઓછા ઓછું માઈનસ માઇનસ minus kapi kapine ochho ocho ghatadi');
+  clkW('day', 'આજે આજ આજનું આજના આજનો ગઈકાલે ગઇકાલે ગઈકાલનું ગઈકાલના કાલે કાલનું કાલના પરમદિવસે સોમવારે મંગળવારે બુધવારે ગુરુવારે ગુરૂવારે શુક્રવારે શનિવારે રવિવારે aaje aje gaikale kale today yesterday आज कल');
+  clkW('from', 'from લઈને લઇને તે માંડીને laine lai lekar');
+  clkW('at', 'at');
+  clkW('ot', 'ઓવરટાઇમ ઓવરટાઈમ ઓવરટાઇમનો ઓવરટાઈમનો ઓટી ot overtime');
+  clkW('neg', 'ન નથી નહોતું નહોતુ નહીં નહિ nathi nahotu not नहीं');
+  clkW('fill', 'કુલ ટોટલ આશરે લગભગ બરાબર kul total about');
+  clkW('tw', 'ટાઈમ ટાઇમ સમય ટાઈમિંગ ટાઇમિંગ ટાઈમે ટાઇમે time timing timings samay');
+  clkW('call', 'બોલાવ્યું બોલાવ્યુ બોલાવેલું મંગાવ્યું મંગાવ્યુ મંગાવેલું રાખ્યું રાખ્યુ રાખેલું bolavyu bolavelu mangavyu mangavelu rakhyu rakhelu');
+  clkW('unit', 'ફેરા ફેરો ટ્રીપ ટ્રિપ ગાડી દિવસ થેલી ટન બ્રાસ નંગ લિટર લીટર કિલો ફૂટ ફુટ મીટર મિટર મજૂર મજુર માણસ જણ તારીખ તારીખે હજાર સો લાખ રૂપિયા રૂપિયાની ટકા ખાડા ખાડાનું થાંભલા પોલ નંબર મહિના મહિને અઠવાડિયા વર્ષ ટાયર સાઇઝ ઇંચ mm fera fero trip gadi divas theli ton brass nang liter litre kilo foot feet ft meter mtr majur manas jan tarikh hajar so lakh rupiya rs number inch days bags दिन फुट टन');
+  const CLK_MACH = '(?<![a-z\\u0A80-\\u0AFF\\u0900-\\u097F])(?:jcb|j\\s?c\\s?b|જેસીબી|જે\\.?\\s?સી\\.?\\s?બી\\.?|जेसीबी|હાઇડ્રા|હાઈડ્રા|હાઇડ્રો|હાઈડ્રો|hydra|hydraa|हाइड्रा|પોકલેન|પોકલેઈન|પોકલેઇન|poclain|poklen|poclen|એક્સકેવેટર|excavator|લોડર|loader|મશીન|મશિન|machine|मशीन|મિક્સર|મિક્ષર|મિક્સચર|mixer|ટ્રેક્ટર|tractor|પંપ|pump|વાઇબ્રેટર|વાઈબ્રેટર|vibrator|રોલર|roller|ક્રેન|crane|क्रेन|ડમ્પર|dumper|બ્રેકર|breaker|ગ્રેડર|grader|જનરેટર|generator|કોમ્પ્રેસર|compressor|ડોઝર|dozer)(?:નું|નુ|નો|ના|ની|ને|માં|એ|નાં)?(?![a-z\\u0A80-\\u0AFF\\u0900-\\u097F])';
+  const CLK_ANY = /થી|વાગ|વગ્ય|સુધી|મિનિટ|મિનીટ|મીનીટ|મીનિટ|કલાક|thi|vag|baj|sudhi|min|hour|hrs?\b|kalak|ghant|\bto\b|till|until|[\d\s][ap]\.?m\b|\d\s*[-–—]\s*\d|:\d\d|बजे|से|तक|घंट|start|stop/i; // the clock may be in this line
+  const CLK_MRX = new RegExp(CLK_MACH, 'i'),
+    CLK_MAT = new RegExp(CLK_MACH, 'giy'),
+    CLK_TWO = new RegExp('(?:^|[\\s,])(?:[2-9]|બે|ત્રણ|ચાર|two|three)\\s+' + CLK_MACH, 'i'); // "2 JCB 9 થી 1 ચાલ્યાં"
+  const CLK_NO = /\?|(?:^|\s)(?:કેટલ|કોણ|કોન|કોને|ક્યાર|કયાર|કઈ|શું|શુ(?=\s|$)|યાદ|yaad|ketl|kyar|kon(?=\s|$)|shu(?=\s|$)|how|when|what|कितन|कब|क्या)|આવશે|આવીશ|ચાલશે|ચલાવીશ|ચલાવવા|ચલાવવું|મંગાવ(?!્ય|ેલ)|બોલાવ(?!્ય|ેલ)|જોઈશે|જોઇશે|જોઈએ|આવવાનું|આવવાનુ|ચાલવાનું|કરવાનું|રાખવાનું|આવતી\s*કાલ|આવતીકાલ|aavshe|avshe|chalshe|mangav(?!y|el)|bolav(?!y|el)|joishe|aavvanu|avvanu|will\s|tomorrow|आएगा|चलेगा|बुला/i;
+  const CLK_ASK = /\?|કેટલ|કોણ|ક્યાર|કયાર|(?:^|\s)શું(?=\s|$)|ketl|kitn|kyar|how\s|when\s|what\s|कितन|कब|क्या/i;
+  const CLK_KAL = /(?:^|\s)(?:કાલે|આવતી|kale|कल)(?=\s|$)/i; // "કાલે … બોલાવ્યું છે": tomorrow
+  /* what a machine did while it ran ("માટી ભરી", "પાયો ખોદ્યો", "2 ખાડા ખોદ્યા"): it goes into the note, and is no goods that came */
+  const CLK_WORK = /^(?:ખોદ|ભર(?:ી|્ય|વા|ાવ|ાઈ|ાણ)|પ[ુૂ]ર(?:ી$|્ય|ા[ણવ])|પાથર|લેવલ|ઉતાર|ચડાવ|ચઢાવ|ખસેડ|હટાવ|કાઢ|તોડ|સાફ|નાખ|ગોઠવ|ખેંચ|દબાવ|રોલિંગ|કટિંગ|ફિલિંગ|બેકફિલ|કોમ્પેક|ઉલેચ|ઉલેચ્ય|khod|bhar(?:i|yu|yo|va|av|ai)|puran|pathar|level|safai|saf$|saaf|utar|chadav|khased|hatav|kadh|tod(?:yu|yo|i|va)$|nakh|dig|dug$|fill|clean|lift|unload|load(?:ed|ing)|excavat|trench|backfill|cutting|rolling|compact)/i,
+    CLK_DID = /^(?:(?:ખોદ|ભર|પાથર|ઉતાર|ચડાવ|ચઢાવ|ખસેડ|હટાવ|કાઢ|તોડ|નાખ|ગોઠવ|ખેંચ|દબાવ|ઉપાડ|પૂર|પુર|ઉલેચ)(?:્ય(?:ો|ા|ું|ુ|ાં)|ી|ાવ્ય(?:ો|ા|ું|ુ|ાં)|ાવી|વા|વાનું)|(?:khod|bhar|pathar|utar|chadav|khased|hatav|kadh|tod|nakh)(?:yu|yo|ya|i|avyu|avi|va))$/i, // a deed is never a name ("ભરી" beside a gang called ભરાઈ)
+    CLK_WORK2 = /^(?:ઉપાડ(?:ી|્ય|વા)|upad(?:i|yu|yo|va)$)/i, // "માટી ઉપાડી"; alone it is an advance
+    CLK_STUFF = /^(?:માટી|મુરમ|મોરમ|કપચી|રેતી|ગ્રીટ|કચરો|પથ્થર|પત્થર|કાટમાળ|ડબર|મલબો|ઈંટ|ઇંટ|સળિયા|પોલ|થાંભલા|પાઇપ|પાઈપ|mati|matti|murum|muram|kapchi|reti|greet|kachro|patthar|soil|debris)/i,
+    CLK_ONE = /^(?:પાયો|પાયામાં|ખાડો|માટી|મુરમ|મોરમ|કપચી|રેતી|ગ્રીટ|ગટર|ચરી|રસ્તો|રસ્તામાં|લેવલ|સફાઈ|સફાઇ|સાફ|ખોદકામ|ખોદાઈ|પુરાણ|પૂરાણ|કચરો|પ્લોટ|જમીન|બેઝ|ટ્રેન્ચ|બેક|mati|matti|murum|muram|kapchi|reti|payo|khado|gatar|level|safai|khodkam|puran|soil|trench)/i, // nothing to count: "9 થી 1 માટી ભરી" is the clock
+    CLK_FEW = /^(?:ખાડા|ખાડો|ખાડાનું|થાંભલા|પોલ|પાયા|ફૂટ|ફુટ|મીટર|મિટર|foot|feet|ft|meter|mtr)$/i, // "2 ખાડા ખોદ્યા", "20 ફૂટ ગટર ખોદી"
+    CLK_CASH = /આપ્ય|આપી|આલ્ય|દીધ|ચ[ુૂ]કવ|રોકડ|કેશ|ઉધાર|બાકી|બિલ|બીલ|ભાડ|લેખે|ભાવ|રૂપિય|ડીઝલ|ડિઝલ|ઓઇલ|ઓઈલ|મજ[ુૂ]ર|માણસ|ગેંગ|ઉચ્ચક|^(?:paid|gave|given|cash|upi|udhar|baki|bill|bhad|lekhe|bhav|rate|diesel|oil|majur|manas|gang|rs|aa?py)/i;
+  const CLK_PAID = /આપ્ય|આપી|આલ્ય|દીધ|ચ[ુૂ]કવ|રોકડ|કેશ|ઉપાડ|ખ[ર]?ચી|બાકી|બિલ|બીલ|^(?:paid|gave|given|cash|upi|upad|kharchi|baki|bill|aa?py)/i;
+  /** What a word is to the clock: { k, v }. */
+  function clkKind(w0) {
+    const w = w0.toLowerCase().replace(/^([ap])\.m\.?$/, '$1m');
+    let m;
+    if (/^(?:[ap]m|એએમ|પીએમ)$/.test(w)) return { k: 'ap', v: w[0] === 'a' || w[0] === 'એ' ? 'a' : 'p' };
+    if ((m = /^વા?ગ(?:્ય)?(?:ે|ા|ાં|ો|ું)?(થી|સુધી|ના|ની|નું|નુ|નો)?$/.exec(w)) || (m = /^(?:vagy?[aeu]|vaage|vagyu|baje|bje|બજે|बजे|oclock)(thi|sudhi|na|ni|nu|no|se|tak)?$/.exec(w))) return { k: 'clk', thi: /^(?:થી|thi|se)$/.test(m[1] || ''), sudhi: /^(?:સુધી|sudhi|tak)$/.test(m[1] || '') };
+    if (/^(?:વાગીને|vagine|bajkar|बजकर)$/.test(w)) return { k: 'clkn' };
+    if ((m = /^(?:મિનિટ|મિનીટ|મીનીટ|મીનિટ|મિનટ|minit|minute|min)(?:ે|નો|ની|ના|s)?(થી|સુધી|thi|sudhi)?$/.exec(w))) return { k: 'min', thi: /^(?:થી|thi)$/.test(m[1] || ''), sudhi: /^(?:સુધી|sudhi)$/.test(m[1] || '') };
+    if ((m = /^(?:(સવાર|પરોઢ|savar|subah|सुबह|सवेर)|(બપોર|bapor|dopahar|dopaher|दोपहर)|(સાંજ|sanj|shaam|sham|शाम)|(રાત|રાત્ર|રાત્રિ|રાત્રી|raat|ratr|रात))(?:ે|િયે|ના|ની|નું|નુ|નો|માં|ને|ેથી|થી|e|na|ni|nu|no|ma|thi|ko|को|में)?$/.exec(w)) || /^(?:morning|afternoon|evening|night)$/.test(w)) {
+      const v = m ? (m[1] ? 'am' : m[2] ? 'noon' : m[3] ? 'eve' : 'night') : { morning: 'am', afternoon: 'noon', evening: 'eve', night: 'night' }[w];
+      return { k: 'part', v, far: /(?:થી|thi)$/.test(w) };
+    }
+    if (Object.prototype.hasOwnProperty.call(CLKW, w)) return { k: CLKW[w] };
+    if (Object.prototype.hasOwnProperty.call(CLKF, w)) return { k: 'fr', v: CLKF[w] };
+    if (Object.prototype.hasOwnProperty.call(CLKX, w)) return { k: 'n', h: Math.floor(CLKX[w]), m: 30, word: true };
+    if (Object.prototype.hasOwnProperty.call(CLKN, w)) return CLKN[w] <= 12 ? { k: 'n', h: CLKN[w], m: 0, word: true } : { k: 'mm', v: CLKN[w] };
+    // "નવથી", "સાડાનવ", "નવે"
+    if ((m = /^(.+?)(થી|thi)$/.exec(w)) && (CLKN[m[1]] <= 12 || CLKX[m[1]])) return Object.assign(clkKind(m[1]), { thi: true });
+    if ((m = /^(સાડા|સવા|પોણા)(.+?)(થી)?$/.exec(w)) && CLKN[m[2]] <= 12) return { k: 'n', h: CLKN[m[2]], m: 0, fr: CLKF[m[1]], word: true, thi: !!m[3] };
+    if ((m = /^(.+)ે$/.exec(w)) && CLKN[m[1]] <= 12 && CLKN[m[1]] > 1) return { k: 'n', h: CLKN[m[1]], m: 0, word: true, loc: true };
+    return { k: 'w' };
+  }
+  /** The line as tokens: { k, i, j: its place in the line, ... }. */
+  function clkToks(ln) {
+    const T = [],
+      rx = /(\d{1,2})([:.])(\d{1,2})(?![\d.:]*\d)|(\d{1,2})-(00|15|30|45)(?!\d)|\d{1,3}(?:,\d{2,3})+(?![\d])(?:\.\d+)?|\d+(?:\.\d+)?|[ap]\.m\.?(?![a-z])|o'clock|[a-z]+|[\u0A80-\u0AE5\u0AF0-\u0AFF]+|[\u0900-\u0965\u0970-\u097F]+|[^\s]/gi;
+    let at = 0;
+    while (at < ln.length) {
+      if (/\s/.test(ln[at])) {
+        at++;
+        continue;
+      }
+      CLK_MAT.lastIndex = at;
+      let m = CLK_MAT.exec(ln);
+      if (m) {
+        T.push({ k: 'mach', i: at, j: at + m[0].length, w: m[0] });
+        at += m[0].length;
+        continue;
+      }
+      rx.lastIndex = at;
+      m = rx.exec(ln);
+      if (!m) break;
+      const o = { i: m.index, j: m.index + m[0].length, w: m[0] };
+      const after = ln.slice(o.j);
+      if (m[1] !== undefined) {
+        // "9:30", "9.30"; "9.5" is half past, any other single figure is no time
+        const mi = m[3].length === 2 ? Number(m[3]) : m[3] === '5' || m[3] === '3' ? 30 : m[3] === '0' ? 0 : 99;
+        if (Number(m[1]) <= 24 && mi < 60) Object.assign(o, { k: 'n', h: Number(m[1]), m: mi, col: m[2] === ':' && m[3].length === 2, dot: m[2] === '.', dec: Number(m[1] + '.' + m[3]) });
+        else Object.assign(o, { k: 'big', v: Number(m[1] + '.' + m[3]) });
+      } else if (m[4] !== undefined && Number(m[4]) <= 24 && (m[5] !== '15' || /^\s*(?:થી|thi|to\b|se\b|સુધી|sudhi|વાગ|vag|baj|[ap]\.?m)/i.test(after) || (T.length && ['thi', 'till'].includes(T[T.length - 1].k)))) {
+        Object.assign(o, { k: 'n', h: Number(m[4]), m: Number(m[5]), hy: true });
+      } else if (/^\d/.test(m[0])) {
+        // "9-12": only the first figure is this token
+        const d = /^\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|^\d+(?:\.\d+)?/.exec(m[0])[0];
+        Object.assign(o, { j: o.i + d.length, w: d });
+        const v = Number(d.replace(/,/g, ''));
+        Object.assign(o, /^\d{1,2}$/.test(d) && v <= 24 ? { k: 'n', h: v, m: 0 } : /^\d{1,2}$/.test(d) && v < 60 ? { k: 'mm', v } : { k: 'big', v });
+      } else if (/^[a-z\u0900-\u097F\u0A80-\u0AFF]/i.test(m[0])) Object.assign(o, clkKind(m[0]));
+      else Object.assign(o, { k: /^[-–—−~→]$/.test(m[0]) ? 'dash' : /^[,;+&]$/.test(m[0]) ? 'and' : /^[.।]$/.test(m[0]) ? 'stop' : /^[=:()"“”'*|/×₹@]$/.test(m[0]) ? 'p' : 'w' });
+      T.push(o);
+      at = o.j;
+    }
+    for (let k = 0; k + 1 < T.length; k++) if (T[k].k === 'rec' && /^(?:વગર|વિના|નહીં|નહિ|નથી|vagar|without)$/i.test(T[k + 1].w)) T[k].k = T[k + 1].k = 'tw'; // "રિસેસ વગર": nothing to take off
+      else if (T[k].k === 'unit' && T[k + 1].k === 'big' && CLK_RS.test(T[k].w)) T[k].k = 'p'; // "9 થી 1 રૂ 4800"
+    return T;
+  }
+  const CLK_RS = /^(?:રૂપિયા|રૂપિયે|રૂપિયો|રૂપિયાના|રૂ|રુ|rs|rupiya|rupees?|inr|रुपये|रुपए|रु)$/i,
+    CLK_PER = /^(?:પ્રતિ|દીઠ|દર|એક|per|each|ek|a|\/|प्रति|एक)$/i,
+    CLK_OF = /^(?:નો|ના|ની|નું|no|na|ni|nu|के|का|की)$/i,
+    CLK_BH = /^(?:લેખે|ભાવે|ભાવ|ભાવથી|રેટ|રેટે|રેટથી|દરે|lekhe|bhave|bhav|rate|रेट|भाव)$/i;
+  /** The price of an hour, however it is put: "1200 લેખે", "1200 ના ભાવે", "1200 રૂપિયા કલાક", "1200/hour", "કલાકે 1200", "પ્રતિ કલાક 1200",
+   *  "રેટ 1200", "@1200". Its tokens become one thing ('rate'), so that nothing in them is taken for a time or for an amount; `keep(p)`:
+   *  only those. → [{ i, j: its tokens, w: as it was said, v, hour: the hour itself was named }] */
+  function clkPrices(T, keep) {
+    const W = (k) => (T[k] ? T[k].w : ''),
+      K = (k) => (T[k] ? T[k].k : ''),
+      num1 = (k) => ['n', 'mm', 'big', 'fr'].includes(K(k)),
+      hr = (k) => K(k) === 'hr' || K(k) === 'hrof',
+      thi = (k) => !!T[k] && (K(k) === 'thi' || !!T[k].thi),
+      per = (k) => CLK_PER.test(W(k)) || W(k) === '1'; // "1 કલાકના 1200"
+    const P = [];
+    for (let k = 0; k < T.length; k++) {
+      if (K(k) !== 'big' || T[k].v < 100) continue;
+      let i = -1,
+        j = -1,
+        hour = false,
+        e = k + 1;
+      while (CLK_RS.test(W(e)) || (CLK_PER.test(W(e)) && !(K(e) === 'n' && !hr(e + 1))) || K(e) === 'dash') e++;
+      let o = k + 1;
+      while (CLK_RS.test(W(o)) || CLK_OF.test(W(o))) o++;
+      let b = k - 1;
+      while (b >= 0 && K(b) !== 'rate' && (CLK_RS.test(W(b)) || CLK_BH.test(W(b)) || CLK_OF.test(W(b)) || /^(?:[=:@₹×*–-]|x)$/i.test(W(b)))) b--;
+      const told = !['big', 'rate'].includes(K(b)) && T.slice(b + 1, k).some((t) => CLK_BH.test(t.w) || /^(?:[@×*]|x)$/i.test(t.w)); // "રેટ 1200", "@1200", "4 x 1200"; but not the 9600 of "1200 લેખે 9600"
+      // "9 થી 6 કલાકે 1200", "9 થી 1 કલાકના 1200": the figure before it is a time; "3 થી 4 કલાકના 4800": three or four hours
+      const at1 = (z) => (K(z) === 'n' ? T[z].h * 60 + T[z].m : NaN);
+      const run = thi(b - 2) && K(b - 1) === 'n' && (W(b) === 'કલાકે' || (K(b) === 'hrof' && (K(b - 2) === 'clk' || at1(b - 3) > at1(b - 1) || at1(b - 1) - at1(b - 3) >= 180)));
+      if (hr(e) && !(K(e) === 'hrof' && K(e + 1) === 'big')) {
+        i = k;
+        j = e + 1;
+        hour = true;
+      } else if (b >= 0 && hr(b) && (!num1(b - 1) || per(b - 1) || run)) {
+        i = per(b - 1) && !run ? b - 1 : b;
+        j = k + 1;
+        hour = true;
+      } else if (told) {
+        i = k;
+        j = k + 1;
+      } else if (CLK_BH.test(W(o))) {
+        i = k;
+        j = o + 1;
+      } else continue; // "4 કલાકના 4800": the whole
+      while (j < T.length && (CLK_RS.test(W(j)) || CLK_BH.test(W(j)) || (CLK_OF.test(W(j)) && CLK_BH.test(W(j + 1))) || (/^(?:से|થી)$/.test(W(j)) && CLK_BH.test(W(j - 1))))) j++;
+      while (i > 0 && K(i - 1) !== 'rate' && (/^(?:[=:@₹×*]|x)$/i.test(W(i - 1)) || CLK_RS.test(W(i - 1)) || CLK_BH.test(W(i - 1)))) i--;
+      if (i > 1 && /^(?:[×*]|x)$/i.test(W(i)) && K(i - 1) === 'n' && /^[=,(]$/.test(W(i - 2))) i -= W(i - 2) === '=' ? 2 : 1; // "= 4 x 1200": his own sum, whose first figure are the hours
+      const p = { i, j, w: W(k), v: T[k].v, hour };
+      if (keep && !keep(p)) continue;
+      P.push(p);
+      for (let x = i; x < j; x++) T[x].k = 'rate';
+      k = j - 1;
+    }
+    return P;
+  }
+  /** The minutes of the day an hour may stand for, by the part of the day it was told with. */
+  function clkCands(h, m, part) {
+    if (h === 24) return [0];
+    if (h > 12 || (h === 0 && !part)) return [h * 60 + m];
+    const am = (h % 12) * 60 + m,
+      pm = am + 720;
+    if (part === 'a') return [am];
+    if (part === 'p') return [pm];
+    if (part === 'am') return h === 12 ? [pm] : [am];
+    if (part === 'noon') return h === 10 || h === 11 ? [am] : [pm];
+    if (part === 'eve') return h === 12 ? [pm, am] : [pm];
+    if (part === 'night') return h >= 6 && h !== 12 ? [pm] : [am];
+    return [am, pm];
+  }
+  /** How unlikely it is that a machine worked from a to b: past its usual hours, through the night, longer than half a day. */
+  function clkCost(a, b) {
+    const len = (b - a + 1440) % 1440 || 1440;
+    let c = len > 720 ? 3000 + len : 0;
+    for (let t = a; t < a + len; t += 15) {
+      const x = t % 1440;
+      if (x < 360 || x >= 1200) c += 15;
+      if (x < 300 || x >= 1320) c += 30;
+    }
+    return c + (a + len > 1440 ? 60 : 0);
+  }
+  /** Morning or evening, for all the times of a day together: the arrangement a machine's day most likely had.
+   *  S: [{ a: [minutes ...], b: [...] }] → { list, two: another that is as likely, or null }. */
+  function clkFit(S) {
+    let best = null,
+      next = null;
+    const go = (k, list, c) => {
+      if (best && next && c > next.c) return;
+      if (k === S.length) {
+        const o = { c, list };
+        if (!best || c < best.c) {
+          next = best;
+          best = o;
+        } else if (!next || c < next.c) next = o;
+        return;
+      }
+      for (const a of S[k].a)
+        for (const b of S[k].b) {
+          const len = (b - a + 1440) % 1440 || 1440;
+          let x = clkCost(a, b);
+          for (const p of list) {
+            const at = (a - p[0] + 1440) % 1440;
+            if (at < (p[1] - p[0] + 1440) % 1440 || (p[0] - a + 1440) % 1440 < len) x += 6000; // the same hour twice
+          }
+          if (list.length && a < list[list.length - 1][0]) x += 200; // told out of turn
+          go(k + 1, list.concat([[a, b]]), c + x);
+        }
+    };
+    go(0, [], 0);
+    let two = next && next.c - best.c <= 60 && next.c < 3000 ? next.list : null;
+    if (two && S.length > 1) {
+      // asked at all: rather the whole of it in the other half of the day than a mixture
+      const all = best.list.map(([a, b]) => [(a + 720) % 1440, (b + 720) % 1440]);
+      if (all.every(([a, b], k) => S[k].a.includes(a) && S[k].b.includes(b) && (!k || a >= all[k - 1][1])) && all.reduce((t, [a, b]) => t + clkCost(a, b), 0) <= next.c + 240) two = all;
+    }
+    return { list: best.list, c: best.c, twice: best.c >= 6000, bad: best.c >= 3000, two };
+  }
+  /** Times cut out of times (a pause told by the clock): the list that is left. */
+  function clkCut(list, cut) {
+    let o = list.slice();
+    for (const [x, y] of cut) {
+      const n = [];
+      for (const [a, b] of o) {
+        const len = (b - a + 1440) % 1440 || 1440,
+          p = (x - a + 1440) % 1440,
+          q = p + ((y - x + 1440) % 1440);
+        if (p >= len || q > len) n.push([a, b]);
+        else {
+          if (p > 0) n.push([a, x]);
+          if (q < len) n.push([y, b]);
+        }
+      }
+      o = n;
+    }
+    return o;
+  }
+  /** The token behind a from - to. */
+  const clkNext = (T, x) => {
+    let k = x.j;
+    while (T[k] && T[k].k === 'sudhi') k++;
+    return k;
+  };
+  /** The times of a line, from its tokens: [{ r: true, a, b, ok }] for a from - to (ok: it is the clock), { r: false, a } for a time that stands alone. */
+  function clkTimes(T, ln) {
+    const n = T.length,
+      K = (i) => (T[i] ? T[i].k : '');
+    /** One time of the day that begins at token i: { i, j, h, m, part, ev: it was surely the clock, thi, sudhi }. */
+    const timeAt = (i) => {
+      let k = i,
+        part = '',
+        ev = false;
+      if (K(k) === 'part') {
+        part = T[k].v;
+        ev = true;
+        if (T[k].far) return null;
+        k++;
+        if (part === 'noon' && /^(?:પછી|બાદ|pachi|pachhi)$/i.test((T[k] || {}).w || '')) k++;
+      }
+      let fr = 0;
+      const lone = K(k) === 'fr' && K(k + 1) === 'clk' ? T[k].v : 0; // "સવા વાગ્યે", "પોણો વાગ્યે"
+      if (K(k) === 'fr' && !lone) {
+        fr = T[k].v;
+        k++;
+      }
+      let h, mi, thi, x;
+      if (lone) {
+        [h, mi] = lone > 0 ? [1, 15] : [12, 45];
+        k++;
+      } else {
+        x = T[k];
+        if (!x || x.k !== 'n') return null;
+        if (x.fr) fr = x.fr;
+        const all = x.h * 60 + x.m + fr * 60;
+        h = Math.floor(all / 60) || (all < 60 && all > 0 ? 12 : 0);
+        mi = all % 60;
+        if (x.col) ev = true;
+        thi = x.thi;
+        k++;
+      }
+      const one = { i, h, m: mi, loc: x && x.loc };
+      if (K(i - 1) === 'at' && !(h > 12 && !mi)) {
+        ev = true; // "started at 9"
+        one.i = i - 1;
+      }
+      if (!thi) {
+        // "9 ને 30 મિનિટે", "9 વાગીને 20"
+        const at = K(k) === 'clkn' ? k + 1 : /^(?:ને|ne)$/i.test((T[k] || {}).w || '') ? k + 1 : K(k) === 'clk' && /^(?:ને|ne)$/i.test((T[k + 1] || {}).w || '') ? k + 2 : 0;
+        const v = at ? (K(at) === 'mm' ? T[at].v : K(at) === 'n' && !T[at].m ? T[at].h : 0) : 0;
+        if (v > 0 && mi === 0 && (K(at + 1) === 'min' || K(k) === 'clkn' || (K(at) === 'mm' && v % 5 === 0 && ['thi', 'sudhi', 'clk'].includes(K(at + 1))))) {
+          one.m = v;
+          ev = true;
+          const w = (T[at + 1] || {}).w || '';
+          k = K(at + 1) === 'min' ? at + 2 : at + 1;
+          if (/(?:થી|thi)$/i.test(w)) thi = true;
+          if (/(?:સુધી|sudhi)$/i.test(w)) one.sudhi = true;
+        }
+        for (; !thi; k++) {
+          const z = T[k];
+          if (!z) break;
+          if (z.k === 'clk') {
+            ev = true;
+            if (z.thi) thi = true;
+            if (z.sudhi) one.sudhi = true;
+          } else if (z.k === 'ap') {
+            part = z.v;
+            ev = true;
+          } else if (z.k === 'part' && !part && !z.far && !['n', 'fr'].includes(K(k + 1))) {
+            part = z.v;
+            ev = true;
+          } else break;
+        }
+        if (!thi && (K(k) === 'thi' || K(k) === 'till' || K(k) === 'dash')) {
+          thi = true;
+          one.dash = K(k) === 'dash';
+          k++;
+        }
+      }
+      if (K(k) === 'sudhi' && !thi) {
+        one.sudhi = true;
+        k++;
+      }
+      if (h > 24 || (h === 24 && one.m)) return null;
+      return Object.assign(one, { j: k, part, ev, thi: !!thi });
+    };
+    /* the times, and which of them are a from - to */
+    const X = [];
+    for (let i = 0; i < n; ) {
+      if (!['part', 'fr', 'n'].includes(K(i))) {
+        i++;
+        continue;
+      }
+      const a = timeAt(i);
+      if (!a) {
+        i++;
+        continue;
+      }
+      if (a.thi) {
+        let k = a.j;
+        while (['from', 'thi', 'dash'].includes(K(k))) k++;
+        const b = timeAt(k);
+        if (b && !b.thi) {
+          X.push({ r: true, i: a.i, j: b.j, a, b });
+          i = b.j;
+          continue;
+        }
+        if (K(k) === 'part' && K(k + 1) === 'sudhi') Object.assign(a, { ev: true, j: k + 2 });
+      }
+      X.push({ r: false, i: a.i, j: a.j, a });
+      i = a.j;
+    }
+    /* which from - to is the clock */
+    const nextK = (x) => clkNext(T, x);
+    const bare = (x) => !x.a.ev && !x.b.ev;
+    const val = (t) => t.h * 60 + t.m;
+    for (const x of X) {
+      if (!x.r) continue;
+      const k = nextK(x),
+        q = K(k),
+        down = val(x.a) > val(x.b); // "9 થી 1": nobody counts like that
+      if (!bare(x)) {
+        x.ok = !(['hr', 'unit'].includes(q) && !x.a.ev && !(x.b.ev && x.b.i < x.j)); // "3 થી 4 કલાક"
+        continue;
+      }
+      if (['hr', 'hrof', 'min', 'unit'].includes(q) || (val(x.a) === val(x.b) && !(x.a.h >= 6 && x.a.h <= 10))) continue; // "9 થી 9": twelve hours
+      if (x.a.dash && (x.a.h > 12 || x.b.h > 12 || K(k) === 'dash' || /^\s*[-/]/.test(ln.slice(x.j === n ? ln.length : T[x.j - 1].j)))) continue; // "22-12-2026"
+      if (x.a.h > 24 || x.b.h > 24 || (x.a.h === 0 && !x.a.m)) continue;
+      const soft = !T[k] || ['and', 'stop', 'run', 'part', 'day', 'rec', 'off', 'sudhi', 'big', 'p', 'mach', 'aux', 'n', 'on', 'less', 'fill', 'fr', 'ot', 'rate', 'call', 'tw'].includes(q) || /^(?:ભાડ|ભાવ|લેખ|વાપર|કર્ય|લાગ|હત|bhad|bhav|lekhe|vapar|kary|lag|hat|rate|@)|^(?:નું|નુ|નો|ના|ની)$/i.test(T[k].w);
+      x.ok = down || soft || q === 'neg' || (q === 'w' && x.a.h <= 12 && x.b.h <= 12);
+      x.ask = !down && !soft && q === 'w' && !CLK_ONE.test(T[k].w); // "8 થી 12 પાયા ખોદ્યા": the clock, or footings? Asked on the card
+    }
+    // "3 થી 4 ખોદ્યું": alone it proves nothing; beside a time that is sure it is the clock too
+    if (X.some((y) => y.r && y.ok && !y.ask)) for (const x of X) x.ask = false;
+    for (const x of X) if (x.r && !x.ok && bare(x) && val(x.a) !== val(x.b) && !['hr', 'hrof', 'min', 'unit'].includes(K(nextK(x))) && !x.a.dash && X.some((y) => y !== x && y.r && y.ok)) x.ok = true;
+    // "5-12 JCB 9 થી 1": the first is the date
+    const R0 = X.filter((x) => x.r && x.ok);
+    for (const x of R0) if (x.a.dash && bare(x) && (R0.some((y) => !y.a.dash || !bare(y)) || (x.i === 0 && R0.length > 1 && T.findIndex((t) => t.k === 'mach') > 0))) x.ok = false;
+    return X;
+  }
+  /**
+   * One line of what was said. `man(word)`: is this the name of a labourer or a gang (then the times before it are his day)? `other(word)`:
+   * another party's name. Returns null when there is no machine's time in it, else { ln: the line with the hours in place of the
+   * times, found: [{ list, br, min, h, told, half, two, bad, raw }] }.
+   */
+  function clkLine(ln, opt) {
+    const O = opt || {};
+    if (!CLK_MRX.test(ln) && !O.owner) return null;
+    if (!/\d|[\u0A80-\u0AFF]|[\u0900-\u097F]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|nav|das|aath)\b/i.test(ln) || CLK_NO.test(ln)) return null;
+    ln = ln.replace(/(?<![\d:.,-])([01]\d|2[0-3])([0-5]\d)(\s*(?:થી|to|thi|se|-|–)\s*)([01]\d|2[0-4])([0-5]\d)(?![\d:.,-])/gi, (m, a, b, c, d, e) => (a[0] === '0' || d[0] === '0' ? a + ':' + b + c + d + ':' + e : m)) // "0900 થી 1300"
+      .replace(/(?:ઊભ|ઉભ)(?:ી|ો|ા)(?=\s+રહ)/g, 'ઊભું'); // "હાઇડ્રા 1 કલાક ઊભી રહી"
+    const T = clkToks(ln),
+      n = T.length;
+    /* the prices in it that are the machine's own ("રેતી 2 ગાડી 5000 લેખે, JCB 9 થી 1": that one is the sand's), and where the times begin */
+    const T0 = T.map((t) => Object.assign({}, t));
+    clkPrices(T0);
+    const X0 = clkTimes(T0, ln).filter((x) => (x.r ? x.ok : x.a.ev));
+    const len0 = (k) => ['hr', 'hrof', 'min'].includes((T0[k] || {}).k) && ['n', 'mm', 'fr', 'big'].includes((T0[k - 1] || {}).k);
+    const PR = clkPrices(T, (p) => {
+      if (p.hour) return true;
+      for (let k = p.i - 1; k >= 0; k--) {
+        if (T0[k].k === 'mach' || len0(k) || X0.some((x) => k >= x.i && k < x.j)) return true;
+        if (T0[k].k === 'unit' && CLK_FEW.test(T0[k].w)) k--; // "2 ખાડા ખોદ્યા 1200 લેખે"
+        else if (['unit', 'n', 'mm', 'big'].includes(T0[k].k)) return false;
+      }
+      return false;
+    });
+    const from1 = Math.min(n, ...X0.map((x) => x.i), ...T0.map((t, k) => (len0(k) ? k - 1 : n)));
+    const priced = PR.length > 0 && PR[0].i < from1, // "સવારે 1200 લેખે 9 થી 1, સાંજે 1500 લેખે 6 થી 9"
+      prices = new Set(PR.map((p) => p.v)).size > 1;
+    const K = (i) => (T[i] ? T[i].k : '');
+    const isOther0 = O.other || (() => false);
+    const X = clkTimes(T, ln),
+      nextK = (x) => clkNext(T, x);
+    /* "9 વાગ્યે ચાલુ … 1 વાગ્યે બંધ", "9 વાગ્યાથી ચાલ્યું 6 વાગ્યા સુધી" */
+    const Q = [];
+    const PT = X.filter((x) => !x.r);
+    const role = (x) => {
+      const at = X.indexOf(x),
+        lo = at ? X[at - 1].j : 0,
+        hi = X[at + 1] ? X[at + 1].i : n;
+      const near = (from, to, step) => {
+        for (let k = from, c = 0; step > 0 ? k < to : k >= to; k += step, c++) {
+          if (['stop', 'hr', 'hrof', 'min', 'big'].includes(K(k)) || c > 3) return null;
+          if (['on', 'off'].includes(K(k))) return { v: K(k), at: k };
+        }
+        return null;
+      };
+      return { aft: near(x.j, hi, 1), bef: near(x.i - 1, lo, -1) };
+    };
+    const RO = PT.map((x) => Object.assign({ x }, role(x)));
+    const after = RO.some((r, z) => z === 0 && r.aft && !(r.bef && r.aft.v === (r.bef.v === 'on' ? 'off' : 'on') && RO[1])) || (RO[0] && !RO[0].bef);
+    let open = null;
+    const used = new Set();
+    for (const x of X) {
+      if (x.r) {
+        if (x.ok) Q.push({ i: x.i, j: nextK(x) > x.j ? nextK(x) : x.j, a: x.a, b: x.b, ask: x.ask });
+        continue;
+      }
+      const r = RO.find((z) => z.x === x);
+      const free1 = (z) => (z && !used.has(z.at) ? z : null);
+      const w = after ? free1(r.aft) || (x.a.thi || x.a.sudhi ? null : free1(r.bef)) : free1(r.bef) || free1(r.aft);
+      if (w) used.add(w.at);
+      const lone = X.length === 1 && !w && (x.a.ev || x.a.thi) && T.every((t, k) => (k >= x.i && k < x.j) || ['mach', 'day', 'part', 'p', 'tw', 'aux', 'fill', 'stop'].includes(t.k) || (t.k === 'w' && isOther0(t.w))); // "JCB સવારે 9 વાગ્યે", "JCB 9 થી"
+      const sure = x.a.ev || (x.a.loc && w) || lone;
+      const kind = lone && !x.a.sudhi ? 'on' : x.a.sudhi ? 'off' : x.a.thi ? 'on' : sure && w ? w.v : sure && open && x === X[X.length - 1] ? 'off' : '';
+      if (!kind || !sure) continue;
+      let i = x.i,
+        j = x.j;
+      if (w && !(x.a.thi && w.v === 'off')) {
+        i = Math.min(i, w.at);
+        j = Math.max(j, w.at + 1);
+        while (K(j) === 'aux' || (K(j) === 'off' && w.v === 'off' && /^(?:ગયું|ગયુ|gayu)$/i.test(T[j].w))) j++;
+      }
+      if (kind === 'on') {
+        if (open) Q.push({ i: open.i, j: open.j, a: open.a, b: null });
+        open = { i, j, a: x.a };
+      } else {
+        if (open) Q.push({ i: open.i, j, a: open.a, b: x.a, gap: [open.j, i] });
+        else Q.push({ i, j, a: null, b: x.a });
+        open = null;
+      }
+    }
+    if (open) Q.push({ i: open.i, j: open.j, a: open.a, b: null });
+    Q.sort((p, q) => p.i - q.i);
+    /* hours and minutes told as a length: a pause, or how long it ran */
+    const L = [];
+    const inS = (k) => Q.some((s) => k >= s.i && k < s.j && !(s.gap && k >= s.gap[0] && k < s.gap[1]));
+    for (let k = 0; k < n; k++) {
+      if (inS(k)) continue;
+      let v = null,
+        e = k,
+        half = /^(?:અડધો|અડધા|અડધી|ardho|adadho|adha|half|आधा)$/i.test(T[k].w);
+      if (half) v = 0.5;
+      else if (K(k) === 'fr' && K(k + 1) === 'n' && !T[k + 1].col) {
+        v = T[k + 1].h + T[k].v;
+        e = k + 1;
+      } else if (K(k) === 'fr') v = T[k].v > 0 ? (T[k].v === 0.25 ? 1.25 : null) : 0.75; // "સવા કલાક", "પોણો કલાક"
+      else if (K(k) === 'n' && !T[k].col && !T[k].thi) v = T[k].dec !== undefined ? T[k].dec : T[k].h + T[k].m / 60 + (T[k].fr || 0);
+      else if (K(k) === 'mm' || (K(k) === 'big' && T[k].v < 1000)) v = T[k].v;
+      if (v === null) continue;
+      let u = K(e + 1);
+      if (/^(?:જેટલો|જેટલા|એક)$/.test((T[e + 1] || {}).w || '') && ['hr', 'hrof'].includes(K(e + 2))) {
+        e++;
+        u = K(e + 1);
+      }
+      if (!['hr', 'hrof', 'min'].includes(u)) continue;
+      const o = { i: k, j: e + 2, min: u === 'min' ? v : v * 60, of: u === 'hrof' };
+      if (u === 'min' && L.length && L[L.length - 1].h && (L[L.length - 1].j === k || (L[L.length - 1].j === k - 1 && /^(?:ને|અને|ne|ane|and)$/i.test(T[k - 1].w)))) {
+        const p = L[L.length - 1]; // "3 કલાક 30 મિનિટ"
+        p.min += v;
+        p.j = o.j;
+        p.mins = true;
+        k = o.j - 1;
+        continue;
+      }
+      o.h = u !== 'min';
+      o.mins = u === 'min';
+      if (!(o.min > 0) || o.min > 24 * 60) continue;
+      L.push(o);
+      k = o.j - 1;
+    }
+    for (const o of L) {
+      if (o.of && K(o.j) === 'big' && Math.abs(o.min - 60) < 1) {
+        o.price = true; // "1 કલાકના 1200"
+        continue;
+      }
+      let k = o.j;
+      while (/^(?:નો|ની|ના|no|ni|na|માટે|સુધી|જેવું)$/i.test((T[k] || {}).w || '')) k++;
+      const bk = o.i - 1;
+      if (K(k) === 'w') {
+        // "1 કલાક ડીઝલ ભરવામાં ગયો"
+        let e = k;
+        while (e < k + 4 && K(e) === 'w') e++;
+        if (K(e) === 'rec' || /^(?:ગયો|ગયું|ગઈ|gayo|gayu)$/i.test((T[e] || {}).w || '')) k = e;
+      }
+      const less = K(k) === 'less' && !(/^(?:બાદ)$/.test(T[k].w) && T[k + 1] && !['stop', 'and'].includes(K(k + 1)) && !/^કર/.test(T[k + 1].w));
+      if (K(k) === 'rec' || K(k) === 'off' || less) {
+        o.rest = true;
+        o.j = k + 1;
+        while (K(o.j) === 'aux' || K(o.j) === 'rec') o.j++;
+      } else if (K(bk) === 'rec' && !(L.some((p) => p !== o && p.rest && p.j > bk))) {
+        o.rest = true;
+        o.i = bk;
+      }
+    }
+    /* a from - to that was a pause: "1 થી 2 રિસેસ" */
+    for (const s of Q) {
+      if (!s.a || !s.b) continue;
+      let k = s.j;
+      while (/^(?:નો|ની|ના|no|ni|na|વચ્ચે)$/i.test((T[k] || {}).w || '')) k++;
+      const aft = (K(k) === 'rec' || (K(k) === 'off' && !s.gap)) && k,
+        bef = K(s.i - 1) === 'rec' && s.i - 1;
+      if (aft !== false || bef !== false) Object.assign(s, { rest: true, aft, bef });
+    }
+    /* whose times they are: a man's day is not a machine's */
+    const isMan = (w) => !!O.man && !CLK_DID.test(w) && !CLK_STUFF.test(w) && O.man(w),
+      isOther = (w) => !!O.other && !CLK_DID.test(w) && !CLK_STUFF.test(w) && O.other(w);
+    const own = (s) => {
+      for (let k = s.i - 1; k >= 0; k--) {
+        if (K(k) === 'mach') return true;
+        if (K(k) === 'stop' || /^[,;]$/.test(T[k].w)) break;
+        if (K(k) === 'w' && isMan(T[k].w)) return /(?:નું|નુ)$/.test(T[k].w) && T.slice(0, k).some((t) => t.k === 'mach'); // "JCB રમેશભાઈનું 9 થી 1": the owner of it
+      }
+      return true;
+    };
+    const A = Q.filter((s) => !s.rest && own(s)),
+      R = Q.filter((s) => s.rest);
+    if (!A.length && !L.length) return null;
+    /* the times that belong together: one machine, one day, one owner */
+    const G = [];
+    const at0 = Math.min(...A.concat(L.filter((l) => !l.rest && !l.price)).map((x) => x.i), n); // the first of the times or hours
+    const beforeMode = !A.length || T.slice(0, at0).some((t) => t.k === 'mach') || !T.some((t) => t.k === 'mach'); // "JCB 9 થી 1"; else "9 થી 1 JCB"
+    const name = (k) => {
+      const w = T[k].w.toLowerCase().replace(/(?:નું|નુ|નો|ના|ની|ને|માં|એ)$/, '');
+      return /^(?:j|જે|जे)/.test(w) && !/^જન/.test(w) ? 'jcb' : /^(?:h|હા|हा)/.test(w) ? 'hydra' : /^(?:po|પોક)/.test(w) ? 'poclain' : w;
+    };
+    let mk = beforeMode ? T.findIndex((t) => t.k === 'mach') : -1;
+    // hours told as a length belong to the times beside them, unless another machine is named between: "JCB 9 થી 1, હાઇડ્રા 3 કલાક"
+    const I = A.concat(L.filter((l) => !l.rest && !l.price && (beforeMode || K(l.j) === 'mach')).map((l) => Object.assign(l, { len: true }))).sort((x, y) => x.i - y.i);
+    /** The minutes of the times told so far of one statement. */
+    const fitOf = (S1) => clkFit(S1.filter((x) => x.a && x.b).map((x) => ({ a: clkCands(x.a.h, x.a.m, x.a.part), b: clkCands(x.b.h, x.b.m, x.b.part) })));
+    const sumOf = (g) => (g.s.some((x) => x.a && x.b) ? fitOf(g.s).list.reduce((t, [a, b]) => t + ((b - a + 1440) % 1440 || 1440), 0) : -1);
+    /** Would these hours lie over the ones told before? Then it was another machine of that name. */
+    /** The minutes of the times from the z-th on, as long as no machine is named between them. */
+    const runs = (z) => {
+      const S1 = [I[z]];
+      for (let y = z + 1; I[y] && !I[y].len && !T.slice(I[y - 1].j, I[y].i).some((t) => t.k === 'mach'); y++) S1.push(I[y]);
+      return sumOf({ s: S1 });
+    };
+    const near8 = (told, run) => run >= told && run - told <= 120; // the difference is a pause
+    const over = (g, x) => {
+      if (!(x.a && x.b) || !g.s.some((y) => y.a && y.b)) return false;
+      const one = fitOf(g.s),
+        both = fitOf(g.s.concat(x));
+      return !one.twice && (both.twice || both.c - one.c > fitOf([x]).c + 300 || JSON.stringify(both.list.slice(0, one.list.length)) !== JSON.stringify(one.list));
+    };
+    /** "ગઈકાલે", "21 તારીખે", "21/12". */
+    const dayAt = (k) => K(k) === 'day' || (['n', 'mm'].includes(K(k)) && (/^(?:તારીખ|tarikh)/i.test((T[k + 1] || {}).w || '') || ((T[k + 1] || {}).w === '/' && ['n', 'mm'].includes(K(k + 2)))));
+    I.forEach((s, z) => {
+      const p = I[z - 1];
+      if (!p && s.len) return G.push({ s: [], from: 0 });
+      if (!p) {
+        let b = s.i - 1;
+        while (b >= 0 && !(K(b) === 'big' && !L.some((l) => l.price && b === l.j))) b--;
+        let c = b < 0 ? -1 : b + 1;
+        while (c > 0 && c < s.i && !['and', 'stop'].includes(K(c))) c++;
+        if (c > 0 && c < s.i && T.slice(0, b).some((t) => t.k === 'mach')) G.push({ s: [], from: 0, keep: true });
+        else c = 0;
+        return G.push({ s: [s], from: c });
+      }
+      let cut = -1,
+        m9 = -1;
+      for (let k = p.j; k < s.i && cut < 0; k++) {
+        if (inS(k) || L.some((l) => k >= l.i && k < l.j)) continue;
+        const len = s.len || p.len;
+        if (!len && dayAt(k)) {
+          const bar = (x) => K(x) === 'and' || K(x) === 'stop' || T[x].w === ',';
+          let sep = -1;
+          for (let x = k + 1; x < s.i && sep < 0; x++) if (bar(x)) sep = x;
+          let own = false; // has the second one a day of its own, told after it?
+          for (let x = s.j; x < (I[z + 1] ? I[z + 1].i : n) && !bar(x); x++) own = own || dayAt(x);
+          const mine = !T.slice(p.j, k).some((t, x) => bar(p.j + x)) && sep > 0; // "JCB 9 થી 1 ગઈકાલે, …": the first one's day
+          if (!mine) cut = k;
+          else if (own) cut = sep + 1;
+          else k = sep; // one day for both
+        } else if (!len && (K(k) === 'big' || (prices && K(k) === 'rate'))) cut = k;
+        else if (K(k) === 'mach') {
+          if (beforeMode) {
+            if (mk < 0 || name(k) !== name(mk) || (len && T.slice(p.j, k).some((t) => t.k === 'big' || t.k === 'rate')) || (s.len ? sumOf(G[G.length - 1]) !== s.min && !T.slice(k, s.i).some((t) => t.k === 'fill') : p.len ? !near8(p.min, runs(z)) : over(G[G.length - 1], s))) cut = k; // "JCB 9 થી 1, JCB 3 કલાક": another one
+            mk = k;
+          } else if (T.slice(s.j, I[z + 1] ? I[z + 1].i : n).some((t) => t.k === 'mach')) cut = k + 1;
+          else if (m9 >= 0 && name(k) !== name(m9)) cut = k; // "3 કલાક હાઇડ્રા, JCB 9 થી 1"
+          m9 = k;
+        } else if (K(k) === 'w' && isOther(T[k].w) && (!len || K(k + 1) === 'mach')) cut = k;
+      }
+      if (cut < 0) return s.len || G[G.length - 1].s.push(s);
+      // the place where the second statement begins: after the last "and" before what is new in it
+      let at = cut;
+      if (K(cut) === 'rate' && priced) while (at > p.j && !['and', 'stop'].includes(K(at - 1))) at--;
+      else if (K(cut) === 'big' || K(cut) === 'rate') {
+        at = cut + 1;
+        while (at < s.i && !['and', 'stop', 'day', 'mach'].includes(K(at))) at++;
+      }
+      while (at > p.j && K(at - 1) === 'w' && isOther(T[at - 1].w)) at--; // "શિવનું JCB"
+      G.push({ s: s.len ? [] : [s], from: Math.min(at, s.i) });
+      for (let k = s.i - 1; k >= at; k--) if (K(k) === 'mach') mk = k;
+    });
+    if (!G.length) G.push({ s: [], from: 0 });
+    G.forEach((g, z) => (g.to = G[z + 1] ? G[z + 1].from : n));
+    const taken = (k) => Q.some((s) => k >= s.i && k < s.j) || L.some((l) => k >= l.i && k < l.j);
+    const m0 = T.findIndex((t) => t.k === 'mach') >= 0;
+    const RM = new Set(); // the tokens that tell the work it did
+    for (const g of G) {
+      g.words = [];
+      if (!T.slice(g.from, g.to).some((t) => t.k === 'mach') && !(O.owner || m0) && g !== G[0]) continue;
+      const cash = (k) => CLK_CASH.test(T[k].w),
+        few = (k) => ['n', 'mm', 'big'].includes(K(k)) && K(k + 1) === 'unit' && CLK_FEW.test(T[k + 1].w);
+      const okT = (k) => k < g.to && !taken(k) && ((K(k) === 'w' && !isOther(T[k].w) && (!isMan(T[k].w) || CLK_WORK.test(T[k].w)) && !cash(k)) || K(k) === 'aux' || (K(k) === 'unit' && CLK_FEW.test(T[k].w)) || few(k) || (K(k) === 'and' && /^(?:માં|માંથી)$/.test(T[k].w)));
+      const cut = (k) => K(k) === 'stop' || (K(k) === 'and' && !/^(?:માં|માંથી)$/.test(T[k].w));
+      for (let k = g.from; k < g.to; k++) {
+        if (!okT(k)) continue;
+        let e = k;
+        while (okT(e)) e++;
+        const seg = T.slice(k, e),
+          has1 = (rx) => seg.some((t) => rx.test(t.w));
+        const lead = k === g.from || taken(k - 1) || !['w', 'unit', 'n', 'mm', 'big', 'hr', 'hrof', 'min', 'fr'].includes(K(k - 1)) || (K(k - 1) === 'w' && isOther(T[k - 1].w) && /(?:નું|નુ|નો|nu)$/i.test(T[k - 1].w));
+        let p = k,
+          q = e;
+        while (p > g.from && !cut(p - 1)) p--;
+        while (q < g.to && !cut(q)) q++;
+        const goods = T.slice(p, q).some((t, x) => t.k === 'unit' && !CLK_FEW.test(t.w) && !taken(p + x)); // "10 ગાડી માટી ભરી": loads
+        const crew = has1(/^(?:હાજર|ગેરહાજર|રજા|hajar|present|absent)/i) || (K(e) === 'w' && /^(?:ગેંગ|ટીમ|મજ|માણસ|કારીગર|વાળ|gang|team|majur)/i.test(T[e].w)); // "ખોદકામની ગેંગ હાજર"
+        const up = has1(/^(?:ઊભ|ઉભ)(?:ા|ો|ી)$/) && has1(/^(?:કર|kar)/i); // "3 પોલ ઊભા કર્યા"
+        if (lead && !goods && !crew && (up || has1(CLK_WORK) || (has1(CLK_WORK2) && has1(CLK_STUFF)))) {
+          g.words.push(ln.slice(seg[0].i, seg[seg.length - 1].j));
+          for (let x = k; x < e; x++) RM.add(x);
+        }
+        k = e;
+      }
+      // "રમેશભાઈનું JCB 8 કલાક" (the name of a man in the lists), "હીરાએ JCB ચલાવ્યું": hours of a machine are no advance to him
+      if (!T.slice(g.from, g.to).some((t) => t.k === 'w' && CLK_PAID.test(t.w)))
+        for (let k = g.from; k < g.to; k++) {
+          if (K(k) !== 'w' || RM.has(k) || !isMan(T[k].w) || isOther(T[k].w)) continue;
+          if (/(?:નું|નુ|nu)$/i.test(T[k].w) && (K(k + 1) === 'mach' || K(k - 1) === 'mach')) {
+            g.own = T[k].w.replace(/(?:નું|નુ|nu)$/i, '').trim();
+            RM.add(k);
+            break;
+          }
+          const drove = /(?:એ|e)$/i.test(T[k].w) ? T.findIndex((t, x) => x >= g.from && x < g.to && !RM.has(x) && /^(?:ચલાવ|chalav)/i.test(t.w)) : -1;
+          if (drove < 0) continue;
+          g.words.push(T[k].w + ' ' + T[drove].w);
+          RM.add(k);
+          RM.add(drove);
+        }
+    }
+    for (const g of G) {
+      // "રાત્રે JCB 9 થી 2 ચાલ્યું": the part of the day belongs to the first time
+      const t = g.s[0] && (g.s[0].a || g.s[0].b);
+      if (t && !t.part) for (let k = g.s[0].i - 1; k >= g.from; k--) if (K(k) === 'part' && !T[k].far && !taken(k)) t.part = T[k].v;
+    }
+    /** "… અને હીરાએ પાયો ખોદ્યો", behind the last of the hours: what is told of a man is a line of its own. */
+    const manNext = (g, from) => {
+      for (let k = Math.max(from, g.from); k + 1 < g.to; k++) if (K(k) === 'and' && !taken(k) && !RM.has(k) && !RM.has(k + 1) && K(k + 1) === 'w' && isMan(T[k + 1].w)) return k;
+      return -1;
+    };
+    /* each of them worked out */
+    const gone = new Set(), // tokens that leave the line
+      put = new Map(); // token → what stands in its place
+    const drop = (i, j) => {
+      for (let k = i; k < j; k++) gone.add(k);
+    };
+    for (let k = 0; k + 1 < n; k++) if (K(k) === 'n' && K(k + 1) === 'mach' && !taken(k) && T[k].h >= 2 && T[k].h <= 9 && !T[k].m && (k === 0 || ['and', 'stop', 'day', 'part'].includes(K(k - 1)))) gone.add(k); // "ત્રણ JCB": told on the card
+    const kal = /[\u0A80-\u0AFF]/.test(ln) ? ['કલાક', 'ચાલ્યું'] : /[\u0900-\u097F]/.test(ln) ? ['घंटे', 'चला'] : ['kalak', 'chalyu'];
+    const found = [];
+    const clean = (g) => {
+      for (let k = g.from; k < g.to; k++) {
+        if (K(k) === 'run' && /^(?:ચાલે|ચાલતું|ચાલતુ|chale|chaltu)$/i.test(T[k].w)) gone.add(k); // "રોજ 9 થી 6 ચાલે છે"
+        if (K(k) === 'call') {
+          gone.add(k); // "JCB બોલાવ્યું હતું, 9 થી 1 ચાલ્યું"
+          for (let x = k + 1; K(x) === 'aux'; x++) gone.add(x);
+        }
+        // "JCB ના કલાક: 9 થી 1", "JCB ટાઇમ 9 થી 6"
+        const bare1 = K(k) === 'hr' && !taken(k) && (K(k - 1) === 'mach' || (K(k - 2) === 'mach' && /^(?:નો|ના|ની|નું|no|na|ni|nu)$/i.test(T[k - 1].w)));
+        if (!bare1 && K(k) !== 'tw') continue;
+        gone.add(k);
+        if (/^(?:નો|ના|ની|નું|no|na|ni|nu)$/i.test((T[k - 1] || {}).w || '')) gone.add(k - 1);
+        if ((T[k + 1] || {}).w === ':') gone.add(k + 1);
+        if (/^(?:નોંધો|નોંધ|નોંધજો|લખો|લખ|લખજો|nondho|lakho)$/i.test((T[k + 1] || {}).w || '')) gone.add(k + 1);
+        if ((T[k + 2] || {}).w === ':') gone.add(k + 2);
+      }
+      // what only joined the times goes with them
+      const at = [...gone].filter((k) => k >= g.from && k < g.to);
+      if (!at.length) return;
+      const lo = Math.min(...at),
+        hi = Math.max(...at);
+      const had = T.slice(g.from, lo).some((t) => t.k === 'mach');
+      for (let k = lo; k < hi; ) {
+        if (gone.has(k)) {
+          k++;
+          continue;
+        }
+        let e = k;
+        while (e < hi && !gone.has(e)) e++;
+        const seg = [];
+        for (let x = k; x < e; x++) seg.push(x);
+        if (seg.every((x) => ['and', 'run', 'aux', 'stop', 'fill', 'p', 'sudhi', 'from', 'on', 'part', 'rate'].includes(K(x)) || (had && K(x) === 'mach'))) seg.forEach((x) => gone.add(x));
+        else for (let x = e - 1; x >= k && K(x) === 'and'; x--) gone.add(x);
+        k = e;
+      }
+      for (let x = lo - 1; x >= g.from && ['and', 'fill', 'from'].includes(K(x)); x--) {
+        let y = x - 1;
+        while (y >= g.from && ['and', 'fill', 'from', 'day', 'part'].includes(K(y))) y--;
+        if (y >= g.from && K(y) !== 'mach') break;
+        gone.add(x);
+      }
+      if (T[hi + 1] && T[hi + 1].w === ')' && !T.slice(g.from, hi).some((t, x) => t.w === '(' && !gone.has(g.from + x))) gone.add(hi + 1);
+    };
+    for (const g of G) {
+      if (g.keep) continue;
+      const len = L.filter((l) => l.i >= g.from && l.i < g.to && !l.price),
+        told = len.filter((l) => !l.rest),
+        rest = len.filter((l) => l.rest),
+        cuts = R.filter((s) => s.i >= g.from && s.i < g.to),
+        len0 = L.filter((l) => l.i >= g.from && l.i < g.to && l.price);
+      const full = g.s.filter((s) => s.a && s.b),
+        half = g.s.filter((s) => !s.a || !s.b);
+      const nn = (v) => String(Math.round((v / 60) * 100) / 100);
+      const words = T.slice(g.from, g.to).filter((t, x) => t.k === 'w' && !isOther(t.w) && !taken(g.from + x) && !RM.has(g.from + x)),
+        money = T.slice(g.from, g.to).some((t, x) => t.k === 'big' && !taken(g.from + x) && !RM.has(g.from + x));
+      const his = g.words.join(', '); // what it did, for the note
+      const dropRM = () => {
+        for (let k = g.from; k < g.to; k++) if (RM.has(k)) gone.add(k);
+      };
+      if (half.length && !full.length && (words.length || money)) continue; // "JCB નો ડ્રાઇવર 9 વાગ્યે આવ્યો"
+      const all = g.s.concat(told, cuts).sort((p, q) => p.i - q.i),
+        z1 = all.length ? all[all.length - 1].j : g.from;
+      const not = !money && all.length > 0 && !rest.length && !cuts.length && ((K(z1) === 'neg' && !/^(?:ના|na)$/i.test(T[z1].w)) || (K(z1) === 'run' && K(z1 + 1) === 'neg') || (K(z1) === 'w' && /^(?:ના|na)$/i.test(T[z1].w) && K(z1 + 1) === 'run'));
+      if (not) {
+        // "JCB 9 થી 1 નથી ચાલ્યું"
+        found.push({ none: true, raw: ln.slice(T[g.from].i, T[g.to - 1].j).trim() });
+        drop(g.from, g.to);
+        continue;
+      }
+      if (!full.length && (!half.length || told.length)) {
+        /* no from - to: hours and minutes told as a length */
+        if (!told.length) {
+          if ((rest.length || cuts.length) && !T.slice(g.from, g.to).some((t) => t.k === 'big')) {
+            // "JCB 2 કલાક બંધ રહ્યું": it stood; nothing ran
+            found.push({ none: true, raw: ln.slice(T[g.from].i, T[g.to - 1].j).trim() });
+            drop(g.from, g.to);
+          }
+          continue;
+        }
+        const w = told[0];
+        if (told.some((l) => ['thi', 'dash', 'n', 'mm', 'fr', 'big'].includes(K(l.i - 1)) || (T[l.i - 1] || {}).thi)) continue; // "3 થી 4 કલાક", "બે ત્રણ કલાક": which, he has still to say
+        const br = rest.reduce((t, l) => t + l.min, 0);
+        const pt = told.map((l, x) => (K(l.i - 1) === 'part' ? l.i - 1 : K(l.j) === 'part' ? l.j : -1)).filter((k) => k >= 0);
+        if (told.length > 1 && pt.length === told.length) {
+          // "JCB સવારે 4 કલાક અને બપોરે 3 કલાક": seven
+          const all = told.reduce((t, l) => t + l.min, 0);
+          const o = { list: [], br: 0, min: all - br, h: Number(nn(all - br)), raw: ln.slice(T[Math.min(w.i, pt[0])].i, T[Math.max(told[told.length - 1].j - 1, pt[pt.length - 1])].j), put: nn(all - br) + ' ' + kal[0], words: [his, told.map((l, x) => T[pt[x]].w + ' ' + nn(l.min)).join(' + ')].filter(Boolean).join(', '), own: g.own };
+          put.set(w.i, o.put);
+          for (const l of told.concat(rest)) drop(l.i, l.j);
+          for (const k of pt) gone.add(k);
+          dropRM();
+          clean(g);
+          found.push((g.f = o));
+          continue;
+        }
+        if (told.length > 1 || !(w.mins || br || his || g.own || T.slice(g.from, g.to).some((t) => t.k === 'call' || t.k === 'rate') || len0.length || manNext(g, w.j) >= 0)) continue; // as it always was read
+        const o = { list: [], br: 0, min: w.min, h: Number(nn(w.min)), raw: ln.slice(T[w.i].i, T[w.j - 1].j), put: nn(w.min) + ' ' + kal[0], words: his, own: g.own };
+        put.set(w.i, o.put);
+        drop(w.i, w.j);
+        for (const l of rest) drop(l.i, l.j);
+        dropRM();
+        clean(g);
+        if (br > 0 && br < w.min && K(w.j) !== 'run') o.less = w.min - br; // "JCB 9 કલાક, 1 કલાક રિસેસ": nine, or eight?
+        found.push((g.f = o));
+        continue;
+      }
+      const f = { list: [], br: 0, min: 0, h: 0, words: his, own: g.own };
+      if (full.length) {
+        const fit = clkFit(full.map((s) => ({ a: clkCands(s.a.h, s.a.m, s.a.part), b: clkCands(s.b.h, s.b.m, s.b.part) })));
+        let list = fit.list.slice().sort((p, q) => p[0] - q[0]);
+        // a pause told by the clock is cut out where it lies inside
+        for (const s of cuts) {
+          let hit = null;
+          for (const x of clkCands(s.a.h, s.a.m, s.a.part))
+            for (const y of clkCands(s.b.h, s.b.m, s.b.part)) {
+              const o = clkCut(list, [[x, y]]);
+              if (!hit && (y - x + 1440) % 1440 <= 300 && JSON.stringify(o) !== JSON.stringify(list) && o.length) hit = o;
+            }
+          if (hit) list = hit;
+        }
+        f.list = list;
+        f.bad = fit.bad;
+        f.two = !cuts.length && fit.two ? fit.two.slice().sort((p, q) => p[0] - q[0]) : null;
+      }
+      if (half.length) {
+        const s = half[half.length - 1],
+          t = s.a || s.b,
+          last = f.list.length ? f.list[f.list.length - 1][1] : -1;
+        const c = clkCands(t.h, t.m, t.part);
+        const good = c.filter((x) => (s.a ? x >= last : last < 0 || x > last));
+        const v = (good.length ? good : c).slice().sort((x, y) => {
+          const far = (q) => (s.a ? (q >= 300 && q < 1020 ? 0 : 1) : q >= 600 && q <= 1200 ? 0 : q > 1200 ? 2 : 1);
+          return far(x) - far(y) || x - y;
+        })[0];
+        f.half = s.a ? [v, null] : [null, v];
+      }
+      f.min = f.list.reduce((t, [a, b]) => t + ((b - a + 1440) % 1440 || 1440), 0);
+      const br = Math.round(rest.reduce((t, l) => t + l.min, 0));
+      if (br > 0 && br < f.min) f.br = br;
+      const run = f.min - f.br;
+      if (told.length && f.list.length && !f.half) {
+        const v = told.map((l) => l.min),
+          sum = v.reduce((t, x) => t + x, 0),
+          same = (x) => Math.abs(x - run) < 1.5;
+        if (!v.some(same) && !same(sum)) {
+          const one = v[v.length - 1];
+          if (v.length === 1 && !f.br && one < run && run - one <= 120) f.br = Math.round(run - one); // "9 થી 6, 8 કલાક ચાલ્યું": an hour of pause
+          else f.said = Math.round(one);
+        }
+      }
+      f.h = Number(nn(f.min - f.br));
+      if (g.s.some((s) => s.ask)) f.ask = true;
+      const S1 = g.s.concat(cuts).sort((p, q) => p.i - q.i);
+      f.raw = ln.slice(T[S1[0].i].i, T[S1[S1.length - 1].j - 1].j);
+      const at = g.s[0].i;
+      const roles = g.s.some((s) => s.gap || !s.a || !s.b);
+      for (const s of g.s) {
+        if (s.gap) {
+          drop(s.i, s.gap[0]);
+          drop(s.gap[1], s.j);
+        } else drop(s.i, s.j);
+      }
+      for (const s of cuts) drop(Math.min(s.i, s.bef !== false ? s.bef : s.i), s.aft !== false ? s.aft + 1 : s.j);
+      for (const s of cuts) for (let k = (s.aft !== false ? s.aft : s.j - 1) + 1; K(k) === 'aux'; k++) gone.add(k);
+      for (const l of rest) drop(l.i, l.j);
+      if (!f.half)
+        for (const l of told) {
+          drop(l.i, l.j);
+          for (let k = l.i - 1; k >= g.from && K(k) === 'fill'; k--) gone.add(k); // "કુલ 4 કલાક"
+        }
+      dropRM();
+      clean(g);
+      const run1 = T.slice(g.from, g.to).some((t, x) => t.k === 'run' && !gone.has(g.from + x));
+      f.put = (f.half ? '1' : String(f.h)) + ' ' + kal[0] + (roles && !run1 ? ' ' + kal[1] : ''); // a time still open: any hours, so that the card is made
+      put.set(at, f.put);
+      found.push((g.f = f));
+    }
+    for (const l of L)
+      if (l.price && Math.abs(l.min - 60) < 1 && found.some((f) => !f.none)) {
+        drop(l.i, l.j + 1);
+        put.set(l.i, T[l.j].w + (/[\u0A80-\u0AFF]/.test(ln) ? ' ના ભાવે' : ' na bhave'));
+        if (/^(?:લેખે|lekhe|ભાવે|bhave)$/i.test((T[l.j + 1] || {}).w || '')) gone.add(l.j + 1);
+      }
+    if (!found.length) return null;
+    for (const p of PR) {
+      const g = G.find((g) => p.i >= g.from && p.i < g.to),
+        say = p.w + (/[\u0A80-\u0AFF]/.test(ln) ? ' ના ભાવે' : ' na bhave');
+      if (!g || !g.f) continue;
+      drop(p.i, p.j);
+      if (g.price) {
+        // "9 થી 1 @1200, 2 થી 6 @1200": once is enough; two that differ and cannot be told apart: it is asked
+        if (g.price !== p.v) g.f.prices = [...new Set((g.f.prices || [g.price]).concat(p.v))];
+        continue;
+      }
+      g.price = p.v;
+      const at = [...put.keys()].find((k) => k > p.i && k < g.to && put.get(k) === g.f.put);
+      if (at === undefined) put.set(p.i, say);
+      else {
+        // "JCB 1200 રૂપિયા કલાક, 9 થી 1": behind the hours, where it is always looked for
+        put.set(at, g.f.put + ' ' + say);
+        if (T[p.j] && T[p.j].w === ',') gone.add(p.j);
+      }
+    }
+    /* the line again, a statement to each machine and day */
+    const tidy = (x) => x.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/^\s*(?:અને|ને|પછી|ane|ne|pachi|and|और)\s+/i, '').replace(/\s+([,.;])/g, '$1').replace(/([,;])(?:\s*[,;])+/g, '$1').replace(/^[\s,;.]+|[\s,;]+$/g, '').replace(/(?:\s+(?:અને|ને|ane|ne|and|और))+\s*([.]?)$/i, '$1');
+    const lines = [];
+    const m1 = T.findIndex((t) => t.k === 'mach'),
+      m2 = m1 < 0 && O.owner ? T.findIndex((t) => t.k === 'w' && isOther(t.w)) : m1;
+    G.forEach((g, z) => {
+      let o = '';
+      if (z && m2 >= 0 && !T.slice(g.from, g.to).some((t) => t.k === 'mach' || (O.owner && isOther(t.w)))) o = headOf() + ' ';
+      let at = T[g.from] ? T[g.from].i : 0;
+      const last = Math.max(-1, ...Q.concat(L).filter((s) => s.i >= g.from && s.i < g.to).map((s) => s.j)),
+        nx = last >= 0 ? manNext(g, last) : -1;
+      for (let k = g.from; k < g.to; k++) {
+        const t = T[k];
+        if (put.has(k)) o += ' ' + put.get(k) + ' ';
+        if (k === nx) {
+          o += '\n';
+          at = t.j;
+          continue;
+        }
+        if (!gone.has(k)) o += ln.slice(Math.max(at, k > g.from ? T[k - 1].j : t.i), t.j);
+        at = t.j;
+      }
+      lines.push(...o.split('\n'));
+      if (g.f) g.f.line = tidy(o.split('\n')[0]);
+    });
+    /** "જીગાભાઈનું JCB": whose machine it was, for a statement that tells only another day. */
+    function headOf() {
+      let i = m2;
+      while (i > 0 && K(i - 1) === 'w' && isOther(T[i - 1].w)) i--;
+      return ln.slice(T[i].i, T[m2].j);
+    }
+    return { ln: lines.map(tidy).filter(Boolean).join('\n'), found };
+  }
+  /** "JCB 9 થી 1 અને 2 થી 6 કેટલા કલાક થાય?", "8 કલાક 1200 લેખે કેટલા થાય?": a sum, and no question to the books.
+   *  → { ln: what is to be reckoned, f: its times and hours, rate: the price of an hour }, or null. */
+  function clkSum(ln, O) {
+    const Q = '(?:કેટલ[ાુીો]ં?ક?|ketl[aiou]|kitn[aei]|कितन[ाेी]|how\\s+(?:much|many))';
+    if (!new RegExp(Q, 'i').test(ln)) return null;
+    const cut = (x, rx) => x.replace(new RegExp('(^|[\\s,])' + rx + '(?=[\\s,.?]|$)', 'gi'), '$1 ');
+    let s = ln.replace(/\?/g, ' ').replace(new RegExp('(^|[\\s,])(?:તો|એટલે|to|toh|तो)(?=\\s+' + Q + ')', 'gi'), '$1');
+    s = cut(s, Q + '\\s*(?:કલાક|kalak|hours?|hrs?|घंटे|રૂપિયા|રૂ|પૈસા|rupiya|rs|paisa|paise|रुपये|पैसे)?');
+    s = cut(s, '(?:તો|એટલે|तो|એના|એનું|એનો|એમાં|ભાડું|ભાડુ|આપવાના|આપવાનું|ચૂકવવાના|bhadu|aapvana|apvana|થાય|થયા|થયું|થયુ|થશે|થઈ|થતા|ગણો|ગણી|ગણીને|આપો|કહો|બતાવો|thay|thaya|thayu|thashe|gano|gani|kaho|hua|hue|hoga|हुए|हुआ|होंगे)(?:\\s+(?:છે|che|chhe|हैं|है))?');
+    s = s.replace(/\s+/g, ' ').replace(/^[\s,.]+|[\s,.]+$/g, '');
+    const T = clkToks(s),
+      P = clkPrices(T);
+    const OK1 = ['n', 'fr', 'mm', 'clk', 'clkn', 'part', 'ap', 'thi', 'till', 'dash', 'sudhi', 'and', 'stop', 'min', 'rec', 'run', 'aux', 'on', 'off', 'hr', 'hrof', 'less', 'fill', 'p', 'from', 'at', 'mach', 'rate', 'tw', 'call'];
+    // a figure is the price of an hour only when that is said ("1200 લેખે"); any other word: it is of something else
+    const clock = clkTimes(T, s).some((x) => x.r && x.ok), // from - to: then whose it is and on which day makes no difference
+      who = (w) => (!!O.man && O.man(w)) || (!!O.other && O.other(w));
+    if (!T.length || P.length > 1 || !T.every((t) => OK1.includes(t.k) || CLK_OF.test(t.w) || (clock && (t.k === 'day' || (t.k === 'w' && who(t.w)))))) return null;
+    const rate = P.length ? P[0].v : 0,
+      hours = new RegExp(Q + '\\s*(?:કલાક|kalak|hours?|hrs?|घंटे)', 'i').test(ln); // hours are asked, not money
+    const m = CLK_MRX.exec(s);
+    const r = clkLine((m ? '' : 'મશીન ') + s, {});
+    const f = r && r.found.length === 1 && !r.found[0].half && !r.found[0].none ? r.found[0] : null;
+    if (f && f.list.length) return { ln: s, f, rate, hours, mach: m ? m[0] : '' };
+    // hours alone: "8 કલાકના 1200 લેખે"
+    let min = 0;
+    T.forEach((t, k) => {
+      const u = (T[k + 1] || {}).k;
+      if (t.k === 'n' && (u === 'hr' || u === 'hrof')) min += ((t.dec !== undefined ? t.dec : t.h + t.m / 60 + (t.fr || 0)) + (k && T[k - 1].k === 'fr' ? T[k - 1].v : 0)) * 60;
+      else if (['n', 'mm'].includes(t.k) && u === 'min') min += t.k === 'mm' ? t.v : t.h;
+    });
+    if (!(min > 0) || (!rate && !m) || T.some((t) => t.k === 'thi' || t.thi || t.k === 'rec')) return null;
+    return { ln: s, f: { list: [], br: 0, min, h: Math.round((min / 60) * 100) / 100 }, rate, hours, mach: m ? m[0] : '' };
+  }
+  /** Overtime told by the clock: "હીરા 6 થી 8 OT", "ઓવરટાઇમ સાંજે 6 વાગ્યાથી 8 વાગ્યા સુધી" → "2 કલાક OT". Only the times beside that word. */
+  function clkOt(ln) {
+    const T = clkToks(ln),
+      K = (i) => (T[i] ? T[i].k : '');
+    if (!T.some((t) => t.k === 'ot') || CLK_NO.test(ln)) return ln;
+    const of = (k) => /^(?:નો|ની|ના|no|ni|na)$/i.test((T[k] || {}).w || '');
+    let out = '',
+      at = 0;
+    for (const x of clkTimes(T, ln)) {
+      if (!x.r || x.a.dash) continue;
+      let k = clkNext(T, x);
+      const j = k;
+      if (of(k)) k++;
+      let b = x.i - 1;
+      while (K(b) === 'p' || K(b) === 'dash') b--;
+      if (K(k) !== 'ot' && !(K(b) === 'ot' && !['hr', 'hrof', 'min', 'unit', 'big'].includes(K(j)))) continue;
+      const [p, q] = clkFit([{ a: clkCands(x.a.h, x.a.m, x.a.part), b: clkCands(x.b.h, x.b.m, x.b.part) }]).list[0];
+      const h = Math.round((((q - p + 1440) % 1440) / 60) * 100) / 100;
+      if (!(h > 0 && h <= 12)) continue;
+      out += ln.slice(at, T[x.i].i) + h + (/[\u0A80-\u0AFF]/.test(ln) ? ' કલાક' : ' kalak');
+      at = T[j - 1].j;
+    }
+    return at ? out + ln.slice(at) : ln;
+  }
+  /** A man's or a gang's day told by the clock together with "હાજર": "હીરા 9 થી 6 હાજર" is a whole day (`full`: its hours). The bare times of a man
+   *  ("હીરા 9 થી 1") have a rule of their own (lnRoll), which asks how to count them. */
+  function clkDay(ln, man, full) {
+    const T = clkToks(ln),
+      K = (i) => (T[i] ? T[i].k : '');
+    const part = (k) => /^(?:અડધો|અડધી|આખો|આખી|ardho|half|full)$/i.test((T[k] || {}).w || ''), // "હીરા 9 થી 1 અડધો દિવસ": how it counts is told
+      here = (k) => /^(?:હાજર|હાજરી|hajar|present)$/i.test((T[k] || {}).w || '') || part(k);
+    if (!T.some((t, k) => here(k)) || CLK_NO.test(ln)) return ln;
+    let out = '',
+      at = 0;
+    for (const x of clkTimes(T, ln)) {
+      const k = x.r ? clkNext(T, x) : -1;
+      if (k < 0 || x.a.dash) continue;
+      let b = x.i - 1;
+      while (['day', 'part', 'p', 'dash'].includes(K(b)) || /^(?:ગેંગ|ટીમ|gang|team|એ|e)$/i.test((T[b] || {}).w || '')) b--;
+      const pre = here(b) && !here(k); // "હીરા હાજર 9 થી 6"
+      if (pre) while (here(b) || ['day', 'part'].includes(K(b)) || /^(?:ગેંગ|ટીમ|gang|team|એ|e)$/i.test((T[b] || {}).w || '')) b--;
+      if ((!here(k) && !pre) || K(b) !== 'w' || !man(T[b].w)) continue;
+      const [p, q] = clkFit([{ a: clkCands(x.a.h, x.a.m, x.a.part), b: clkCands(x.b.h, x.b.m, x.b.part) }]).list[0];
+      const h = ((q - p + 1440) % 1440) / 60,
+        gang = man(T[b].w) !== 'l';
+      const w = part(k) || part(b) || Math.abs(h - full) <= 1.5 ? '' : Math.abs(h - full / 2) <= 0.5 && gang ? 'અડધો દિવસ ' : null;
+      if (w === null && (gang || pre)) continue;
+      out += ln.slice(at, T[x.i].i) + (w === null ? ln.slice(T[x.i].i, T[k - 1].j) : w);
+      at = w === null ? T[k].j : T[k] ? T[k].i : ln.length;
+    }
+    return at ? (out + ln.slice(at)).replace(/\s+([,.;])/g, '$1').trimEnd() : ln;
+  }
+  /** A span of days in a question, with its month told once: "1 થી 15 ડિસેમ્બર", "1-15 ડિસેમ્બર", "ડિસેમ્બરની 1 થી 15 તારીખ", "1 ડિસેમ્બરથી
+   *  15 તારીખ સુધી" → "1 ડિસેમ્બર થી 15 ડિસેમ્બર", which the reader of dates knows. ("25 થી 5 ડિસેમ્બર": from the month before.) */
+  function daySpan(text) {
+    if (!/\d/.test(text) || !new RegExp(MONRE, 'i').test(text)) return text;
+    const M = '(' + MONRE + ')',
+      END = '(?![\\u0A80-\\u0AFFa-z])',
+      CASE = '(?:ે|એ|ની|ના|નો|નું|માં)?' + END,
+      D = '(?<![\\d.:\\/-])(\\d{1,2})(?:\\s*(?:મી|લી|જી|st|nd|rd|th)' + END + ')?',
+      YR = '(?:\\s*(20\\d\\d)(?!\\d))?',
+      THI = '\\s*(?:થી|thi|to|-|–)\\s*',
+      TAR = '\\s*(?:તારીખ(?:ે|થી)?|tarikh)' + END;
+    const at = (x) => MONW.findIndex((w) => w.split('|').includes(String(x).toLowerCase()));
+    return text
+      .split('\n')
+      .map((ln) => {
+        const say = (all, i, a, m1, b, m2, y) => {
+          const rest = ln.slice(0, i) + ' ' + ln.slice(i + all.length);
+          if (!LNQW.test(ln) && /\d|હાજર|આવ્ય|આવી|રજા|અડધ|આપ્ય|ચૂકવ|ચાલ્ય|ભર્ય|લીધ/.test(rest)) return all; // an entry, not a question
+          let p = at(m1);
+          const q = at(m2);
+          if (p < 0 || q < 0 || !(a >= 1 && a <= 31 && b >= 1 && b <= 31) || (p === q && Number(a) === Number(b))) return all;
+          if (p === q && Number(a) > Number(b)) p = (p + 11) % 12;
+          const nm = (z) => MONW[z].split('|')[0];
+          return a + ' ' + nm(p) + (y ? ' ' + (p > q ? y - 1 : y) : '') + ' થી ' + b + ' ' + nm(q) + (y ? ' ' + y : '');
+        };
+        const by = (rx, f) => (ln = ln.replace(new RegExp(rx, 'gi'), f));
+        by(D + THI + '(\\d{1,2})(?:\\s*(?:મી|લી|જી|st|nd|rd|th)' + END + ')?\\s*' + M + CASE + YR, (m, a, b, mo, y, i) => say(m, i, a, mo, b, mo, y));
+        by('(?<![\\u0A80-\\u0AFFa-z])' + M + '(?:ની|ના|માં|ે)?\\s+(\\d{1,2})' + THI + '(\\d{1,2})' + TAR, (m, mo, a, b, i) => say(m, i, a, mo, b, mo));
+        by(D + '\\s*' + M + THI + '(\\d{1,2})(?:\\s*' + M + CASE + YR + '|' + TAR + ')', (m, a, m1, b, m2, y, i) => say(m, i, a, m1, b, m2 || m1, y));
+        return ln;
+      })
+      .join('\n');
+  }
+  /** Does this line hold nothing but times ("9 થી 1", "2 થી 6 ચાલ્યું", "6 વાગ્યા સુધી")? */
+  function clkBare(ln) {
+    const T = clkToks(ln),
+      OK1 = ['n', 'fr', 'mm', 'clk', 'clkn', 'part', 'ap', 'thi', 'till', 'dash', 'sudhi', 'and', 'stop', 'min', 'rec', 'run', 'aux', 'on', 'off', 'hr', 'less', 'fill', 'p', 'from', 'at'];
+    return T.length > 1 && T.some((t) => t.k === 'n') && T.some((t) => t.thi || t.col || ['thi', 'clk', 'dash', 'sudhi', 'part', 'ap', 'rec'].includes(t.k)) && T.every((t) => OK1.includes(t.k));
+  }
+  /** All that was said, line by line. A line of times alone goes with the machine told above it; the name of a machine's owner does for the machine. */
+  function clkAll(text, P) {
+    if (text.length > 6000 || !CLK_ANY.test(text)) return text;
+    const memo = new Map(),
+      seen = new Map();
+    const man = (w) => ['l', 'c', 'g'].includes(asMan(w, P, memo, seen).t);
+    const other = (w) => {
+      const X = word1(w.toLowerCase(), P, memo);
+      return X.name === 'pt' || (!!X.part && !man(w)) || (X.name === 'u' && /(?:નું|નુ|નો|ની|ના)$/.test(w));
+    };
+    const words = (ln) => (ln.match(/[a-z]{2,}|[\u0A80-\u0AFF]{2,}/gi) || []).filter((w) => clkKind(w).k === 'w').map((w) => word1(w.toLowerCase(), P, memo));
+    const owner = (ln) => words(ln).some((X) => X.name === 'pt' && [...X.ids.keys()].some((id) => ofMach(id)));
+    // "9 થી 1 અને 2 થી 6 ચાલ્યું": no name of it, and what else runs by the clock?
+    // "જીગાભાઈ 9 થી 1, 2 થી 6": a supplier and times, nothing else
+    const only = (ln) => {
+      const W = words(ln);
+      return W.length > 0 && W.length < 4 && W.every((X) => X.name === 'pt' || (X.part && [...X.ids.keys()].some((id) => (S.rec.get(id) || {}).t === 'party'))) && clkToks(ln).every((t) => ['w', 'n', 'fr', 'mm', 'clk', 'clkn', 'part', 'ap', 'thi', 'till', 'dash', 'sudhi', 'and', 'stop', 'min', 'rec', 'run', 'aux', 'on', 'off', 'hr', 'less', 'fill', 'p', 'from', 'at', 'day'].includes(t.k));
+    };
+    const runs = (ln) => /(?:^|\s)(?:ચાલ્યું|ચાલ્યુ|ચલાવ્યું|ચલાવ્યુ|chalyu|chalavyu)(?=\s|$|[,.;])/i.test(ln) && !/કામ|(?<![a-z])kaa?m(?![a-z])/i.test(ln) && !words(ln).some((X) => X.item || X.cat || X.work || X.ppl || ['l', 'g'].includes(X.name));
+    // "2 થી 6 ચાલ્યું, 1200 લેખે" on a line of its own, under "JCB 9 થી 1": it begins with the clock, and names nobody
+    const on = (ln) => {
+      if (!CLK_ANY.test(ln) || CLK_MRX.test(ln)) return false;
+      const T = clkToks(ln),
+        X = clkTimes(T, ln)[0];
+      if (!X || X.i > (T[0] && T[0].k === 'and' ? 1 : 0) || !(X.r ? X.ok : X.a.ev && T.some((t) => t.k === 'on' || t.k === 'off'))) return false;
+      return !T.some((t) => t.k === 'w' && !CLK_DID.test(t.w) && !CLK_WORK.test(t.w) && !CLK_STUFF.test(t.w) && man(t.w));
+    };
+    const L = [];
+    for (const ln of text.split('\n')) {
+      const up = L[L.length - 1];
+      if (up !== undefined && CLK_MRX.test(up) && !CLK_NO.test(up) && !CLK_NO.test(ln) && (clkBare(ln) || on(ln))) L[L.length - 1] = up.replace(/[\s,;.]+$/, '') + ', ' + ln.trim();
+      else L.push(ln);
+    }
+    let hit = false;
+    const to = L.map((ln) => {
+      if (!CLK_ANY.test(ln)) return ln;
+      const q = clkSum(ln, { man, other });
+      if (q) {
+        hit = true;
+        LN.sums.push(clkTell(q, ln.trim()));
+        return '';
+      }
+      if (CLK_MRX.test(ln) && !CLK_ASK.test(ln) && (CLK_NO.test(ln) || (CLK_KAL.test(ln) && /(?:બોલાવ|મંગાવ)[\u0A80-\u0AFF]*\s+(?:છે|રાખ)|(?:bolav|mangav)[a-z]*\s+(?:che|chhe|rakh)/i.test(ln) && !/ચાલ્ય|chaly/i.test(ln))) && clkTimes(clkToks(ln), ln).some((x) => x.r && x.ok)) {
+        // "કાલે JCB 9 થી 6 ચાલશે"
+        hit = true;
+        LN.say.push({ src: ln.trim(), why: 'આ હજુ થયું નથી (આપવાના / આવવાના છે), એટલે નોંધ્યું નથી.' });
+        return '';
+      }
+      const l0 = clkDay(clkOt(ln), (w) => (man(w) ? asMan(w, P, memo, seen).t : ''), hpd());
+      if (l0 !== ln) {
+        hit = true;
+        ln = l0;
+      }
+      const m = CLK_MRX.test(ln),
+        o = !m && owner(ln),
+        o1 = !m && !o && only(ln),
+        r = m || o || o1 || runs(ln) ? clkLine(ln, { man, other, owner: !m }) : null;
+      if (!r || (!m && !o && !r.found.some((f) => f.list && f.list.length))) return ln;
+      if (!m && !o) r.ln = r.ln.replace(/^|\n/g, (z) => z + (/[\u0A80-\u0AFF]/.test(ln) ? 'મશીન ' : 'machine '));
+      hit = true;
+      for (const f of r.found)
+        if (f.none) LN.say.push({ src: f.raw, why: 'મશીન ચાલ્યું નથી: કલાક ગણ્યા નથી, entry નથી. જેટલું ચાલ્યું હોય એનો સમય કહો, જેમ કે “JCB 9 થી 1 અને 2 થી 6”.' });
+        else LN.clk.push(f);
+      return r.ln;
+    });
+    if (hit) LN.clkt = to.join('\n');
+    return hit ? LN.clkt : text;
+  }
+  /** The answer to such a sum: the hours, each from - to, and the amount at the price told (else at the last one in the books). */
+  function clkTell(q, src) {
+    const f = q.f,
+      run = f.min - (f.br || 0),
+      last = q.rate ? 0 : hourLastRate(''),
+      amt = (r) => Math.round((run / 60) * r);
+    const rows = f.list.length > 1 || f.br ? f.list.map((s) => row(hrShow([s], 0), hrWords(hrLen(s)))) : [];
+    if (f.br) rows.push(row('રિસેસ', '− ' + hrWords(f.br)));
+    if (q.rate && rows.length) rows.push(row('કુલ', hrWords(run)));
+    const ask = !f.list.length && !q.rate; // "JCB 8 કલાકના કેટલા થાય?": only the price is wanted
+    if (last && !ask) rows.push(row('છેલ્લા ભાવે (₹' + num(last) + ')', money(amt(last))));
+    return {
+      title: (q.mach ? (machOf(q.mach) || 'મશીન') + ': ' : '') + (f.list.length ? hrShow(f.list, f.br) : hrWords(run)) + (q.rate || (ask && last) ? ' × ₹' + num(q.rate || last) : ''),
+      big: q.rate ? money(amt(q.rate)) : ask ? (last ? money(amt(last)) : '') : hrWords(run),
+      cls: 'neu',
+      rows,
+      note: (ask ? (last ? 'છેલ્લે નોંધેલા ભાવે. ' : 'એક કલાકનો ભાવ પણ કહો, જેમ કે “JCB ' + num(f.h) + ' કલાક 1200 લેખે કેટલા થાય?”. ') : '') + 'આ ફક્ત ગણતરી છે. નોંધ્યું નથી.',
+      add: q.mach ? [{ l: '+ આ કલાક નોંધો', x: q.ln }] : [],
+      // as the talk says it
+      tell: ask
+        ? [hrWords(run) + (last ? ', છેલ્લે નોંધેલા ' + money(last) + ' ના ભાવે ' + money(amt(last)) : 'નો ભાવ? એક કલાકના કેટલા, એ પણ કહો'), last ? 'આ ફક્ત ગણતરી છે, નોંધ્યું નથી' : '']
+        : [(q.mach ? (machOf(q.mach) || 'મશીન') + ' ' : '') + (f.list.length ? hrTimes(f.list, f.br) + ': કુલ ' : '') + hrWords(run), q.rate ? money(q.rate) + ' ના ભાવે ' + money(amt(q.rate)) : last && !q.hours ? 'છેલ્લા ભાવે ' + money(amt(last)) : '', 'આ ફક્ત ગણતરી છે, નોંધ્યું નથી'],
+      src,
+    };
+  }
+  const MACHS = 'JCB:j\\s?c|જે\\.?\\s?સી|जेसी|હાઇડ્રા:hydr|હા[ઇઈ]ડ્ર|हाइड्र|પોકલેન:pocl|pokl|પોકલ|એક્સકેવ|excav|લોડર:loader|લોડર|મિક્સર:mixer|મિક્|ટ્રેક્ટર:tractor|ટ્રેક્ટર|ક્રેન:crane|ક્રેન|क्रेन|રોલર:roller|રોલર|ડમ્પર:dumper|ડમ્પર|પંપ:pump|પંપ|વાઇબ્રેટર:vibr|વા[ઇઈ]બ્ર|બ્રેકર:breaker|બ્રેકર|ગ્રેડર:grader|ગ્રેડર|જનરેટર:generator|જનરેટર|કોમ્પ્રેસર:compressor|કોમ્પ્રેસર|ડોઝર:dozer|ડોઝર'
+    .split(/\|(?=[^|:]+:)/)
+    .map((x) => [x.split(':')[0], new RegExp('^(?:' + x.slice(x.indexOf(':') + 1) + ')', 'i')]);
+  /** Which machine a text names first ("jcb", "જેસીબીના" → "JCB"); '' when none, or only "મશીન". */
+  function machOf(x) {
+    for (const m of String(x || '').matchAll(new RegExp(CLK_MACH, 'gi'))) {
+      const l = MACHS.find(([, rx]) => rx.test(m[0]));
+      if (l) return l[0];
+    }
+    return '';
+  }
+  /** A machine's card keeps the hours apart from the note, as the entry form does (15f-hours.js); clkNote puts them together again. */
+  function hrCard(D, any) {
+    if (D.hr || D.it || D.into || (D.t !== 'bill' && D.t !== 'exp') || (D.c !== 'mach' && !any)) return D.hr;
+    const p = hrRead(D.n, true),
+      h = D.t === 'bill' && D.qu === HR_U && D.q > 0 ? D.q : p.h;
+    if (/\d\s*કલાક/.test(p.words)) return undefined; // "JCB 4 કલાક, હાઇડ્રા 3 કલાક": two of them in one note, which stays as it was said
+    const n = D.ln,
+      open = !!n && !n.ok && n.f === 'q' && (n.o || []).length > 1 && /કલાક|kalak|hour|hrs?(?![a-z])/i.test(n.say || ''); // "3 થી 4 કલાક": which, he has still to say
+    D.hr = { tm: [['', '']], br: 0, h: h > 0 && !open ? String(h) : '' };
+    D.n = p.words;
+    if (p.rate > 0 && !(D.rt > 0)) D.rt = p.rate;
+    if (open) Object.assign(D, { q: 0, qu: HR_U }, D.rt > 0 && Math.abs((D.a || 0) - D.rt * h) < 1 ? { a: 0 } : {});
+    else if (h > 0) Object.assign(D, { q: h, qu: HR_U });
+    return D.hr;
+  }
+  /** The note as the entry gets it: his words, the times, the hours and the price of one. */
+  function clkNote(D, max) {
+    const f = D.hr ? hourPhrase(D) : '',
+      w = String(D.n || '').trim();
+    return hrJoin(max ? w.slice(0, Math.max(0, max - f.length - 1)).trim() : w, f); // a long note is cut in his words, never in the times
+  }
+  /** After the times or the price were changed: the hours, and the amount from them. */
+  function hrCount(D) {
+    const h = hourH(D);
+    Object.assign(D, { q: h > 0 ? h : 0, qu: HR_U });
+    if (!(D.rt > 0)) return;
+    const a = hourAmt(D);
+    D.a = a > 0 ? a : 0;
+  }
+  /** The times go to the cards of their machines: into the boxes, with the pause, and the amount by the minute. */
+  function clkLay(res, CK) {
+    const free = res.drafts.filter((D) => (D.t === 'bill' || D.t === 'exp') && !D.it && !D.into);
+    const hOf = (D) => (D.t === 'bill' && D.qu === HR_U && D.q > 0 ? D.q : hrRead(D.n, true).h);
+    for (const f of CK) {
+      const h = f.half ? 1 : f.h,
+        is = (D) => !D.clk && Math.abs(hOf(D) - h) < 0.006;
+      // two machines may have run for as long: the card whose own words are most like the statement
+      const W = new Set(String(f.line || '').toLowerCase().match(/[^\s,.;:]+/g) || []),
+        like = (x) => (String(x.src || '').toLowerCase().match(/[^\s,.;:]+/g) || []).reduce((n, w) => n + (W.has(w) ? 1 : -0.5), 0);
+      const best = (L) => L.slice().sort((x, y) => like(y) - like(x))[0];
+      const D = best(free.filter((x) => x.c === 'mach' && is(x))) || best(free.filter(is));
+      if (!D) {
+        const o = res.drafts.find((x) => String(x.n || '').includes(f.put)); // another kind of card has them in its note: his own words again
+        if (o) o.n = o.n.replace(f.put, f.raw);
+        continue;
+      }
+      if (!hrCard(D, true)) {
+        D.n = D.n.replace(f.put, f.raw); // hours of two machines in one note: it stays as it was said
+        continue;
+      }
+      if (f.words && !D.n.includes(f.words)) D.n = hrJoin(D.n, f.words);
+      const wa = f.own && D.t === 'bill' && !D.pt && D.ask.find((a) => a.k === 'who');
+      if (wa) {
+        // "રમેશભાઈનું JCB": he is in the labour lists, not among the parties
+        D.newPt = f.own;
+        Object.assign(wa, { q: '“' + f.own + '” પાર્ટીની યાદીમાં નથી. કોનું મશીન?', o: [{ v: 'new|vendor|' + f.own, l: '+ નવી પાર્ટી: ' + f.own }].concat(wa.o.filter((x) => x.v !== 'new|vendor|')) });
+      } else if (f.own && !D.pt) D.n = hrJoin(D.n, f.own); // paid at once: his name stands in the note
+      const by = D.rt > 0 && (!(D.a > 0) || Math.abs(D.a - D.rt * h) <= D.rt * 0.01 + 1); // the amount is hours × price, not one of his own
+      const tm = f.list.map(([a, b]) => [hrVal(a), hrVal(b)]);
+      if (f.half) tm.push(f.half.map((x) => (x === null ? '' : hrVal(x))));
+      Object.assign(D.hr, tm.length ? { tm, br: f.br, h: '' } : { h: String(f.h), min: f.min });
+      D.clk = [f.put, f.raw];
+      const a0 = D.a;
+      hrCount(D);
+      if (!by) D.a = a0;
+      if (D.ask.some((a) => a.k === 'lx')) continue;
+      const run = f.min - f.br;
+      const Q = f.prices
+        ? ['કલાકનો ભાવ કયો?'].concat(f.prices.map((v) => ({ v: 'rt:' + v + ':' + HR_U + ':' + hrHours(run), l: '₹' + num(v) + (isMember() ? '' : ' = ' + money(Math.round((v * run) / 60))) })))
+        : f.said !== undefined
+          ? [hrTimes(f.list, f.br) + ' = ' + hrWords(run) + ' થાય, તમે ' + hrWords(f.said) + ' કહ્યા. કયું બરાબર?', { v: 'ok', l: 'સમય પ્રમાણે ' + hrWords(run) }, { v: 'ckh:' + hrHours(f.said), l: 'કહ્યા પ્રમાણે ' + hrWords(f.said) }]
+          : f.less
+            ? ['રિસેસ ' + hrWords(f.min - f.less) + ' બાદ કરું?', { v: 'ckh:' + hrHours(f.less), l: 'હા, ' + hrWords(f.less) + ' ગણો' }, { v: 'ok', l: 'ના, ' + hrWords(f.min) + ' ચાલ્યું' }]
+            : f.two
+              ? ['સવારે કે સાંજે?', { v: 'ok', l: hrTimes(f.list, 0) }, { v: 'ckt:' + f.two.map((x) => x.join('-')).join(','), l: hrTimes(f.two, 0) }]
+              : f.ask
+                ? ['“' + f.raw + '” એટલે ' + hrTimes(f.list, 0) + ' ચાલ્યું?', { v: 'ok', l: 'હા, ' + hrWords(run) }, { v: 'ckh:0', l: 'ના, એ સમય નથી' }]
+                : null;
+      if (Q) D.lx = { q: Q[0], o: Q.slice(1), d1: true, clk: true };
+      review(D);
+    }
+  }
+  /** "JCB 3 થી 4 કલાક 1200 લેખે": he has told which of the two, so the hours on the card follow. */
+  function clkPicked(D) {
+    if (!/કલાક|kalak|hour|hrs?(?![a-z])/i.test((D.ln || {}).say || '') || hourList(D).length || hourOpenRow(D)) return;
+    const h = D.ln.f === 'q' ? Number(D.q) || 0 : D.rt > 0 && D.a > 0 ? D.a / D.rt : 0;
+    if (!(h > 0 && h <= 24)) return;
+    D.hr.h = String(Math.round(h * 100) / 100);
+    hrCount(D);
+  }
+  /** "JCB 8 કલાક 1200": the price of an hour, or all of it? The last price in the books tells, else it is asked. */
+  function clkRate(D) {
+    const h = D.hr ? hourH(D) : 0;
+    if (D.t !== 'exp' || D.c !== 'mach' || !(h > 1) || D.rt > 0 || !(D.a > 0) || D.ask.some((a) => !a.soft)) return;
+    if (/આપ્ય|આપી|આલ્ય|દીધ|ચ[ુૂ]કવ|ભર્ય|રોકડ|કેશ|કુલ|ટોટલ|બિલ|બીલ|ઉચ્ચક|ભાડ|paid|gave|given|total|cash|upi|aa?py|chukv|kul|bill|bhad/i.test(String(D.src || ''))) return;
+    const near = (x, y) => x / y > 0.7 && x / y < 1.43,
+      per = D.a / h,
+      last = hourLastRate('');
+    if (!(last ? near(D.a, last) : D.a >= 300 && D.a <= 3500) || (last ? near(per, last) : per >= 700)) return;
+    D.lx = { q: '“' + num(D.a) + '” શું છે?', o: [{ v: 'rt:' + D.a + ':' + HR_U + ':' + h, l: 'એક કલાકનો ભાવ: ' + (isMember() ? money(D.a) : num(h) + ' × ₹' + num(D.a) + ' = ' + money(r2(D.a * h))) }, { v: 'ok', l: 'કુલ રકમ: ' + money(D.a) }], d1: true };
+    review(D);
+  }
+  /** The rules above look for figures; a sentence that was spoken may tell them in words. `plain`: the times of a machine stay as they were told. */
+  function lnFirst(text, P, plain) {
+    if (!plain) text = clkAll(daySpan(text), P);
     // what a rule had to say is kept with the reading it belongs to
     const K = ['say', 'plus', 'days', 'hf', 'sett', 'calc'],
       now = () => K.map((k) => (LN[k] || []).slice()),
@@ -28496,7 +30370,10 @@ const MU = (() => {
     } catch (e) {}
     const od = orders(text);
     const res = parse0(od.rest),
-      nt = LN.txt || '';
+      nt = LN.txt || '',
+      CK = LN.clk || [],
+      ct = LN.clkt || od.rest;
+    if ((LN.sums || []).length) res.answers.push(...LN.sums); // "9 થી 1 અને 2 થી 6 કેટલા કલાક થાય?"
     LN.wb0 = LN.wb;
     LN.refs0 = LN.refs || [];
     LN.net0 = LN.net || [];
@@ -28537,7 +30414,8 @@ const MU = (() => {
       });
     } catch (e) {}
     try {
-      lnDoubt(res, od.rest, nt);
+      clkLay(res, CK);
+      lnDoubt(res, ct, nt);
     } catch (e) {
       console.error('munim', e);
     }
@@ -28548,6 +30426,13 @@ const MU = (() => {
         review(D);
       }
     });
+    for (const D of res.drafts) {
+      if (D.clk) D.src = String(D.src || '').replace(D.clk[0], D.clk[1]); // his own words again
+      if (!hrCard(D)) continue;
+      if (CLK_TWO.test(od.rest) && res.drafts.filter((x) => x.c === 'mach').length === 1) D.hr.two = true;
+      review(D);
+      clkRate(D);
+    }
     try {
       const NW = tgNames();
       for (const d of res.drafts) {
@@ -28559,7 +30444,7 @@ const MU = (() => {
             d.n = String(d.n).replace(m[1], ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s·,]+|[\s·,]+$/g, '');
           }
         }
-        const odd = ((d.pct || []).reduce((n, x) => n.replace(x, ' '), String(d.n || '')).match(/[A-Za-z]{3,}/g) || []).filter((w) => w !== 'GST' && !(d.t === 'xfer' && /^(?:site|advance)$/i.test(w)) && !(LN.refs0 || []).some((f) => f.k === 'utr' && f.say.includes(w)) && !NW.has(nameKey(w)) && new RegExp('(^|[^A-Za-z])' + w + '([^A-Za-z]|$)', 'i').test(String(text)));
+        const odd = ((d.pct || []).reduce((n, x) => n.replace(x, ' '), String(d.n || '')).match(/[A-Za-z]{3,}/g) || []).filter((w) => w !== 'GST' && !CLK_MRX.test(w) && !(d.hr && (CLK_WORK.test(w) || CLK_STUFF.test(w) || CLK_ONE.test(w))) && !(d.t === 'xfer' && /^(?:site|advance)$/i.test(w)) && !(LN.refs0 || []).some((f) => f.k === 'utr' && f.say.includes(w)) && !NW.has(nameKey(w)) && new RegExp('(^|[^A-Za-z])' + w + '([^A-Za-z]|$)', 'i').test(String(text)));
         if (odd.length && (d.t !== 'exp' || !d.c) && (d.t !== 'bill' || !d.it)) (d.warn = d.warn || []).push('“' + [...new Set(odd)].slice(0, 3).join('”, “') + '” શબ્દ સમજાયો નથી, નોંધમાં મૂક્યો છે. રકમ અને વિગત ચકાસો.');
         // "ગયા અઠવાડિયે …": a week has seven days, and the entry would get today's date
         const wk = d.d === addDays(todayISO(), -7) && !d.ld && !/(?:\d|એક|બે|ત્રણ)\s*અઠવાડિય/.test(String(text)) && /અઠવાડિય(?:ા|ું)\s+(?:પહેલા(?:ં)?|અગાઉ)/.exec(String(text));
@@ -29001,6 +30886,9 @@ const MU = (() => {
     LN.hf = [];
     LN.sett = [];
     LN.calc = [];
+    LN.clk = [];
+    LN.clkt = '';
+    LN.sums = [];
     const U = units(text, P);
     res.notes.push(...LN.say.map((o) => Object.assign(o, { own: true, src: String(o.src || '').replace(/:\s*,/g, ':') })));
     if (LN.tot) res.notes.push({ src: LN.tot.raw, why: 'કુલ ' + num(LN.tot.said) + ' કહ્યા, પણ ઉપરની હાજરીમાં ' + num(LN.tot.men) + ' માણસ થાય છે. કોઈ રહી ગયું?' });
@@ -29493,13 +31381,13 @@ const MU = (() => {
       if (u.ord) for (const d of got) if (d.t === 'bill' && d.it) d.ask.unshift({ k: 'done', q: 'માલ આવી ગયો?', o: [{ v: 'y', l: 'હા, આવી ગયો' }, { v: 'n', l: 'ના, હજુ આવવાનો છે' }] });
       if (u.why && got.length === 1) got[0].n = [got[0].n, u.why].filter(Boolean).join(': ');
       if (!got.length && (k.cat.length || k.qty.includes('કલાક')) && k.qty.length && !k.amt && !k.item.length && res.notes.length === n0) {
-        held1 = { cat: k.cat.length ? k.cat : ['mach'], src: u.src, u, date, place }; // "ખીલી 5 કિલો અને તાર 10 કિલો લાવ્યા, 1150": the money comes with the next words
+        held1 = (held1 || []).concat({ cat: k.cat.length ? k.cat : ['mach'], src: u.src, u, date, place }); // "ખીલી 5 કિલો અને તાર 10 કિલો લાવ્યા, 1150": the money comes with the next words
         return;
       }
       if (held1) {
         const d = got.find((x) => x.t === 'exp' || x.t === 'bill');
-        if (d && held1.cat.includes(d.c)) d.n = [held1.src, d.n].filter(Boolean).join(', ');
-        else spill(held1);
+        if (d && held1.every((h) => h.cat.includes(d.c)) && !(d.c === 'mach' && (held1.length > 1 || hrRead(d.n, true).h > 0 || (d.qu === HR_U && d.q > 0)))) d.n = held1.map((h) => h.src).concat(d.n).filter(Boolean).join(', ');
+        else held1.forEach(spill);
         held1 = null;
       }
       for (const d of got) {
@@ -29620,7 +31508,7 @@ const MU = (() => {
       review(o);
       res.drafts.splice(i, 1);
     }
-    if (held1) spill(held1);
+    if (held1) held1.forEach(spill);
     // a load whose party was not said, beside one whose party was: that party first
     const near = res.drafts.find((d) => d.pt && d.t !== 'inc');
     for (const d of res.drafts) {
@@ -29707,7 +31595,10 @@ const MU = (() => {
     else if (k === 'who' && /^@(?:each|split)\|/.test(v)) makeEach(D, v.slice(v.indexOf('|') + 1), v[1] === 's');
     else if (k === 'into') setInto(D, v);
     else if (k === 'small') D.small = true;
-    else if (k === 'lday' || k === 'lnum' || k === 'lx') lnChoose(D, k, v); // LNA
+    else if (k === 'lday' || k === 'lnum' || k === 'lx') {
+      lnChoose(D, k, v);
+      if (k === 'lnum' && D.hr) clkPicked(D);
+    } // LNA
     else if (k === 'hcnt') halfCount(D, v === 'h');
     else if (k === 'how') Object.assign(D, { m: v, said: Object.assign({}, D.said, { m: 1 }) });
     else if (k === 'adv') {
@@ -30021,7 +31912,7 @@ const MU = (() => {
       return { drafts: [], answers: [], notes: [], miss: [{ s: String(text || '').trim() }] };
     }
   }
-  return { tongue, odd: tgOdd, near: tgNear, nameLike: (w) => protName(w), whenNext, orders, INKIND, DEDK, kinOf, manyOn, breath: (x) => breath(String(x || ''), people()), roll: (x) => lnRoll(String(x || ''), people()), hajar: (x) => lnHajar(String(x || '')), word1: (w) => { const o = word1(w, people(), new Map()); return Object.assign({}, o, { ids: [...o.ids.keys()] }); }, numIn, unit2, toBill, blank, fill, carry, hints, attRows, attRecs, setAttHand, perOf, snapOf, allItems, everyone, vendorsFor, KINDS, parse: parseSafe, choose, review, toRec, check, account, attendance: (v) => attOf(Object.assign({}, S.rec.get(v.split('|')[1]), { kind: v[0], name: nameOf(v.split('|')[1]) }), { f: todayISO(), t: todayISO(), l: 'આજે' }), learn, words, readLine: (x) => read(READY(x), people()), marks: READY, _: { fig: (x) => inFigures(String(x || '')), first: (x) => lnFirst(String(x || ''), people()), man: (w) => asMan(w, people(), new Map(), new Map()), rom, sim, fold, stems, readNum, people, whoIs, lookup, units, joins, snd, sFar, healOne, healKnown, healSplit, healVote, tgWords, tgVote, lk, healNames, healVoc, tgHealAll, healCond, protName, rateBook, cashAhead, payFirst, idleDays, kharchiAhead } };
+  return { tongue, odd: tgOdd, near: tgNear, nameLike: (w) => protName(w), whenNext, orders, INKIND, DEDK, kinOf, manyOn, note: clkNote, clkWord: (w) => clkKind(String(w || '')).k !== 'w', breath: (x) => breath(String(x || ''), people()), roll: (x) => lnRoll(String(x || ''), people()), hajar: (x) => lnHajar(String(x || '')), word1: (w) => { const o = word1(w, people(), new Map()); return Object.assign({}, o, { ids: [...o.ids.keys()] }); }, numIn, unit2, toBill, blank, fill, carry, hints, attRows, attRecs, setAttHand, perOf, snapOf, allItems, everyone, vendorsFor, KINDS, parse: parseSafe, choose, review, toRec, check, account, attendance: (v) => attOf(Object.assign({}, S.rec.get(v.split('|')[1]), { kind: v[0], name: nameOf(v.split('|')[1]) }), { f: todayISO(), t: todayISO(), l: 'આજે' }), learn, words, readLine: (x) => read(READY(x), people()), marks: READY, _: { fig: (x) => inFigures(String(x || '')), first: (x, plain) => lnFirst(String(x || ''), people(), plain), man: (w) => asMan(w, people(), new Map(), new Map()), rom, sim, fold, stems, readNum, people, whoIs, lookup, units, joins, snd, sFar, healOne, healKnown, healSplit, healVote, tgWords, tgVote, lk, healNames, healVoc, tgHealAll, healCond, protName, rateBook, cashAhead, payFirst, idleDays, kharchiAhead } };
 })();
 
 /* ---------- મુનિમજી on the screen ---------- */
@@ -30207,6 +32098,7 @@ function muLack(d) {
   return k ? { k, q: muAskOf(d, k) } : d.stop ? { q: d.stop } : null;
 }
 function muAskOf(d, k) {
+  if (k === 'hr') return hourOpenText(d);
   if (k === 'a') return d.t === 'bill' && !d.it && d.c !== 'mach' ? 'કેટલા રૂપિયાનું બિલ?' : 'કેટલા રૂપિયા?';
   if (k === 'men' && d.att && d.att.over === 0) return 'ઓવરટાઇમ કેટલા કલાક?';
   if (k === 'men') return d.att && d.att.ppl.some((p) => p.n) && !(d.att.absent && (gangOf(d.g) || {}).md === 'count') ? 'કોણ ન આવ્યું?' : 'કેટલા આવ્યા?';
@@ -30294,10 +32186,16 @@ function munimHeard(R) {
       return '<div class="mu-heard"><div><span>આમ સમજ્યો</span>' + esc(list.trim()).replace(/\n/g, '<br>') + '</div></div>';
     }
     heard = MU.tongue(MU.hajar(list));
+    if (/વાગ|થી|સુધી|thi|vag|baj|to|से|तक|बज|[-–:]/i.test(said)) {
+      const plain = MU.tongue(MU.hajar(MU.roll(MU._.first(said, true))));
+      if (plain.trim() === said.trim()) heard = said; // nothing else was read in another way
+      else for (const d of (R && R.drafts) || []) if (d.clk && d.hr) heard = heard.replace(/(?<![\d.])[\d.]+ (?:કલાક|kalak|घंटे)(?: (?:ચાલ્યું|chalyu|चला))?/, (m) => (hourList(d).length ? hrTimes(hourList(d), d.hr.br) + ' = ' : '') + (hourH(d) > 0 ? num(hourH(d)) + ' કલાક' : ''));
+    }
     // a word is offered for teaching only where something was left unread or unasked
     if (R && R.answers.some((x) => x.cmd && x.cmd.k === 'bank')) return ''; // a bank's message is read by Bank મેળ, not as a sentence
     if (R && (R.miss.length || R.drafts.some((d) => (d.ask || []).length))) odd = MU.odd(said);
     else if (R) odd = MU.odd(said).filter((w) => !/\s/.test(w) && R.drafts.some((d) => new RegExp('(^|[^A-Za-z])' + w + '([^A-Za-z]|$)', 'i').test(String(d.n || '')))); // a word that only went into the note
+    if (R && R.drafts.some((d) => d.clk)) odd = odd.filter((w) => !MU.clkWord(w)); // "vagya", "sudhi": the clock was read
   } catch (e) {}
   const changed = heard && heard.trim() !== said.trim() && /[\u0A80-\u0AFF]/.test(heard);
   if (!changed && !odd.length) return '';
@@ -30360,7 +32258,7 @@ function munimNudge(ov) {
   at.classList.remove('mu-flash');
   void at.offsetWidth;
   at.classList.add('mu-flash');
-  const f = $('input.inp', at);
+  const f = (z && z.k === 'hr' && $$('input[type=time]', at).find((x) => !x.value)) || $('input.inp', at);
   if (f) f.focus({ preventScroll: true });
 }
 function munimAns(a, ai) {
@@ -30452,6 +32350,8 @@ function munimTop(d, i) {
   if (d.ok === 0 || (d.rm || []).length) bits.push('<b class="exp">' + esc(['ખામી'].slice(0, d.ok === 0 ? 1 : 0).concat(d.rm || []).join(', ')) + '</b>');
   if (d.t === 'exp' && d.c === 'int' && d.pt) bits.push(esc(catLabel('int')));
   if (d.n) bits.push(esc(d.n));
+  if (d.hr && hourList(d).length) bits.push(esc(hrShow(hourList(d), d.hr.br)));
+  if (d.hr && d.t === 'exp' && d.q > 0) bits.push('<b>' + esc(num(d.q) + ' ' + HR_U) + '</b>' + (d.rt > 0 ? ' × ₹' + num(d.rt) : ''));
   if (d.t === 'bill' && d.pd) bits.push('<b>' + MODE_L[d.pd] + ' થી ચૂકવ્યા</b>');
   const T0 = todayISO();
   const day = d.d === T0 ? 'આજે' : d.d === addDays(T0, -1) ? 'ગઈકાલે' : '';
@@ -30601,7 +32501,7 @@ function munimFields(d, i) {
       );
       o.push(last(), amt(true));
     } else if (mach) {
-      o.push(box('q', 'કેટલા કલાક', step('q', d.q, 0.5)), rate(), last(), amt(true));
+      o.push(munimHours(d, i, box, step), rate(), last(), amt(true));
     } else if (lorry || d.q2) {
       o.push(box('q', u === 'ટેન્કર' ? 'કેટલાં ટેન્કર' : 'કેટલી ગાડી (ટ્રીપ)', lorry ? step('q', d.q, 1) : two(inp('q', d.q), pickU('qu', u, UNITS))));
       o.push(box('q2', 'વજન / માપ', two(inp('q2', d.q2), pickU('qu2', d.qu2 || MU.unit2(d), ['ton', 'brass', 'kg', 'm³', 'cft', 'ltr', 'થેલી', 'નંગ']))));
@@ -30647,6 +32547,11 @@ function munimFields(d, i) {
       const on = MU.manyOn(d);
       o.push('<div class="mu-fd w"><label>કોને કોને: ટેપ કરીને કાઢો / ઉમેરો</label>' + wrap(d.eachOf.map((x) => '<button class="chip sm' + (on.includes(x) ? ' on' : '') + '" data-mu="many" data-i="' + i + '" data-v="' + esc(x.v) + '" aria-pressed="' + on.includes(x) + '">' + esc(nameOf(x.v.slice(2))) + '</button>')) + '</div>');
     }
+    if (d.t === 'exp' && d.c === 'mach' && d.hr) {
+      // a machine paid at once: its hours too, where they were told or are wanted
+      if (d.q > 0 || (d.wide || {}).hr || hourList(d).length || hourOpenRow(d)) o.push(munimHours(d, i, box, step), box('rt', 'ભાવ ₹ / કલાક', inp('rt', d.rt)));
+      else o.push('<div class="mu-fd w"><div class="chipwrap"><button class="chip sm mu-all" data-mu="wide" data-i="' + i + '" data-k="hr">+ કેટલા વાગ્યાથી કેટલા વાગ્યા સુધી</button></div></div>');
+    }
     o.push(box('a', d.eachOf ? 'દરેકને ₹' : 'રકમ ₹', inp('a', d.a, {}) + wrap((d.eachOf ? [] : H.a).map((x) => set('a', x.v, x.l, d.a === x.v))), true));
     if (d.t !== 'xfer') o.push(box('m', (TYPES[d.t] || {}).sign > 0 ? 'કેવી રીતે મળ્યા' : 'કેવી રીતે ચૂકવ્યા', munimRow(d, i), true));
     if (['inc', 'lin', 'lrec', 'depr'].includes(d.t) && !d.ask.some((a) => a.k === 'type')) o.push(box('kin', 'શેના પૈસા', wrap(MU.INKIND.map(([v, l]) => set('kin', v, l, MU.kinOf(d) === v))), true));
@@ -30667,6 +32572,38 @@ function munimFields(d, i) {
   o.push(box('d', 'તારીખ', '<div class="mu-dt">' + set('d', T0, 'આજે', d.d === T0) + set('d', Y, 'ગઈકાલે', d.d === Y) + '<input class="inp" type="date" id="' + id('d') + '" data-mf="d" data-i="' + i + '" value="' + d.d + '" max="' + addDays(T0, 1) + '"></div>', true));
   if (d.t !== 'att') o.push(box('n', 'Note', inp('n', d.n, { txt: 1, ph: 'મરજી હોય તો' }), true));
   return '<div class="mu-fh"><span>બાકીની વિગત: ભરો કે બોલો</span><button class="chip sm" data-mu="mic2">' + icon('mic') + 'બોલો</button></div><div class="mu-fs">' + o.join('') + '</div>';
+}
+/** A machine's hours on its card: from - to, as often as it ran, the pause, and the total under them (the form's own reckoning, 15f-hours.js). */
+function munimHours(d, i, box, step) {
+  const H = d.hr || { tm: [['', '']], br: 0, h: '' },
+    any = H.tm.some(([a, b]) => a || b),
+    last = any || d.q > 0 ? null : hourLast(d.pt);
+  const chip = (k, v, l, on) => '<button class="chip sm' + (on ? ' on' : '') + '" data-mu="set" data-i="' + i + '" data-k="' + k + '" data-v="' + esc(v) + '">' + esc(l) + '</button>';
+  const t = (k, v, l, o) => '<input class="inp' + hourMiss(v, o) + '" type="time" data-mf="' + k + '" data-i="' + i + '" value="' + esc(v) + '" aria-label="' + l + '">';
+  return (
+    box(
+      'hr',
+      '',
+      '<div class="mu-hl">કેટલા વાગ્યાથી — કેટલા વાગ્યા સુધી</div>' +
+        H.tm.map(([a, b], z) => '<div class="hr-r">' + t('hra' + z, a, 'કેટલા વાગ્યાથી', b) + '<span>થી</span>' + t('hrb' + z, b, 'કેટલા વાગ્યા સુધી', a) + '<button class="btn" data-mu="set" data-i="' + i + '" data-k="hrdel" data-v="' + z + '" aria-label="આ સમય કાઢો">✕</button></div>').join('') +
+        '<div class="chipwrap">' +
+        chip('hradd', '1', '+ રિસેસ પછી ફરી ચાલ્યું') +
+        (last ? chip('hrlast', '1', '↺ ગઈ વખત: ' + hrShow(last.list, last.br)) : '') +
+        '</div><div class="matcalc hr-t" data-hrc="' + i + '" aria-live="polite">' +
+        munimHrSum(d, i) +
+        '</div><div data-hrp="' + i + '"' +
+        (hourPause({ hr: H }) ? '' : ' hidden') +
+        '><div class="mu-hl">વચ્ચે રિસેસ (કુલમાંથી બાદ થશે)</div><div class="chipwrap">' +
+        chip('hrbr', '0', 'નથી', !H.br) +
+        HR_BR.concat(H.br && !HR_BR.includes(H.br) ? [H.br] : []).map((x) => chip('hrbr', x, x === 90 ? '1½ ' + HR_U : hrWords(x), H.br === x)).join('') +
+        '</div></div>',
+      true,
+    ) + (any ? '' : box('q', 'કુલ કલાક (સમય યાદ ન હોય તો)', step('q', d.q, 0.5), true))
+  );
+}
+/** The total under the boxes, as it stands at every touch. */
+function munimHrSum(d, i) {
+  return d.hr ? hourCalc(d, (z, f, l) => '<button class="chip sm" data-mu="set" data-i="' + i + '" data-k="hrflip" data-v="' + z + '|' + hrVal(f[0]) + '|' + hrVal(f[1]) + '">' + l + '</button>') : '';
 }
 /** An attendance card opened up: heads of each skill, or each man's day. */
 function munimMen(d, i) {
@@ -30728,6 +32665,15 @@ function munimTouch(ov, i, from) {
     const f = $('input[data-mf="' + k + '"]', card);
     if (f && f !== from && String(f.value) !== String(v || '')) f.value = v || '';
   }
+  const sum = $('[data-hrc]', card),
+    rest = $('[data-hrp]', card),
+    own = $('[data-fd="q"]', card);
+  if (sum) {
+    sum.innerHTML = munimHrSum(d, i);
+    hourMark(card);
+  }
+  if (rest) rest.hidden = !hourPause(d);
+  if (sum && own) own.hidden = d.hr.tm.some(([a, b]) => a || b);
   munimButton(ov);
 }
 /** A line that opens what it speaks of: an entry, a day's attendance, a party, a labourer. */
@@ -31262,6 +33208,9 @@ document.addEventListener('click', (e) => {
       muReAsk(d, b.dataset.v);
       munimShow(ov);
       break;
+    case 'hrform':
+      sheetTx({ t: 'bill', c: 'mach', hrBtn: true });
+      break;
     case 'credit':
       if (!d) break;
       MU.toBill(d);
@@ -31292,7 +33241,8 @@ document.addEventListener('click', (e) => {
     }
     case 'edit': {
       if (!d) break;
-      const x = { t: d.t, d: d.d, a: d.a || '', s: d.s, p: d.p, m: d.m || 'cash', c: d.c, pt: d.pt, l: d.l, g: d.g, n: d.n, ra: d.ra || '' };
+      const x = { t: d.t, d: d.d, a: d.a || '', s: d.s, p: d.p, m: d.m || 'cash', c: d.c, pt: d.pt, l: d.l, g: d.g, n: MU.note(d), ra: d.ra || '' };
+      if (d.hr && hourOpenRow(d)) x.hrTm = d.hr.tm;
       if (d.t === 'inc') Object.assign(x, { gs: d.gs ? String(d.gs) : '', dd: Object.fromEntries(Object.entries(d.dd || {}).map(([k, v]) => [k, String(v)])), rel: !!d.rel, showRa: !!(d.rel || d.gs || Object.keys(d.dd || {}).length) });
       if (d.t === 'bill') Object.assign(x, { it: d.it, q: d.q ? String(d.q) : '', qu: d.qu, q2: d.q2 ? String(d.q2) : '', qu2: d.qu2, veh: d.veh, ch: d.ch, roy: d.roy, wn: d.wn ? String(d.wn) : '' });
       if (d.br) x.br = Object.assign({}, d.br);
@@ -32805,6 +34755,7 @@ function munimCmd(a, i) {
     try {
       sub = typeof f.sub === 'function' ? f.sub() : f.sub || '';
     } catch (e) {}
+    if (f.id === 'cam' && CAM_SAY_H.test(String(MuS.text || '').trim())) return card('JCB / મશીનના કલાક', '', 'કેટલા વાગ્યાથી કેટલા વાગ્યા સુધી ચાલ્યું એ લખો: કુલ કલાક આપમેળે ગણાશે.', '<button class="btn sm pri" data-mu="hrform">કલાક નોંધો</button><button class="btn sm" data-of="cam">મીટરનું પાનું</button>');
     return card(f.l, '', esc(sub), '<button class="btn sm pri" data-of="' + f.id + '">ખોલો</button>');
   }
   if (c.k === 'open') {
@@ -35945,6 +37896,9 @@ function supLine(d, src) {
     if (d.wn) b.push(num(d.wn) + ' kg');
   }
   if (d.t === 'mapa' && d.q) b.push(num(d.q) + ' ' + (d.qu || '') + by);
+  if (d.hr && d.t === 'exp' && d.q) b.push(num(d.q) + ' ' + HR_U);
+  const tm = d.hr ? { list: hourList(d), br: d.hr.br } : d.c === 'mach' ? hrRead(d.n) : null; // from - to, by the clock
+  if (tm && tm.list.length) b.push(hrShow(tm.list, tm.br));
   b.push(sum);
   if (d.t === 'inc' && Number(d.gs) > 0) b.push('Gross ' + money(Number(d.gs)));
   if (d.t === 'inc') for (const [k, l] of DED) if (Number((d.dd || {})[k]) > 0) b.push(l + ' ' + money(Number(d.dd[k])));
@@ -35979,7 +37933,8 @@ function supBar() {
 }
 /** A draft of the helper as the entry form wants it. */
 function supInit(d) {
-  const x = { t: d.t, d: d.d, a: d.a || '', s: d.s, m: d.m || 'cash', c: d.c, pt: d.pt, l: d.l, g: d.g, n: d.n, ra: d.ra || '' };
+  const x = { t: d.t, d: d.d, a: d.a || '', s: d.s, m: d.m || 'cash', c: d.c, pt: d.pt, l: d.l, g: d.g, n: MU.note(d), ra: d.ra || '' };
+  if (d.hr && hourOpenRow(d)) x.hrTm = d.hr.tm;
   if (d.t === 'bill') Object.assign(x, { it: d.it, q: d.q ? String(d.q) : '', qu: d.qu, q2: d.q2 ? String(d.q2) : '', qu2: d.qu2, veh: d.veh, ch: d.ch, roy: d.roy, gr: d.gr, wn: d.wn ? String(d.wn) : '' }, d.br ? { br: Object.fromEntries(Object.entries(d.br).map(([k, v]) => [k, String(v)])) } : {});
   if (d.t === 'inc') {
     const dd = Object.fromEntries(Object.entries(d.dd || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, String(v)]));
@@ -36026,7 +37981,7 @@ function supQs(d, N) {
       const n = d.ln,
         two = n.two || [];
       z.f = n.f;
-      if (n.opt && !two.length && n.say) Object.assign(z, { o: [], n: String(d.n || '').replace(new RegExp('(^|\\s)' + parseFloat(n.opt[n.opt.length - 1].l) + '\\s+\\S+'), '$1' + n.say) }); // "3 થી 4 કલાક 1200 લેખે": the amounts would be worked out
+      if (n.opt && !two.length && n.say) Object.assign(z, { o: [], n: d.hr ? hrJoin(d.n, n.say + (d.rt > 0 ? ' × ₹' + num(d.rt) : '')) : String(d.n || '').replace(new RegExp('(^|\\s)' + parseFloat(n.opt[n.opt.length - 1].l) + '\\s+\\S+'), '$1' + n.say) }); // "3 થી 4 કલાક 1200 લેખે": the amounts would be worked out
       else if (n.opt && !two.length) {
         const same = a.o.find((x) => Number(String(x.v).split('|')[0]) === n.v),
           plus = n.opt.some((x) => /^GST વગર/.test(x.l));
@@ -36143,6 +38098,7 @@ function supAskHtml(i, qs, x) {
     left = [...new Set(open.filter((z) => !z.say && z.o.length && SUP_F[z.f]).map((z) => SUP_F[z.f]))];
   if (qs.some((z) => z.v === undefined && z.stop)) return h + '<div class="small mut">જવાબ આપો, પછી ફોર્મ ખૂલશે.</div>';
   if (x && x.each) h += '<div class="warn">દરેકને ' + esc(x.each) + ' કહ્યા: કુલ રકમ ફોર્મમાં લખો.</div>';
+  if (x && x.hr && hourOpenRow(x)) h += '<div class="warn">' + esc(hourOpenText(x)) + ' ફોર્મમાં લખો.</div>';
   if (x && x.eachOf) h += '<div class="warn">દરેક મજૂરની entry અલગ થાય: ફોર્મમાં એક નામ પસંદ કરો.</div>';
   if (x && (x.lost || x.wrote)) h += '<div class="small mut">રકમ ફોર્મમાં જાતે લખો.</div>';
   if (x && x.t === 'inc' && !(Number(x.gs) > 0) && Object.values(x.dd || {}).some((v) => Number(v) > 0)) h += '<div class="small mut">કપાત સાથે Gross બિલ રકમ પણ ફોર્મમાં લખો.</div>';
@@ -36182,6 +38138,7 @@ function supDraw(ov) {
   const sv = supSaved(ds);
   // what the reader is not sure of: asked on the card, and empty in the form until he has answered
   const N = supNums(text);
+  for (const d of ds) if (d.hr && d.q > 0) N.add(r2(d.q)); // the hours are the sum of his own times
   supReplay(ds, N);
   const guess = (d, i, x) => supAskHtml(i, SUP.qs[i], x);
   const no = (title, line, why, more) => '<div class="card mu-a"><h2>' + esc(title) + '</h2>' + (line ? '<div class="small mut">' + esc(line) + '</div>' : '') + '<div class="warn">' + why + (/માલિક/.test(why) ? (/entry માલિક કરે છે\.$|કરે છે\.$|નાખે છે\.$/.test(why) ? ' તેમને કહો.' : '') : ' માલિકને કહો.') + '</div>' + (more || '') + '</div>';
@@ -36205,11 +38162,11 @@ function supDraw(ov) {
     }
     if (d.no) return void (h += '<div class="card mu-a"><h2>નોંધવાનું નથી</h2>' + supAskHtml(i, SUP.qs[i]) + '</div>');
     if (SUP.qs[i].some((z) => z.stop && z.v === undefined) && (may.includes(d.t) || SUP.qs[i].some((z) => z.stop && z.o.some((o) => o.v === '@own' || may.includes(supKind(z, o.v)))))) return void (h += '<div class="card mu-a"><h2>પહેલાં જવાબ આપો</h2><div class="mh-big">' + esc(supLine(x, d.src)) + '</div>' + guess(d, i) + '</div>');
-    const L = MEMBER_TL[d.t] || T.l;
+    const L = memberTL(d) || T.l;
     if (may.indexOf(d.t) < 0) return void (h += no(L, supLine(x, d.src), d.t === 'inc' ? 'આવકની entry માલિક કરે છે.' : 'આ પ્રકારની entry નોંધવાની તમને છૂટ નથી.', supAskHtml(i, SUP.qs[i].filter((z) => z.v !== undefined))));
     if (sv[i]) {
       const r = S.rec.get(sv[i]);
-      h += '<div class="card mu-a"><h2>✔ નોંધાઈ ગયું</h2><div class="small mut">' + esc((MEMBER_TL[r.t] || (TYPES[r.t] || {}).l || '') + ' · ' + supLine(r, d.src)) + '</div></div>';
+      h += '<div class="card mu-a"><h2>✔ નોંધાઈ ગયું</h2><div class="small mut">' + esc((memberTL(r) || (TYPES[r.t] || {}).l || '') + ' · ' + supLine(r, d.src)) + '</div></div>';
       return;
     }
     h += '<div class="card mu-a"><h2>' + esc(L) + '</h2><div class="mh-big">' + esc(supLine(x, d.src)) + '</div>' + guess(d, i, x) + '<div class="mh-ya"><button class="btn sm pri" data-sup="form" data-i="' + i + '">ફોર્મ ખોલો</button></div></div>';
@@ -39108,7 +41065,7 @@ function camYmMove(ym, n) {
 function camHourBody() {
   const H = camHours(CM.site, CM.ym);
   return (
-    '<div class="mh-ya"><button class="btn sm pri" data-of="cam:hadd">' + icon('plus') + ' મીટર નોંધો</button></div>' +
+    '<div class="mh-ya"><button class="btn sm pri" data-of="cam:hadd">' + icon('plus') + ' મીટર નોંધો</button><button class="btn sm" data-mu="hrform">' + icon('clock') + ' સમયથી કલાક નોંધો</button></div>' +
     '<div class="cm-ym"><button class="btn sm" data-of="cam:ym" data-v="-1" aria-label="આગલો મહિનો">‹</button><b>' + esc(fmtYM(CM.ym)) + '</b><button class="btn sm" data-of="cam:ym" data-v="1" aria-label="પછીનો મહિનો">›</button></div>' +
     (H.mc.length ? '<div class="card cm-hm"><h2>મહિનાના કુલ કલાક (મીટર પ્રમાણે)</h2><div class="mo-kv">' + H.mc.map((m) => '<span>' + esc(m.n) + '</span><b>' + num(m.h) + ' કલાક</b>').join('') + '</div>' +
       H.bills.map((b) => '<div class="cm-bill ' + (b.bad ? 'mo-bad' : 'mo-ok') + '">' + esc(nameOf(b.pt)) + ': બિલમાં ' + num(b.bill) + ' કલાક, મીટર પ્રમાણે ' + num(b.met) + (b.bad ? '. જોઈ લો' : '') + '</div>').join('') + '</div>' : '') +
@@ -40093,9 +42050,19 @@ function chatRs(x) {
   } catch (e) {}
   return (x < 0 ? 'માઇનસ ' : '') + (w || String(r)) + ' રૂપિયા' + (p ? ' ' + p + ' પૈસા' : '');
 }
+/** "9:00 AM–1:00 PM, 2:00–6:00 PM" → "સવારે 9 થી બપોરે 1, બપોરે 2 થી સાંજે 6"; "9:30 AM" → "સવારે 9 ને 30". */
+function chatTimes(s) {
+  const say = (h, m, z) => {
+    const x = (Number(h) % 12) + (z === 'P' ? 12 : 0);
+    return (x < 5 ? 'રાત્રે' : x < 12 ? 'સવારે' : x < 17 ? 'બપોરે' : x < 20 ? 'સાંજે' : 'રાત્રે') + ' ' + Number(h) + (Number(m) ? ' ને ' + Number(m) : '');
+  };
+  return s
+    .replace(/(^|\D)(\d{1,2}):(\d\d)(?:\s([AP])M)?\s*–\s*(\d{1,2}):(\d\d)\s([AP])M(?![A-Za-z])/g, (m, l, h, i, z, h2, i2, z2) => l + say(h, i, z || z2) + ' થી ' + say(h2, i2, z2))
+    .replace(/(^|\D)(\d{1,2}):(\d\d)\s([AP])M(?![A-Za-z])/g, (m, l, h, i, z) => l + say(h, i, z));
+}
 /** The text as the voice gets it: amounts in words, month names in full, no signs. */
 function chatVoice(s) {
-  return String(s || '')
+  return chatTimes(String(s || ''))
     .replace(/(?:([-−])\s*)?₹\s*([-−]?)\s*([\d,]*\d(?:\.\d+)?)(\s*(?:લાખ|કરોડ|હજાર)(?![\u0A80-\u0AFF]))?(\s*\/\s*([\u0A80-\u0AFFA-Za-z³]+))?/g, (m, a, b, n, u, per, unit) => {
       const neg = a || b;
       const v = u ? (neg ? 'માઇનસ ' : '') + n.replace(/,/g, '') + u + ' રૂપિયા' : chatRs(Number(n.replace(/,/g, '')) * (neg ? -1 : 1));
@@ -40172,6 +42139,7 @@ const chWho = (rows, e, n) =>
     .map((r) => (e ? chSfx(r[0], e) : r[0]) + ' ' + r[1])
     .join(', ');
 function chatAnswer(a, i, ov) {
+  if (a.tell) return chatDot(a.tell);
   if (a.cmd || a.check) {
     // a card with its own buttons: its title and its main line, then his finger
     const card = ov ? $$('#mu-r .mu-a', ov)[i] : null;
